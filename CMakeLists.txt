@@ -18,6 +18,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(cmake/Hardening.cmake)
 
 add_subdirectory(src)
+add_subdirectory(data)
 add_subdirectory(po)
 if(BUILD_TESTING)
   add_subdirectory(tests)

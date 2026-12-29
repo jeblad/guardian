@@ -63,6 +63,9 @@ Wherever this document says that the key is inserted, it means the key enrolled 
   * The value is replaced only after the password has been approved. A key that is reinserted during a session is verified without being changed.
   * If the new value cannot be stored, the login is refused. Otherwise a write-protected copy could be used without being detected.
   * A login writes the new block to its new position, reads it back, and only then makes it current on the machine. Until this is confirmed, the machine accepts both the previous and the new value. An interrupted write therefore does not lock the user out.
+  * **State on the machine:** The state must be readable before login, so it cannot be stored in the encrypted home directory. It belongs to the system service (e.g. in `/var/lib/guardian/`), and programs in the session ask the service whether the key is genuine. While the stick is used only for locking the screen, the state may be kept in the home directory.
+  * **Independence from the home key:** Someone who can read the state can forge the stick. The key to the encrypted home directory must therefore never be derivable from the state. It must require the password, and preferably also something that exists only on the stick.
+  * The state should be bound to the machine's TPM where one is available, so that it is useless elsewhere.
   * The new position must be far from the current one (e.g. several MiB). If the derived position is too close, the next one in the sequence is used. This is because the stick may internally rewrite a large area around the block being written.
 
 ### 2.3 Session modes

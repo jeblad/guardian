@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 John Erling Blad
+# SPDX-License-Identifier: GPL-3.0-only
+
+[Unit]
+Description=Lock the screen when the Guardian key is removed
+PartOf=graphical-session.target
+After=graphical-session.target
+# Keep trying after repeated failures.
+StartLimitIntervalSec=0
+
+[Service]
+# Sets GUARDIAN_KEY_FILE, the path of the key file on the memory stick.
+EnvironmentFile=%E/guardian/session.conf
+StateDirectory=guardian
+StateDirectoryMode=0700
+ExecStart=@CMAKE_INSTALL_FULL_LIBEXECDIR@/guardian-session ${GUARDIAN_KEY_FILE} %S/guardian/key.state
+Restart=always
+RestartSec=1
+
+# Options that need a private mount namespace are left out on purpose: the
+# service must see memory sticks that are mounted after it started.
+UMask=0077
+NoNewPrivileges=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=graphical-session.target

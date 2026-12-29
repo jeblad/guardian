@@ -8,6 +8,12 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
     },
     {
+      "name": "user",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build/user",
+      "cacheVariables": { "CMAKE_INSTALL_PREFIX": "$env{HOME}/.local" }
+    },
+    {
       "name": "sanitize",
       "inherits": "default",
       "binaryDir": "${sourceDir}/build/sanitize",
@@ -16,6 +22,7 @@
   ],
   "buildPresets": [
     { "name": "default", "configurePreset": "default", "jobs": 6 },
+    { "name": "user", "configurePreset": "user", "jobs": 6 },
     { "name": "sanitize", "configurePreset": "sanitize", "jobs": 6 }
   ],
   "testPresets": [
