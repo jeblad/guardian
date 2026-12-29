@@ -16,8 +16,10 @@ StateDirectory=guardian
 StateDirectoryMode=0700
 UMask=0077
 
-# Read the key on a memory stick that is mounted for one user only.
-CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+# Read and write keys on a memory stick that is mounted for one user only. The
+# rest of the file system is read-only for the service.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH
+ReadWritePaths=-/run/media -/media
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

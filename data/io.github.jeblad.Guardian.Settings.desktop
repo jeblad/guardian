@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 John Erling Blad
+# SPDX-License-Identifier: GPL-3.0-only
+[Desktop Entry]
+Type=Application
+Name=Guardian
+Comment=Choose how this machine is protected when you leave it
+Comment[nb]=Velg hvordan maskinen beskyttes når du forlater den
+Exec=guardian-settings
+Icon=security-high
+Categories=GNOME;GTK;Settings;Security;

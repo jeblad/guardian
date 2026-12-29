@@ -16,6 +16,7 @@
 #include <polkit/polkit.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #define _(text) gettext(text)
 #define N_(text) (text)
@@ -23,17 +24,31 @@
 #define POLL_INTERVAL_MS 500U
 #define DEFAULT_STATE_DIR "/var/lib/guardian"
 
+/* The size of the key file on a memory stick: 16 MiB. */
+#define KEY_BLOCKS GUARDIAN_TOKEN_MIN_BLOCKS
+#define KEY_SIZE ((uint64_t)KEY_BLOCKS * GUARDIAN_TOKEN_BLOCK_SIZE)
+
 static const char interface_xml[] =
     "<node><interface name='" GUARDIAN_BUS_INTERFACE "'>"
-    "<property name='Enabled' type='b' access='read'/>"
-    "<property name='GraceSeconds' type='u' access='read'/>"
-    "<property name='KeyFile' type='s' access='read'/>"
+    "<property name='MemoryKeys' type='b' access='read'/>"
+    "<property name='HardLockSeconds' type='u' access='read'/>"
     "<property name='KeyPresent' type='b' access='read'/>"
     "<property name='Armed' type='b' access='read'/>"
     "<property name='DryRun' type='b' access='read'/>"
-    "<method name='SetEnabled'><arg type='b' direction='in'/></method>"
-    "<method name='SetGraceSeconds'><arg type='u' direction='in'/></method>"
-    "<method name='SetKeyFile'><arg type='s' direction='in'/></method>"
+    /* ID, name, serial number, last used, connected */
+    "<property name='Keys' type='a(sssxb)' access='read'/>"
+    /* Memory sticks that can become keys: path, label, serial number */
+    "<property name='Drives' type='a(sss)' access='read'/>"
+    /* Takes the new values of MemoryKeys and HardLockSeconds. Values that are
+     * left out are kept. Either all values are changed, or none. */
+    "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
+    /* Takes the path of a drive and a name for the key. */
+    "<method name='AddKey'><arg type='s' direction='in'/>"
+    "<arg type='s' direction='in'/></method>"
+    /* Takes the ID of the key and the new name. */
+    "<method name='RenameKey'><arg type='s' direction='in'/>"
+    "<arg type='s' direction='in'/></method>"
+    "<method name='RemoveKey'><arg type='s' direction='in'/></method>"
     "</interface></node>";
 
 struct service {
@@ -43,13 +58,74 @@ struct service {
     GDBusConnection *bus;
     GMainLoop *loop;
     bool session_bus;
+    bool adding;
     bool failed;
 };
 
-struct change {
+/* A method call that waits for authorization. */
+struct request {
     struct service *service;
     GDBusMethodInvocation *invocation;
 };
+
+/* A key that is being written to a memory stick, in a thread of its own. */
+struct addition {
+    struct service *service;
+    GDBusMethodInvocation *invocation;
+    struct guardian_key *key;
+    char *token_path;
+    char *state_path;
+};
+
+static GVariant *list_keys(const struct guardian_monitor *monitor)
+{
+    GVariantBuilder list;
+
+    g_variant_builder_init(&list, G_VARIANT_TYPE("a(sssxb)"));
+    for (guint i = 0; i < monitor->keys.list->len; i++) {
+        const struct guardian_key *key =
+            g_ptr_array_index(monitor->keys.list, i);
+        g_variant_builder_add(&list, "(sssxb)", key->id, key->name, key->serial,
+                              (gint64)key->last_used, key->connected);
+    }
+    return g_variant_builder_end(&list);
+}
+
+/* A stick is suitable if there is room for the key, and it does not already
+ * hold one of the registered keys. */
+static bool is_suitable(const struct guardian_monitor *monitor,
+                        const struct guardian_volume *volume)
+{
+    for (guint i = 0; i < monitor->keys.list->len; i++) {
+        const struct guardian_key *key =
+            g_ptr_array_index(monitor->keys.list, i);
+        if (key->connected) {
+            char *directory = g_path_get_dirname(key->path);
+            const bool same = g_str_equal(directory, volume->path);
+            g_free(directory);
+            if (same) {
+                return false;
+            }
+        }
+    }
+    return guardian_volume_has_room(volume, KEY_SIZE);
+}
+
+static GVariant *list_drives(const struct guardian_monitor *monitor)
+{
+    const GPtrArray *volumes = monitor->volumes.list;
+    GVariantBuilder list;
+
+    g_variant_builder_init(&list, G_VARIANT_TYPE("a(sss)"));
+    for (guint i = 0; volumes != NULL && i < volumes->len; i++) {
+        const struct guardian_volume *volume = g_ptr_array_index(volumes, i);
+        if (is_suitable(monitor, volume)) {
+            g_variant_builder_add(&list, "(sss)", volume->path, volume->label,
+                                  volume->serial);
+        }
+    }
+    return g_variant_builder_end(&list);
+}
 
 static GVariant *get_property(GDBusConnection *bus, const char *sender,
                               const char *path, const char *interface,
@@ -62,17 +138,20 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     (void)sender;
     (void)path;
     (void)interface;
-    if (g_str_equal(name, "Enabled")) {
-        return g_variant_new_boolean(monitor->settings.enabled);
+    if (g_str_equal(name, "MemoryKeys")) {
+        return g_variant_new_boolean(monitor->settings.memory_keys);
     }
-    if (g_str_equal(name, "GraceSeconds")) {
-        return g_variant_new_uint32(monitor->settings.grace_seconds);
+    if (g_str_equal(name, "HardLockSeconds")) {
+        return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
     }
-    if (g_str_equal(name, "KeyFile")) {
-        return g_variant_new_string(monitor->settings.key_file);
+    if (g_str_equal(name, "Keys")) {
+        return list_keys(monitor);
+    }
+    if (g_str_equal(name, "Drives")) {
+        return list_drives(monitor);
     }
     if (g_str_equal(name, "KeyPresent")) {
-        return g_variant_new_boolean(monitor->key_present);
+        return g_variant_new_boolean(guardian_monitor_has_key(monitor));
     }
     if (g_str_equal(name, "Armed")) {
         return g_variant_new_boolean(monitor->watch.armed);
@@ -87,8 +166,10 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
 
 static void announce_change(const struct service *service)
 {
-    static const char *const names[] = {"Enabled", "GraceSeconds", "KeyFile",
-                                        "KeyPresent", "Armed", "DryRun"};
+    static const char *const names[] = {
+        "MemoryKeys", "HardLockSeconds", "KeyPresent", "Armed", "DryRun",
+        "Keys", "Drives"
+    };
     GVariantBuilder changed;
 
     if (service->bus == NULL) {
@@ -107,63 +188,216 @@ static void announce_change(const struct service *service)
         NULL);
 }
 
-/* Checks, saves and applies one change, in that order. */
-static void make_change(struct service *service,
-                        GDBusMethodInvocation *invocation)
+static bool read_changes(GVariant *arguments,
+                         struct guardian_settings *settings)
+{
+    GVariantIter *changes = NULL;
+    GVariant *value = NULL;
+    const char *name = NULL;
+    bool valid = true;
+
+    g_variant_get(arguments, "(a{sv})", &changes);
+    while (g_variant_iter_next(changes, "{&sv}", &name, &value)) {
+        if (g_str_equal(name, "MemoryKeys")
+            && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
+            settings->memory_keys = g_variant_get_boolean(value);
+        } else if (g_str_equal(name, "HardLockSeconds")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
+            valid = guardian_settings_set_hard_lock_seconds(
+                settings, g_variant_get_uint32(value)) && valid;
+        } else {
+            valid = false;
+        }
+        g_variant_unref(value);
+    }
+    g_variant_iter_free(changes);
+    return valid;
+}
+
+static void return_error(GDBusMethodInvocation *invocation, const char *name)
+{
+    g_dbus_method_invocation_return_dbus_error(invocation, name, name);
+}
+
+/* Finishes a call, and tells everyone if it changed something. */
+static void finish(const struct service *service,
+                   GDBusMethodInvocation *invocation, bool ok)
+{
+    if (ok) {
+        announce_change(service);
+        g_dbus_method_invocation_return_value(invocation, NULL);
+    } else {
+        return_error(invocation, GUARDIAN_ERROR_FAILED);
+    }
+}
+
+/* Checks, saves and applies the changes, in that order. */
+static void change_settings(struct service *service,
+                            GDBusMethodInvocation *invocation,
+                            GVariant *arguments)
+{
+    struct guardian_settings settings = service->monitor.settings;
+
+    if (!read_changes(arguments, &settings)) {
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
+        return;
+    }
+    const bool ok = guardian_settings_save(service->settings_path, &settings);
+    if (ok) {
+        guardian_monitor_apply(&service->monitor, &settings);
+    }
+    finish(service, invocation, ok);
+}
+
+static void free_addition(gpointer data)
+{
+    struct addition *addition = data;
+
+    g_clear_pointer(&addition->key, guardian_key_free);
+    g_free(addition->token_path);
+    g_free(addition->state_path);
+    g_free(addition);
+}
+
+static void write_key(GTask *task, gpointer source, gpointer data,
+                      GCancellable *cancellable)
+{
+    const struct addition *addition = data;
+
+    (void)source;
+    (void)cancellable;
+    g_task_return_boolean(task, guardian_token_enroll(addition->token_path,
+                                                      addition->state_path,
+                                                      KEY_BLOCKS));
+}
+
+static void on_key_written(GObject *source, GAsyncResult *result, gpointer data)
+{
+    struct addition *addition = data;
+    struct service *service = addition->service;
+    const bool written = g_task_propagate_boolean(G_TASK(result), NULL);
+
+    (void)source;
+    service->adding = false;
+    if (written && guardian_keys_add(&service->monitor.keys, addition->key)) {
+        addition->key = NULL; /* Now owned by the list. */
+        guardian_monitor_poll(&service->monitor);
+        finish(service, addition->invocation, true);
+        return;
+    }
+    if (written) {
+        unlink(addition->token_path);
+        unlink(addition->state_path);
+    }
+    finish(service, addition->invocation, false);
+}
+
+/* Writing to a slow stick takes a while, and must not stop the service from
+ * watching the other keys. */
+static void add_key(struct service *service, GDBusMethodInvocation *invocation,
+                    GVariant *arguments)
+{
+    const struct guardian_monitor *monitor = &service->monitor;
+    const char *path = NULL;
+    const char *name = NULL;
+
+    g_variant_get(arguments, "(&s&s)", &path, &name);
+    const struct guardian_volume *volume = monitor->volumes.list != NULL
+        ? guardian_volumes_find(&monitor->volumes, path) : NULL;
+    struct guardian_key *key = NULL;
+    if (volume != NULL && is_suitable(monitor, volume) && !service->adding
+        && monitor->keys.list->len < GUARDIAN_MAX_KEYS) {
+        key = guardian_key_new(name, volume->serial);
+    }
+    if (key == NULL) {
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
+        return;
+    }
+
+    struct addition *addition = g_new0(struct addition, 1);
+    char *file_name = guardian_key_file_name(key->id);
+    addition->service = service;
+    addition->invocation = invocation;
+    addition->key = key;
+    addition->token_path = g_build_filename(volume->path, file_name, NULL);
+    addition->state_path = guardian_keys_state_path(&monitor->keys, key->id);
+    g_free(file_name);
+
+    service->adding = true;
+    GTask *task = g_task_new(NULL, NULL, on_key_written, addition);
+    g_task_set_task_data(task, addition, free_addition);
+    g_task_run_in_thread(task, write_key);
+    g_object_unref(task);
+}
+
+static void rename_key(struct service *service,
+                       GDBusMethodInvocation *invocation, GVariant *arguments)
+{
+    const char *id = NULL;
+    const char *name = NULL;
+
+    g_variant_get(arguments, "(&s&s)", &id, &name);
+    struct guardian_key *key = guardian_keys_find(&service->monitor.keys, id);
+    if (key == NULL || !guardian_key_set_name(key, name)) {
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
+        return;
+    }
+    finish(service, invocation,
+           guardian_keys_save(&service->monitor.keys, key));
+}
+
+static void remove_key(struct service *service,
+                       GDBusMethodInvocation *invocation, GVariant *arguments)
+{
+    const char *id = NULL;
+
+    g_variant_get(arguments, "(&s)", &id);
+    struct guardian_key *key = guardian_keys_find(&service->monitor.keys, id);
+    if (key == NULL) {
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
+        return;
+    }
+    finish(service, invocation,
+           guardian_monitor_remove_key(&service->monitor, key));
+}
+
+/* Carries out an authorized call. */
+static void perform(struct service *service, GDBusMethodInvocation *invocation)
 {
     const char *method = g_dbus_method_invocation_get_method_name(invocation);
     GVariant *arguments = g_dbus_method_invocation_get_parameters(invocation);
-    struct guardian_settings settings = service->monitor.settings;
-    bool valid = false;
 
-    if (g_str_equal(method, "SetEnabled")) {
-        gboolean enabled = TRUE;
-        g_variant_get(arguments, "(b)", &enabled);
-        settings.enabled = enabled;
-        valid = true;
-    } else if (g_str_equal(method, "SetGraceSeconds")) {
-        guint32 seconds = 0;
-        g_variant_get(arguments, "(u)", &seconds);
-        valid = guardian_settings_set_grace(&settings, seconds);
-    } else if (g_str_equal(method, "SetKeyFile")) {
-        const char *key_file = NULL;
-        g_variant_get(arguments, "(&s)", &key_file);
-        valid = guardian_settings_set_key_file(&settings, key_file);
+    if (g_str_equal(method, "Change")) {
+        change_settings(service, invocation, arguments);
+    } else if (g_str_equal(method, "AddKey")) {
+        add_key(service, invocation, arguments);
+    } else if (g_str_equal(method, "RenameKey")) {
+        rename_key(service, invocation, arguments);
+    } else if (g_str_equal(method, "RemoveKey")) {
+        remove_key(service, invocation, arguments);
+    } else {
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
     }
-
-    if (!valid) {
-        g_dbus_method_invocation_return_dbus_error(
-            invocation, GUARDIAN_ERROR_INVALID, "Invalid value");
-        return;
-    }
-    if (!guardian_settings_save(service->settings_path, &settings)) {
-        g_dbus_method_invocation_return_dbus_error(
-            invocation, GUARDIAN_ERROR_FAILED, "Could not save the settings");
-        return;
-    }
-    guardian_monitor_apply(&service->monitor, &settings);
-    announce_change(service);
-    g_dbus_method_invocation_return_value(invocation, NULL);
 }
 
 static void on_authorization(GObject *source, GAsyncResult *result,
                              gpointer data)
 {
-    struct change *change = data;
+    struct request *request = data;
     PolkitAuthorizationResult *answer =
         polkit_authority_check_authorization_finish(POLKIT_AUTHORITY(source),
                                                     result, NULL);
 
     if (answer != NULL
         && polkit_authorization_result_get_is_authorized(answer)) {
-        make_change(change->service, change->invocation);
+        perform(request->service, request->invocation);
     } else {
         g_dbus_method_invocation_return_dbus_error(
-            change->invocation, GUARDIAN_ERROR_NOT_AUTHORIZED,
+            request->invocation, GUARDIAN_ERROR_NOT_AUTHORIZED,
             "Not authorized");
     }
     g_clear_object(&answer);
-    g_free(change);
+    g_free(request);
 }
 
 static void on_method_call(GDBusConnection *bus, const char *sender,
@@ -180,7 +414,7 @@ static void on_method_call(GDBusConnection *bus, const char *sender,
     (void)arguments;
     if (service->session_bus) {
         /* Development only: everything runs as the same user. */
-        make_change(service, invocation);
+        perform(service, invocation);
         return;
     }
 
@@ -190,14 +424,14 @@ static void on_method_call(GDBusConnection *bus, const char *sender,
             invocation, GUARDIAN_ERROR_NOT_AUTHORIZED, "polkit is unavailable");
         return;
     }
-    struct change *change = g_new0(struct change, 1);
-    change->service = service;
-    change->invocation = invocation;
+    struct request *request = g_new0(struct request, 1);
+    request->service = service;
+    request->invocation = invocation;
     PolkitSubject *subject = polkit_system_bus_name_new(sender);
     polkit_authority_check_authorization(
         authority, subject, GUARDIAN_ACTION_CONFIGURE, NULL,
         POLKIT_CHECK_AUTHORIZATION_FLAGS_ALLOW_USER_INTERACTION, NULL,
-        on_authorization, change);
+        on_authorization, request);
     g_object_unref(subject);
     g_object_unref(authority);
 }
@@ -242,19 +476,21 @@ static gboolean on_poll(gpointer data)
     return G_SOURCE_CONTINUE;
 }
 
-static int run(bool session_bus, bool dry_run, const char *state_dir)
+static int run(bool session_bus, bool dry_run, const char *state_dir,
+               const char *simulated_drives)
 {
     struct service service = {.session_bus = session_bus};
     struct guardian_settings settings;
-    char *state_path = g_build_filename(state_dir, "key.state", NULL);
+    char *keys_path = g_build_filename(state_dir, "keys", NULL);
     int status = EXIT_FAILURE;
 
     service.settings_path = g_build_filename(state_dir, "settings.conf", NULL);
-    service.monitor.state_path = state_path;
+    service.monitor.volumes.simulated = simulated_drives;
     service.monitor.all_sessions = !session_bus;
     service.monitor.dry_run = dry_run;
 
-    if (guardian_settings_load(service.settings_path, &settings)) {
+    if (guardian_settings_load(service.settings_path, &settings)
+        && guardian_keys_load(&service.monitor.keys, keys_path)) {
         guardian_monitor_apply(&service.monitor, &settings);
         if (session_bus) {
             g_printerr("%s\n", _("Development mode: changes do not require a "
@@ -266,6 +502,7 @@ static int run(bool session_bus, bool dry_run, const char *state_dir)
             session_bus ? G_BUS_TYPE_SESSION : G_BUS_TYPE_SYSTEM,
             GUARDIAN_BUS_NAME, G_BUS_NAME_OWNER_FLAGS_DO_NOT_QUEUE,
             on_bus_acquired, NULL, on_name_lost, &service, NULL);
+        guardian_monitor_poll(&service.monitor);
         g_timeout_add(POLL_INTERVAL_MS, on_poll, &service);
         g_main_loop_run(service.loop);
         g_bus_unown_name(owner);
@@ -278,7 +515,9 @@ static int run(bool session_bus, bool dry_run, const char *state_dir)
                              "others. Stopping."));
     }
     g_free(service.settings_path);
-    g_free(state_path);
+    guardian_keys_free(&service.monitor.keys);
+    guardian_volumes_free(&service.monitor.volumes);
+    g_free(keys_path);
     return status;
 }
 
@@ -288,11 +527,15 @@ int main(int argc, char **argv)
     static gboolean dry_run = FALSE;
     static gboolean version = FALSE;
     static char *state_dir = NULL;
+    static char *simulated_drives = NULL;
     static const GOptionEntry options[] = {
         {"session-bus", 0, 0, G_OPTION_ARG_NONE, &session_bus,
          N_("Run as the current user, for development"), NULL},
         {"state-dir", 0, 0, G_OPTION_ARG_FILENAME, &state_dir,
          N_("Directory for settings and key state"), N_("DIRECTORY")},
+        {"simulate-drives", 0, 0, G_OPTION_ARG_FILENAME, &simulated_drives,
+         N_("Treat each directory in DIRECTORY as a memory stick"),
+         N_("DIRECTORY")},
         {"dry-run", 0, 0, G_OPTION_ARG_NONE, &dry_run,
          N_("Say when the screen would be locked, but do not lock it"), NULL},
         {"version", 0, 0, G_OPTION_ARG_NONE, &version,
@@ -321,7 +564,7 @@ int main(int argc, char **argv)
         g_error_free(error);
         return EXIT_FAILURE;
     }
-    if (argc > 1) {
+    if (argc > 1 || (simulated_drives != NULL && !session_bus)) {
         g_printerr("%s", _("Unknown arguments. Try --help.\n"));
         return EXIT_FAILURE;
     }
@@ -330,5 +573,6 @@ int main(int argc, char **argv)
         return EXIT_SUCCESS;
     }
     return run(session_bus, dry_run,
-               state_dir != NULL ? state_dir : DEFAULT_STATE_DIR);
+               state_dir != NULL ? state_dir : DEFAULT_STATE_DIR,
+               simulated_drives);
 }

@@ -7,24 +7,23 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define GUARDIAN_GRACE_DEFAULT 7U
-#define GUARDIAN_GRACE_MIN 1U
-#define GUARDIAN_GRACE_MAX 60U
-#define GUARDIAN_KEY_FILE_SIZE 1024U
+#define GUARDIAN_HARD_LOCK_DEFAULT 7U
+#define GUARDIAN_HARD_LOCK_MIN 1U
+#define GUARDIAN_HARD_LOCK_MAX 60U
 
 struct guardian_settings {
-    bool enabled;
-    uint32_t grace_seconds;
-    char key_file[GUARDIAN_KEY_FILE_SIZE]; /* Empty if not configured. */
+    /* Memory keys are one of several things that will cause hard locking. */
+    bool memory_keys;
+    /* The time before hard locking, which happens almost at once when there is
+     * good reason to believe that the user has left. */
+    uint32_t hard_lock_seconds;
 };
 
 void guardian_settings_defaults(struct guardian_settings *settings);
 
-/* All values come from outside the service, and are checked here. */
-bool guardian_settings_set_grace(struct guardian_settings *settings,
-                                 uint32_t seconds);
-bool guardian_settings_set_key_file(struct guardian_settings *settings,
-                                    const char *path);
+/* The value comes from outside the service, and is checked here. */
+bool guardian_settings_set_hard_lock_seconds(struct guardian_settings *settings,
+                                             uint32_t seconds);
 
 /* A missing file gives the defaults. Fails if the file is damaged, has invalid
  * values, or can be accessed by others. */

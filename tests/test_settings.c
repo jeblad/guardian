@@ -4,7 +4,6 @@
 #include "check.h"
 #include "daemon/settings.h"
 
-#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -19,7 +18,6 @@ static void write_file(const char *text)
 int main(void)
 {
     char directory[] = "settings-test-XXXXXX";
-    char long_path[GUARDIAN_KEY_FILE_SIZE + 1];
     struct guardian_settings settings, loaded;
     struct stat info;
 
@@ -27,33 +25,22 @@ int main(void)
 
     /* A missing file gives the defaults. */
     CHECK(guardian_settings_load("settings", &settings));
-    CHECK(settings.enabled && settings.key_file[0] == '\0');
-    CHECK(settings.grace_seconds == GUARDIAN_GRACE_DEFAULT);
+    CHECK(settings.memory_keys);
+    CHECK(settings.hard_lock_seconds == GUARDIAN_HARD_LOCK_DEFAULT);
 
     /* Invalid values are refused, and change nothing. */
-    CHECK(!guardian_settings_set_grace(&settings, 0));
-    CHECK(!guardian_settings_set_grace(&settings, GUARDIAN_GRACE_MAX + 1));
-    CHECK(settings.grace_seconds == GUARDIAN_GRACE_DEFAULT);
-    CHECK(!guardian_settings_set_key_file(&settings, "relative"));
-    CHECK(!guardian_settings_set_key_file(&settings, "/a/../b"));
-    CHECK(!guardian_settings_set_key_file(&settings, "/a/.."));
-    CHECK(!guardian_settings_set_key_file(&settings, "/a\nb"));
-    CHECK(!guardian_settings_set_key_file(&settings, "/\xff"));
-    memset(long_path, 'a', sizeof long_path);
-    long_path[0] = '/';
-    long_path[sizeof long_path - 1] = '\0';
-    CHECK(!guardian_settings_set_key_file(&settings, long_path));
-    CHECK(settings.key_file[0] == '\0');
+    CHECK(!guardian_settings_set_hard_lock_seconds(&settings, 0));
+    CHECK(!guardian_settings_set_hard_lock_seconds(&settings,
+                                                  GUARDIAN_HARD_LOCK_MAX + 1));
+    CHECK(settings.hard_lock_seconds == GUARDIAN_HARD_LOCK_DEFAULT);
 
     /* Saved values come back, in a file that only the owner can access. */
-    CHECK(guardian_settings_set_grace(&settings, 12));
-    CHECK(guardian_settings_set_key_file(&settings, "/run/nøkkel ..x/k;=[a]"));
-    settings.enabled = false;
+    CHECK(guardian_settings_set_hard_lock_seconds(&settings, 12));
+    settings.memory_keys = false;
     CHECK(guardian_settings_save("settings", &settings));
     CHECK(stat("settings", &info) == 0 && (info.st_mode & 0777) == 0600);
     CHECK(guardian_settings_load("settings", &loaded));
-    CHECK(!loaded.enabled && loaded.grace_seconds == 12);
-    CHECK(strcmp(loaded.key_file, settings.key_file) == 0);
+    CHECK(!loaded.memory_keys && loaded.hard_lock_seconds == 12);
 
     /* Others can access the file. */
     CHECK(chmod("settings", 0644) == 0);
@@ -64,11 +51,11 @@ int main(void)
     CHECK(!guardian_settings_load("settings", &loaded));
     write_file("nonsense");
     CHECK(!guardian_settings_load("settings", &loaded));
-    write_file("[guardian]\nenabled=true\ngrace-seconds=7\n");
+    write_file("[guardian]\nmemory-keys=true\n");
     CHECK(!guardian_settings_load("settings", &loaded));
-    write_file("[guardian]\nenabled=true\ngrace-seconds=9999\nkey-file=\n");
+    write_file("[guardian]\nmemory-keys=true\nhard-lock-seconds=9999\n");
     CHECK(!guardian_settings_load("settings", &loaded));
-    write_file("[guardian]\nenabled=perhaps\ngrace-seconds=7\nkey-file=\n");
+    write_file("[guardian]\nmemory-keys=perhaps\nhard-lock-seconds=7\n");
     CHECK(!guardian_settings_load("settings", &loaded));
 
     CHECK(unlink("settings") == 0);

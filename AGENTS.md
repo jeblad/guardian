@@ -16,6 +16,8 @@
 ## Structure
 
 - `guardiand` does the work and owns all protected files. Other programs run without privileges and only talk to it over D-Bus.
+- `guardian-agent` shows all messages, since the service has no access to the session. Each kind of message has its own slot, is replaced rather than repeated, and is withdrawn when it is no longer true.
+- Hard locking will have several triggers. Memory keys are the first.
 - The service checks every value it receives, and asks polkit before every change. Never cache the authorization.
 
 ## Security rules for the code
@@ -38,3 +40,12 @@ Use the `sanitize` preset for the same steps with address and undefined behavior
 After changing translatable text, run `cmake --build --preset default --target update-po` and update the files in `po/`.
 
 Tests are small, hand-written programs, one per clear execution path. No test framework.
+
+## Commit messages
+
+Use semantic commit messages (Conventional Commits): `type(scope): description`, in English and the imperative mood, without a final period.
+
+- Types: `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `chore`.
+- Scopes, when useful: `daemon`, `token`, `settings`, `ctl`, `agent`, `spec`, `po`.
+- Mark incompatible changes with `!` and a `BREAKING CHANGE:` footer.
+- John makes all commits himself. Only draft the message.

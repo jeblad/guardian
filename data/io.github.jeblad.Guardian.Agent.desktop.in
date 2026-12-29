@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 John Erling Blad
+# SPDX-License-Identifier: GPL-3.0-only
+[Desktop Entry]
+Type=Application
+Name=Guardian messages
+Name[nb]=Meldinger fra Guardian
+Exec=@CMAKE_INSTALL_FULL_LIBEXECDIR@/guardian-agent
+NoDisplay=true

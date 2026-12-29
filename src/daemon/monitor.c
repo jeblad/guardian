@@ -9,9 +9,7 @@
 #include <glib.h>
 #include <libintl.h>
 #include <stdint.h>
-#include <string.h>
 #include <sys/stat.h>
-#include <sys/sysmacros.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -33,37 +31,77 @@ static uint64_t now_ms(void)
     return (uint64_t)now.tv_sec * 1000U + (uint64_t)now.tv_nsec / 1000000U;
 }
 
-/* After a stick has been pulled out, the kernel may still answer from its cache
- * until the file system is unmounted. The device itself is gone from sysfs at
- * once. File systems without a device of their own have major number 0. */
-static bool device_exists(dev_t device)
+/* A key that stays in place is verified only when it appears. */
+static bool find_key(const struct guardian_monitor *monitor,
+                     struct guardian_key *key)
 {
-    char path[64];
+    const GPtrArray *volumes = monitor->volumes.list;
+    char *name = guardian_key_file_name(key->id);
+    char *state = guardian_keys_state_path(&monitor->keys, key->id);
+    bool found = false;
 
-    if (major(device) == 0) {
-        return true;
+    for (guint i = 0; i < volumes->len && !found; i++) {
+        const struct guardian_volume *volume = g_ptr_array_index(volumes, i);
+        char *path = g_build_filename(volume->path, name, NULL);
+        struct stat info;
+
+        if (lstat(path, &info) == 0 && S_ISREG(info.st_mode)) {
+            if (key->connected && g_strcmp0(path, key->path) == 0) {
+                found = true;
+            } else if (!key->refused) {
+                const enum guardian_token_result result =
+                    guardian_token_verify(path, state);
+                found = result == GUARDIAN_TOKEN_ACCEPTED;
+                /* An error may be temporary, so try again next time. */
+                key->refused = !found && result != GUARDIAN_TOKEN_ERROR;
+            }
+        }
+        if (found) {
+            g_set_str(&key->path, path);
+        }
+        g_free(path);
     }
-    g_snprintf(path, sizeof path, "/sys/dev/block/%u:%u", major(device),
-               minor(device));
-    return access(path, F_OK) == 0;
+    g_free(name);
+    g_free(state);
+    return found;
 }
 
-/* A key that stays in place is verified only when it appears. */
-static bool find_key(struct guardian_monitor *monitor)
+/* Returns true if any key was connected or removed. */
+static bool update_keys(struct guardian_monitor *monitor)
 {
-    const char *path = monitor->settings.key_file;
-    struct stat info;
+    const bool new_volumes = guardian_volumes_update(&monitor->volumes);
+    const GPtrArray *keys = monitor->keys.list;
+    bool changed = new_volumes;
 
-    if (path[0] == '\0' || lstat(path, &info) != 0
-        || !device_exists(info.st_dev)) {
-        return false;
+    for (guint i = 0; i < keys->len; i++) {
+        struct guardian_key *key = g_ptr_array_index(keys, i);
+        if (new_volumes) {
+            key->refused = false;
+        }
+        const bool connected = find_key(monitor, key);
+        if (connected != key->connected) {
+            key->connected = connected;
+            key->last_used = g_get_real_time() / G_USEC_PER_SEC;
+            /* The time is only for display, so a failure is harmless. */
+            (void)guardian_keys_save(&monitor->keys, key);
+            g_print(connected ? _("Connected: %s\n") : _("Removed: %s\n"),
+                    key->name);
+            changed = true;
+        }
     }
-    if (monitor->key_present && info.st_dev == monitor->device) {
-        return true;
+    return changed;
+}
+
+bool guardian_monitor_has_key(const struct guardian_monitor *monitor)
+{
+    for (guint i = 0; i < monitor->keys.list->len; i++) {
+        const struct guardian_key *key =
+            g_ptr_array_index(monitor->keys.list, i);
+        if (key->connected) {
+            return true;
+        }
     }
-    monitor->device = info.st_dev;
-    return guardian_token_verify(path, monitor->state_path)
-        == GUARDIAN_TOKEN_ACCEPTED;
+    return false;
 }
 
 static void lock_screen(struct guardian_monitor *monitor)
@@ -84,41 +122,53 @@ static void lock_screen(struct guardian_monitor *monitor)
     }
 }
 
+static void start_afresh(struct guardian_monitor *monitor)
+{
+    guardian_key_watch_init(&monitor->watch, monitor->watch.grace_ms);
+    monitor->lock_attempts_left = 0;
+}
+
 void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings)
 {
-    const bool restart = settings->enabled != monitor->settings.enabled
-        || strcmp(settings->key_file, monitor->settings.key_file) != 0;
-
-    monitor->settings = *settings;
-    if (restart) {
-        guardian_key_watch_init(&monitor->watch, 0);
-        monitor->key_present = false;
-        monitor->lock_attempts_left = 0;
+    if (settings->memory_keys != monitor->settings.memory_keys) {
+        start_afresh(monitor);
     }
-    monitor->watch.grace_ms = (uint64_t)settings->grace_seconds * 1000U;
+    monitor->settings = *settings;
+    monitor->watch.grace_ms = (uint64_t)settings->hard_lock_seconds * 1000U;
+}
+
+bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
+                                 struct guardian_key *key)
+{
+    /* Tidy up on the stick as well, if possible. */
+    if (key->connected) {
+        (void)unlink(key->path);
+    }
+    if (!guardian_keys_remove(&monitor->keys, key)) {
+        return false;
+    }
+    if (!guardian_monitor_has_key(monitor)) {
+        start_afresh(monitor);
+    }
+    return true;
 }
 
 bool guardian_monitor_poll(struct guardian_monitor *monitor)
 {
     const bool was_armed = monitor->watch.armed;
-    const bool was_present = monitor->key_present;
+    const bool changed = update_keys(monitor);
 
-    if (!monitor->settings.enabled) {
-        return false;
+    if (!monitor->settings.memory_keys) {
+        return changed;
     }
-    monitor->key_present = find_key(monitor);
-    if (monitor->key_present != was_present) {
-        g_print("%s\n", monitor->key_present ? _("The key is present.")
-                                             : _("The key is gone."));
-    }
-    if (guardian_key_watch_update(&monitor->watch, monitor->key_present,
+    if (guardian_key_watch_update(&monitor->watch,
+                                  guardian_monitor_has_key(monitor),
                                   now_ms())) {
         monitor->lock_attempts_left = LOCK_ATTEMPTS;
     }
     if (monitor->lock_attempts_left > 0) {
         lock_screen(monitor);
     }
-    return monitor->key_present != was_present
-        || monitor->watch.armed != was_armed;
+    return changed || monitor->watch.armed != was_armed;
 }

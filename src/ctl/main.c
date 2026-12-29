@@ -55,79 +55,163 @@ static GVariant *call(GDBusConnection *bus, const char *interface,
     return reply;
 }
 
-static int show_status(GDBusConnection *bus)
+static GVariant *get_all(GDBusConnection *bus)
 {
-    gboolean enabled = FALSE, present = FALSE, armed = FALSE, dry_run = FALSE;
-    guint32 grace = 0;
-    const char *key_file = "";
+    GVariant *values = NULL;
     GVariant *reply = call(bus, "org.freedesktop.DBus.Properties", "GetAll",
                            g_variant_new("(s)", GUARDIAN_BUS_INTERFACE),
                            G_VARIANT_TYPE("(a{sv})"));
-    if (reply == NULL) {
+    if (reply != NULL) {
+        values = g_variant_get_child_value(reply, 0);
+        g_variant_unref(reply);
+    }
+    return values;
+}
+
+static void show_keys(GVariant *values)
+{
+    GVariantIter *keys = NULL;
+    const char *id = NULL, *name = NULL, *serial = NULL;
+    gint64 last_used = 0;
+    gboolean connected = FALSE;
+
+    if (!g_variant_lookup(values, "Keys", "a(sssxb)", &keys)) {
+        return;
+    }
+    while (g_variant_iter_next(keys, "(&s&s&sxb)", &id, &name, &serial,
+                               &last_used, &connected)) {
+        GDateTime *time = g_date_time_new_from_unix_local(last_used);
+        char *when = time != NULL ? g_date_time_format(time, "%x %H:%M") : NULL;
+        g_print("  %s  %s  %s  %s\n", id, name, serial,
+                connected ? _("Connected") : when != NULL ? when : "");
+        g_free(when);
+        g_clear_pointer(&time, g_date_time_unref);
+    }
+    g_variant_iter_free(keys);
+}
+
+static int show_status(GDBusConnection *bus)
+{
+    gboolean active = FALSE, present = FALSE, armed = FALSE, dry_run = FALSE;
+    guint32 seconds = 0;
+    GVariant *values = get_all(bus);
+
+    if (values == NULL) {
         return EXIT_FAILURE;
     }
-    GVariant *values = g_variant_get_child_value(reply, 0);
-    g_variant_lookup(values, "Enabled", "b", &enabled);
+    g_variant_lookup(values, "MemoryKeys", "b", &active);
     g_variant_lookup(values, "KeyPresent", "b", &present);
     g_variant_lookup(values, "Armed", "b", &armed);
     g_variant_lookup(values, "DryRun", "b", &dry_run);
-    g_variant_lookup(values, "GraceSeconds", "u", &grace);
-    g_variant_lookup(values, "KeyFile", "&s", &key_file);
+    g_variant_lookup(values, "HardLockSeconds", "u", &seconds);
 
-    if (!enabled) {
-        g_print("%s\n", _("Guardian is turned off."));
+    if (!active) {
+        g_print("%s\n", _("Memory keys are turned off."));
     } else if (present) {
-        g_print("%s\n", _("The key is present."));
+        g_print("%s\n", _("A memory key is connected."));
     } else if (armed) {
         g_print("%s\n", _("The key is gone. The screen is about to be locked."));
     } else {
-        g_print("%s\n", _("Waiting for the key. The screen is not locked until "
-                          "the key has been present."));
+        g_print("%s\n", _("Waiting for a memory key. The screen is not locked "
+                          "until a key has been connected."));
     }
     if (dry_run) {
         g_print("%s\n", _("This is a dry run. The screen is never locked."));
     }
-    g_print(_("Time before locking: %u seconds\n"), grace);
-    g_print(_("Key file: %s\n"),
-            key_file[0] != '\0' ? key_file : _("not configured"));
+    g_print(_("Seconds before hard locking: %u\n"), seconds);
+    g_print("%s\n", _("Memory keys:"));
+    show_keys(values);
     g_variant_unref(values);
-    g_variant_unref(reply);
     return EXIT_SUCCESS;
 }
 
-static int set(GDBusConnection *bus, const char *name, const char *text)
+static int show_drives(GDBusConnection *bus)
 {
-    const char *method = NULL;
-    GVariant *arguments = NULL;
-    guint64 number = 0;
+    GVariantIter *drives = NULL;
+    const char *path = NULL, *label = NULL, *serial = NULL;
+    GVariant *values = get_all(bus);
 
-    if (g_str_equal(name, "grace")) {
-        if (g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
-                                       NULL)) {
-            method = "SetGraceSeconds";
-            arguments = g_variant_new("(u)", (guint32)number);
-        }
-    } else if (g_str_equal(name, "key-file")) {
-        if (g_utf8_validate(text, -1, NULL)) {
-            method = "SetKeyFile";
-            arguments = g_variant_new("(s)", text);
-        }
-    } else if (g_str_equal(name, "enabled")) {
-        if (g_str_equal(text, "yes") || g_str_equal(text, "no")) {
-            method = "SetEnabled";
-            arguments = g_variant_new("(b)", g_str_equal(text, "yes"));
-        }
+    if (values == NULL) {
+        return EXIT_FAILURE;
     }
-    if (method == NULL) {
+    if (g_variant_lookup(values, "Drives", "a(sss)", &drives)) {
+        while (g_variant_iter_next(drives, "(&s&s&s)", &path, &label, &serial)) {
+            g_print("%s  %s  %s\n", path, label, serial);
+        }
+        g_variant_iter_free(drives);
+    }
+    g_variant_unref(values);
+    return EXIT_SUCCESS;
+}
+
+static GVariant *setting(const char *name, const char *text)
+{
+    guint64 number = 0;
+    GVariantBuilder changes;
+
+    g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
+    if (g_str_equal(name, "hard-lock-seconds")
+        && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
+                                      NULL)) {
+        g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
+                              g_variant_new_uint32((guint32)number));
+    } else if (g_str_equal(name, "memory-keys")
+               && (g_str_equal(text, "yes") || g_str_equal(text, "no"))) {
+        g_variant_builder_add(&changes, "{sv}", "MemoryKeys",
+                              g_variant_new_boolean(g_str_equal(text, "yes")));
+    } else {
+        g_variant_builder_clear(&changes);
+        return NULL;
+    }
+    return g_variant_new("(a{sv})", &changes);
+}
+
+static int change(GDBusConnection *bus, const char *method, GVariant *arguments)
+{
+    if (arguments == NULL) {
         g_printerr("%s\n", _("The value is not valid."));
         return EXIT_FAILURE;
     }
-    GVariant *reply = call(bus, GUARDIAN_BUS_INTERFACE, method, arguments, NULL);
+    GVariant *reply =
+        call(bus, GUARDIAN_BUS_INTERFACE, method, arguments, NULL);
     if (reply == NULL) {
         return EXIT_FAILURE;
     }
     g_variant_unref(reply);
     return EXIT_SUCCESS;
+}
+
+static bool valid_command(int count, char **words)
+{
+    for (int i = 0; i < count; i++) {
+        if (!g_utf8_validate(words[i], -1, NULL)) {
+            return false;
+        }
+    }
+    return (count == 1 && (g_str_equal(words[0], "status")
+                           || g_str_equal(words[0], "drives")))
+        || (count == 2 && g_str_equal(words[0], "remove"))
+        || (count == 3 && (g_str_equal(words[0], "set")
+                           || g_str_equal(words[0], "add")
+                           || g_str_equal(words[0], "rename")));
+}
+
+static int run(GDBusConnection *bus, char **words)
+{
+    if (g_str_equal(words[0], "status")) {
+        return show_status(bus);
+    }
+    if (g_str_equal(words[0], "drives")) {
+        return show_drives(bus);
+    }
+    if (g_str_equal(words[0], "set")) {
+        return change(bus, "Change", setting(words[1], words[2]));
+    }
+    if (g_str_equal(words[0], "remove")) {
+        return change(bus, "RemoveKey", g_variant_new("(s)", words[1]));
+    }
+    return change(bus, g_str_equal(words[0], "add") ? "AddKey" : "RenameKey",
+                  g_variant_new("(ss)", words[1], words[2]));
 }
 
 int main(int argc, char **argv)
@@ -139,15 +223,22 @@ int main(int argc, char **argv)
         {NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL}
     };
     GError *error = NULL;
-    int status = EXIT_FAILURE;
 
     setlocale(LC_ALL, "");
     bindtextdomain(GUARDIAN_TEXT_DOMAIN, GUARDIAN_LOCALE_DIR);
     bind_textdomain_codeset(GUARDIAN_TEXT_DOMAIN, "UTF-8");
     textdomain(GUARDIAN_TEXT_DOMAIN);
 
-    GOptionContext *context = g_option_context_new(
-        "status | set grace|key-file|enabled VALUE");
+    GOptionContext *context = g_option_context_new("COMMAND");
+    g_option_context_set_summary(
+        context,
+        "  status\n"
+        "  drives\n"
+        "  add DRIVE NAME\n"
+        "  rename ID NAME\n"
+        "  remove ID\n"
+        "  set memory-keys yes|no\n"
+        "  set hard-lock-seconds SECONDS");
     g_option_context_add_main_entries(context, options, GUARDIAN_TEXT_DOMAIN);
     const bool parsed = g_option_context_parse(context, &argc, &argv, &error);
     g_option_context_free(context);
@@ -156,11 +247,7 @@ int main(int argc, char **argv)
         g_error_free(error);
         return EXIT_FAILURE;
     }
-    const bool status_wanted = argc == 2 && g_str_equal(argv[1], "status");
-    const bool set_wanted = argc == 4 && g_str_equal(argv[1], "set")
-        && (g_str_equal(argv[2], "grace") || g_str_equal(argv[2], "key-file")
-            || g_str_equal(argv[2], "enabled"));
-    if (!status_wanted && !set_wanted) {
+    if (!valid_command(argc - 1, argv + 1)) {
         g_printerr("%s", _("Unknown arguments. Try --help.\n"));
         return EXIT_FAILURE;
     }
@@ -172,7 +259,7 @@ int main(int argc, char **argv)
         g_error_free(error);
         return EXIT_FAILURE;
     }
-    status = status_wanted ? show_status(bus) : set(bus, argv[2], argv[3]);
+    const int status = run(bus, argv + 1);
     g_object_unref(bus);
     return status;
 }

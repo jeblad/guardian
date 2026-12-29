@@ -23,7 +23,7 @@ add_test(NAME settings COMMAND test_settings)
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
 add_test(NAME service COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
   sh "${CMAKE_CURRENT_SOURCE_DIR}/test_service.sh"
-  $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl> $<TARGET_FILE:guardian-token>)
+  $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl>)
 set_tests_properties(service PROPERTIES TIMEOUT 60)
 
 add_test(NAME daemon-version COMMAND guardiand --version)

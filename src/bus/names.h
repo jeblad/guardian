@@ -14,6 +14,9 @@
     "io.github.jeblad.Guardian.Error.NotAuthorized"
 #define GUARDIAN_ERROR_FAILED "io.github.jeblad.Guardian.Error.Failed"
 
+/* The application ID of the settings application, and its desktop file. */
+#define GUARDIAN_SETTINGS_ID "io.github.jeblad.Guardian.Settings"
+
 /* The polkit action that every change requires. */
 #define GUARDIAN_ACTION_CONFIGURE "io.github.jeblad.guardian.configure"
 

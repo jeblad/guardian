@@ -72,7 +72,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 | Property | Face mode | Camera-less mode |
 |---|---|---|
 | **Entered by** | Key + PIN or PUK, with an enrolled face | PUK without a usable camera, or key + PIN when no camera is set up or the user has disabled it |
-| **Session is held open by** | The user's face **or** the inserted key | Keyboard activity (enabled by default) and, if the user enables it, mouse activity (see section 2.8) |
+| **Session is held open by** | The user's face **or** the inserted key | Keyboard activity (enabled by default) and, if the user enables it, mouse activity (see section 2.9) |
 | **Liveness test is passed by** | Gaze shift / liveness of the enrolled user | Click on the notice, or a sufficient typing score |
 
 ### 2.4 Presence rules in face mode
@@ -86,19 +86,27 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 * **Input while the user's face is absent:** Input passes through as long as the key is inserted, since the user may be sitting outside the camera image. When both are absent, input is blocked until the key or the user's face has been verified.
 * **Neither the key nor the face holds the session open indefinitely:** When the respective timer expires, the liveness test (section 3.2) starts. If it fails, the machine locks.
 
-### 2.5 Camera removal and replacement
+### 2.5 Hard and soft locking
+* **Hard locking:** The system has good reason to believe that the user has left, e.g. the key and the face are both absent. The machine locks almost at once, after `presence_grace_time`, without a warning. If another face appears while the user's face is absent, there is no delay at all.
+* **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice and countdown, and the machine locks if it fails.
+* The two have separate settings. The first implementation has hard locking only, with memory keys as the only trigger. More triggers will follow.
+* **Several memory keys:** A user can register several sticks, each with a name of the user's choice. The session is held open as long as at least one of them is connected. When a key is removed while another is still connected, the user is warned in the message center, since the machine will then not be locked when the user leaves.
+* **Lost memory keys:** A registered key can be deleted. The machine then discards its secrets, and the stick is worthless as a key.
+* **Raw partitions** are set up from the command line only, since repartitioning a stick is easy to get wrong. The settings application only creates keys in a regular file.
+
+### 2.6 Camera removal and replacement
 * If the camera is disconnected or fails during a face-mode session, the machine locks and the user must log in again. The session never continues in camera-less mode.
 * A replacement camera must be allowlisted before it is accepted.
 
-### 2.6 Configurable times
+### 2.7 Configurable times
 All timers and time thresholds should be configurable where feasible. The values are security settings: they must be protected against modification by others.
 
-### 2.7 After locking
+### 2.8 After locking
 * If no strong authentication follows within a time limit, the machine suspends or hibernates, and the key to the encrypted disk/home directory is discarded.
 * **No input may extend this time limit.** Only key + PIN or PUK stops it. This prevents injected radio input (a "jiggler") from keeping the disk key in memory.
 * Locking preserves the session. Logging out discards unsaved work.
 
-### 2.8 Input activity as a fallback
+### 2.9 Input activity as a fallback
 Input activity holds the session open **only** in camera-less mode. An attacker cannot force an open session into this mode: it can only be entered through a new login (section 2.1).
 
 * **Keyboard (enabled by default):** The typed text is scored for how much it resembles natural language. The inactivity timer is reset only when the score reaches a configurable threshold (`typing_score_threshold`). A single key press is not enough. Scoring has two levels:
@@ -131,7 +139,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
 1. **Phase 1 (0–12 seconds) – humorous notice only:**
    * A short, light-hearted text message is shown at the edge of the field of view (with varying placement to counteract *banner blindness*).
    * *Face mode:* If the system detects an involuntary gaze shift (a saccade towards the message), a micro-expression/smile (e.g. AU6/AU12) or a natural liveness response, the message quietly fades out and the timer is reset.
-   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.8) also dismisses it, but a single key press does not. The varying placement matters for security too: a jiggler only sends input and cannot see the screen, so it does not know where the notice is. Finding it would require a program running on the machine, which an attacker cannot install while the machine is locked. Wayland also makes it difficult for ordinary programs to find the windows of others. Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
+   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.9) also dismisses it, but a single key press does not. The varying placement matters for security too: a jiggler only sends input and cannot see the screen, so it does not know where the notice is. Finding it would require a program running on the machine, which an attacker cannot install while the machine is locked. Wayland also makes it difficult for ordinary programs to find the windows of others. Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
 2. **Phase 2 (after 10–12 seconds) – countdown spinner (30–60 seconds):**
    * An animated spinner with a countdown appears in the message to attract attention in peripheral vision.
    * The user has 30–60 seconds to give a clear response signal (gaze towards the spinner / liveness in face mode, or a click on the notice or a sufficient typing score in camera-less mode) before the machine locks.

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 00:07+0100\n"
+"POT-Creation-Date: 2026-12-30 00:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,116 +17,202 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/ctl/main.c:26 src/ctl/main.c:122
+#: src/agent/main.c:121
+#, c-format
+msgid ""
+"Still connected: %s. The screen will not be locked when you leave. Remove "
+"all memory keys to be safe."
+msgstr ""
+
+#: src/agent/main.c:124
+msgid "A memory key is still connected"
+msgstr ""
+
+#: src/agent/main.c:155 src/app/main.c:609 src/ctl/main.c:222
+msgid "Use a service started with --session-bus"
+msgstr ""
+
+#: src/agent/main.c:168 src/daemon/main.c:555 src/tool/token.c:50
+msgid "Could not restrict the process. Stopping.\n"
+msgstr ""
+
+#: src/app/main.c:139 src/ctl/main.c:34
+msgid "The Guardian service is not running."
+msgstr ""
+
+#: src/app/main.c:141 src/ctl/main.c:109
+msgid "Memory keys are turned off."
+msgstr ""
+
+#: src/app/main.c:143 src/ctl/main.c:111
+msgid "A memory key is connected."
+msgstr ""
+
+#: src/app/main.c:145 src/ctl/main.c:113
+msgid "The key is gone. The screen is about to be locked."
+msgstr ""
+
+#: src/app/main.c:147
+msgid "Waiting for a memory key."
+msgstr ""
+
+#: src/app/main.c:148
+msgid "The screen is not locked until a key has been connected."
+msgstr ""
+
+#: src/app/main.c:151 src/ctl/main.c:119
+msgid "This is a dry run. The screen is never locked."
+msgstr ""
+
+#: src/app/main.c:171
+msgid "Name of the memory key"
+msgstr ""
+
+#: src/app/main.c:171
+msgid "Name of the new key"
+msgstr ""
+
+#: src/app/main.c:199 src/ctl/main.c:86
+msgid "Connected"
+msgstr ""
+
+#: src/app/main.c:203
+#, c-format
+msgid "Last used %s"
+msgstr ""
+
+#: src/app/main.c:310
+msgid "The change could not be saved."
+msgstr ""
+
+#: src/app/main.c:313 src/ctl/main.c:26 src/ctl/main.c:172
 msgid "The value is not valid."
 msgstr ""
 
-#: src/ctl/main.c:28
+#: src/app/main.c:315 src/ctl/main.c:28
 msgid "The change was not authorized."
+msgstr ""
+
+#: src/app/main.c:331
+msgid "Saved"
+msgstr ""
+
+#: src/app/main.c:470
+msgid "Screen lock"
+msgstr ""
+
+#: src/app/main.c:474
+msgid "Seconds before hard locking"
+msgstr ""
+
+#: src/app/main.c:477
+msgid "Time to come back when Guardian believes that you have left"
+msgstr ""
+
+#: src/app/main.c:491
+msgid "Remove the memory key"
+msgstr ""
+
+#: src/app/main.c:521
+msgid "Memory keys"
+msgstr ""
+
+#: src/app/main.c:524
+msgid "The screen is locked when no memory key is connected"
+msgstr ""
+
+#: src/app/main.c:527
+msgid "Use memory keys"
+msgstr ""
+
+#: src/app/main.c:540 src/app/main.c:543
+msgid "Add a memory key"
+msgstr ""
+
+#: src/app/main.c:569
+msgid "_Save"
 msgstr ""
 
 #: src/ctl/main.c:30
 msgid "The service could not save the change."
 msgstr ""
 
-#: src/ctl/main.c:34
-msgid "The Guardian service is not running."
-msgstr ""
-
-#: src/ctl/main.c:78
-msgid "Guardian is turned off."
-msgstr ""
-
-#: src/ctl/main.c:80 src/daemon/monitor.c:112
-msgid "The key is present."
-msgstr ""
-
-#: src/ctl/main.c:82
-msgid "The key is gone. The screen is about to be locked."
-msgstr ""
-
-#: src/ctl/main.c:84
+#: src/ctl/main.c:115
 msgid ""
-"Waiting for the key. The screen is not locked until the key has been present."
+"Waiting for a memory key. The screen is not locked until a key has been "
+"connected."
 msgstr ""
 
-#: src/ctl/main.c:88
-msgid "This is a dry run. The screen is never locked."
-msgstr ""
-
-#: src/ctl/main.c:90
+#: src/ctl/main.c:121
 #, c-format
-msgid "Time before locking: %u seconds\n"
+msgid "Seconds before hard locking: %u\n"
 msgstr ""
 
-#: src/ctl/main.c:91
-#, c-format
-msgid "Key file: %s\n"
+#: src/ctl/main.c:122
+msgid "Memory keys:"
 msgstr ""
 
-#: src/ctl/main.c:92
-msgid "not configured"
-msgstr ""
-
-#: src/ctl/main.c:138
-msgid "Use a service started with --session-bus"
-msgstr ""
-
-#: src/ctl/main.c:164 src/daemon/main.c:325
+#: src/ctl/main.c:251 src/daemon/main.c:568
 msgid "Unknown arguments. Try --help.\n"
 msgstr ""
 
-#: src/daemon/main.c:229
+#: src/daemon/main.c:463
 msgid ""
 "Could not connect to D-Bus, or another Guardian service is already running."
 msgstr ""
 
-#: src/daemon/main.c:260
+#: src/daemon/main.c:496
 msgid "Development mode: changes do not require a password."
 msgstr ""
 
-#: src/daemon/main.c:277
+#: src/daemon/main.c:514
 msgid "The settings are damaged or can be accessed by others. Stopping."
 msgstr ""
 
-#: src/daemon/main.c:293
+#: src/daemon/main.c:533
 msgid "Run as the current user, for development"
 msgstr ""
 
-#: src/daemon/main.c:295
+#: src/daemon/main.c:535
 msgid "Directory for settings and key state"
 msgstr ""
 
-#: src/daemon/main.c:295
+#: src/daemon/main.c:535 src/daemon/main.c:538
 msgid "DIRECTORY"
 msgstr ""
 
-#: src/daemon/main.c:297
+#: src/daemon/main.c:537
+msgid "Treat each directory in DIRECTORY as a memory stick"
+msgstr ""
+
+#: src/daemon/main.c:540
 msgid "Say when the screen would be locked, but do not lock it"
 msgstr ""
 
-#: src/daemon/main.c:299
+#: src/daemon/main.c:542
 msgid "Show the version"
 msgstr ""
 
-#: src/daemon/main.c:312 src/tool/token.c:50
-msgid "Could not restrict the process. Stopping.\n"
+#: src/daemon/monitor.c:87
+#, c-format
+msgid "Connected: %s\n"
 msgstr ""
 
-#: src/daemon/monitor.c:72
+#: src/daemon/monitor.c:87
+#, c-format
+msgid "Removed: %s\n"
+msgstr ""
+
+#: src/daemon/monitor.c:110
 msgid "The screen would have been locked now."
 msgstr ""
 
-#: src/daemon/monitor.c:77
+#: src/daemon/monitor.c:115
 msgid "The screen is locked."
 msgstr ""
 
-#: src/daemon/monitor.c:83
+#: src/daemon/monitor.c:121
 msgid "Could not confirm that the screen was locked."
-msgstr ""
-
-#: src/daemon/monitor.c:113
-msgid "The key is gone."
 msgstr ""
 
 #: src/tool/token.c:24

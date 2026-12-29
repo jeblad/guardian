@@ -8,7 +8,7 @@ The design is described in the [specification](continuous_authentication_and_wor
 
 ## Building
 
-The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, GLib, polkit and D-Bus.
+The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, GLib, GTK 4, libadwaita, polkit and D-Bus.
 
 ```sh
 cmake --preset default
@@ -18,29 +18,29 @@ ctest --preset default
 
 ## Programs
 
-- `guardiand` is the service. It watches the key, locks the screen, and is the only program that reads and writes the settings.
-- `guardianctl` shows and changes the settings through the service. It needs no privileges itself.
-- `guardian-token` enrolls memory sticks during development.
+- `guardiand` is the service. It watches the memory keys, locks the screen, and is the only program that reads and writes the settings.
+- `guardian-settings` is the settings application for GNOME. It needs no privileges itself.
+- `guardianctl` does the same from the command line.
+- `guardian-agent` shows messages in the message center. It runs in the user's session.
+
+## Memory keys
+
+A memory key is a memory stick with a 16 MiB file made by Guardian. The rest of the stick can be used as before. You can register several keys. The screen is locked when the last connected key has been removed, so do not leave a spare key in the machine.
 
 ## Trying it from a terminal
 
-This needs no installation and no privileges. Replace `STICK` with the directory where the memory stick is mounted. Enrolling creates one 64 MiB file on it and leaves the rest alone.
+This needs no installation and no privileges. Start each program in a terminal of its own:
 
 ```sh
 mkdir -p -m 700 build/state
-build/default/src/guardian-token enroll STICK/guardian.key build/state/key.state
 build/default/src/guardiand --session-bus --state-dir build/state --dry-run
-```
-
-In another terminal:
-
-```sh
-build/default/src/guardianctl --session-bus set key-file STICK/guardian.key
-build/default/src/guardianctl --session-bus set grace 7
-build/default/src/guardianctl --session-bus status
+build/default/src/guardian-agent --session-bus
+build/default/src/guardian-settings --session-bus
 ```
 
 Leave out `--dry-run` to lock the screen for real. Unlock it with your normal password. In this mode, the service can be stopped by anyone with access to the open session, and changes do not require a password.
+
+To test without memory sticks, add `--simulate-drives DIRECTORY` to the service. Each directory in it then counts as a memory stick.
 
 ## Running it as a system service
 
