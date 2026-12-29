@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 23:17+0100\n"
+"POT-Creation-Date: 2026-12-29 23:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/daemon/main.c:25 src/tool/token.c:50
+#: src/daemon/main.c:25 src/session/main.c:187 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr ""
 
@@ -25,12 +25,58 @@ msgstr ""
 msgid "Usage: guardiand [--help | --version]\n"
 msgstr ""
 
-#: src/daemon/main.c:38
+#: src/daemon/main.c:38 src/session/main.c:201
 msgid "Unknown arguments. Try --help.\n"
 msgstr ""
 
 #: src/daemon/main.c:42
 msgid "Guardian does not protect this machine yet.\n"
+msgstr ""
+
+#: src/session/main.c:120
+#, c-format
+msgid "Could not lock the screen: %s\n"
+msgstr ""
+
+#: src/session/main.c:134
+msgid "The screen would have been locked now."
+msgstr ""
+
+#: src/session/main.c:140
+msgid "The screen is locked."
+msgstr ""
+
+#: src/session/main.c:153
+msgid "The key is present."
+msgstr ""
+
+#: src/session/main.c:154
+msgid "The key is gone."
+msgstr ""
+
+#: src/session/main.c:172
+msgid "Say when the screen would be locked, but do not lock it"
+msgstr ""
+
+#: src/session/main.c:174
+msgid "Seconds from the key is removed until the screen is locked"
+msgstr ""
+
+#: src/session/main.c:175
+msgid "SECONDS"
+msgstr ""
+
+#: src/session/main.c:191
+msgid "KEY-FILE STATE-FILE"
+msgstr ""
+
+#: src/session/main.c:210
+msgid "Warning: cannot check whether the screen is locked.\n"
+msgstr ""
+
+#: src/session/main.c:215
+msgid ""
+"Waiting for the key. The screen is not locked until the key has been present."
 msgstr ""
 
 #: src/tool/token.c:24

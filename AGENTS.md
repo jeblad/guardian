@@ -7,6 +7,12 @@
 - All project files are in English. User-visible text goes through gettext (`_()`).
 - The first localization is Norwegian Bokmål (`nb`), in moderate Bokmål: "maskinen", not "maskina"; "boken", not "boka".
 
+## Limits while the project is experimental
+
+- On a real machine, Guardian only locks the screen. No changes to login or PAM, no logout, no suspend, no discarding of keys, no USB blocking.
+- Try anything beyond that in a virtual machine (GNOME Boxes) first. John decides when it is stable enough to move out of it.
+- Use `guardian-session --dry-run` when testing, so that the screen is not locked by surprise.
+
 ## Security rules for the code
 
 - Fail closed. Unknown states, errors and missing input mean locked. The locked state has the value zero.

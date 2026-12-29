@@ -76,7 +76,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 * **Face present, key removed:** The session stays open. The user may need the key for other purposes.
 * **Face absent, key inserted:** The key holds the session open for a limited time, e.g. while the user bends down to plug something in.
 * **Another face appears while the user's face is absent:** The machine locks **immediately**, even if the key is inserted. This rule is essential.
-* **Face and key are both absent:** The machine locks after `presence_grace_time` (default 5 seconds), counted from when the last of them disappeared. The order and the interval between them do not matter.
+* **Face and key are both absent:** The machine locks after `presence_grace_time` (default 7 seconds), counted from when the last of them disappeared. The order and the interval between them do not matter.
   * The session stays open if the face returns or the key is inserted within this time.
   * If another face appears during this time, the machine still locks immediately.
   * The system does not try to distinguish a user who removes the key and bends down from one who removes the key and leaves.
@@ -107,7 +107,7 @@ Input activity holds the session open **only** in camera-less mode. An attacker 
   * Input with a low score does not extend the session, but does not lock the machine by itself. Shortcuts, code and passwords do not resemble ordinary words.
   * Keystrokes are never stored or logged. Only the last few characters needed to form a trigram, the score, and a limited record of recent trigrams for detecting repetition are held in RAM.
   * The check can reveal meaningless or automated input. It does not show *who* is typing.
-* **Key removal:** If the user logged in with the key, the machine locks `presence_grace_time` (default 5 seconds) after the key is removed, unless it is reinserted. Input activity does not stop this. The rule does not apply after a PUK login.
+* **Key removal:** If the user logged in with the key, the machine locks `presence_grace_time` (default 7 seconds) after the key is removed, unless it is reinserted. Input activity does not stop this. The rule does not apply after a PUK login.
 * **Mouse (disabled by default):** The movements of the connected mouse can be tracked if the user enables it. The system must then try to detect whether the mouse has been cloned or is acting as a jiggler, based on its movement patterns. Suspicious movement does not extend the session.
 
 ---
@@ -211,7 +211,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Face returns)                                       --> [REVERIFY_FACE]
   |-- (key_hold_timer expired)                             --> [LIVENESS_PHASE_1]
 
-[PRESENCE_LOST] (Face absent, key out; input blocked; presence_grace_time, default 5s)
+[PRESENCE_LOST] (Face absent, key out; input blocked; presence_grace_time, default 7s)
   |-- (Another face appears)                               --> [LOCKED]
   |-- (Key inserted and verified)                          --> [KEY_HOLD]
   |-- (Face returns)                                       --> [REVERIFY_FACE] (input stays blocked until verified)
@@ -252,7 +252,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT]
   |-- (Inactivity > no_camera_warn_threshold)              --> [NO_CAMERA_NOTICE]
 
-[NO_CAMERA_KEY_OUT] (presence_grace_time, default 5s; not stopped by input)
+[NO_CAMERA_KEY_OUT] (presence_grace_time, default 7s; not stopped by input)
   |-- (Key inserted and verified)                          --> [ACTIVE_NO_CAMERA] (inactivity timer not reset)
   |-- (presence_grace_time expired)                        --> [LOCKED]
 

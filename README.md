@@ -8,7 +8,7 @@ The design is described in the [specification](continuous_authentication_and_wor
 
 ## Building
 
-The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config and libsodium.
+The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium and GLib.
 
 ```sh
 cmake --preset default

@@ -27,7 +27,7 @@ add_custom_target(translations ALL DEPENDS ${catalogs})
 
 # Run by hand after changing translatable text. It edits files in po/.
 add_custom_target(update-po
-  COMMAND "${XGETTEXT_EXECUTABLE}" --from-code=UTF-8 --language=C --keyword=_
+  COMMAND "${XGETTEXT_EXECUTABLE}" --from-code=UTF-8 --language=C --keyword=_ --keyword=N_
     --add-comments=TRANSLATORS --package-name=${PROJECT_NAME}
     --files-from=po/POTFILES.in --output=${pot}
   ${merge_commands}

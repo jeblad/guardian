@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 23:17+0100\n"
+"POT-Creation-Date: 2026-12-29 23:30+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/daemon/main.c:25 src/tool/token.c:50
+#: src/daemon/main.c:25 src/session/main.c:187 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 
@@ -24,13 +24,59 @@ msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 msgid "Usage: guardiand [--help | --version]\n"
 msgstr "Bruk: guardiand [--help | --version]\n"
 
-#: src/daemon/main.c:38
+#: src/daemon/main.c:38 src/session/main.c:201
 msgid "Unknown arguments. Try --help.\n"
 msgstr "Ukjente argumenter. Prøv --help.\n"
 
 #: src/daemon/main.c:42
 msgid "Guardian does not protect this machine yet.\n"
 msgstr "Guardian beskytter ikke denne maskinen ennå.\n"
+
+#: src/session/main.c:120
+#, c-format
+msgid "Could not lock the screen: %s\n"
+msgstr "Kunne ikke låse skjermen: %s\n"
+
+#: src/session/main.c:134
+msgid "The screen would have been locked now."
+msgstr "Skjermen ville ha blitt låst nå."
+
+#: src/session/main.c:140
+msgid "The screen is locked."
+msgstr "Skjermen er låst."
+
+#: src/session/main.c:153
+msgid "The key is present."
+msgstr "Nøkkelen er på plass."
+
+#: src/session/main.c:154
+msgid "The key is gone."
+msgstr "Nøkkelen er borte."
+
+#: src/session/main.c:172
+msgid "Say when the screen would be locked, but do not lock it"
+msgstr "Si fra når skjermen ville ha blitt låst, men ikke lås den"
+
+#: src/session/main.c:174
+msgid "Seconds from the key is removed until the screen is locked"
+msgstr "Sekunder fra nøkkelen tas ut til skjermen låses"
+
+#: src/session/main.c:175
+msgid "SECONDS"
+msgstr "SEKUNDER"
+
+#: src/session/main.c:191
+msgid "KEY-FILE STATE-FILE"
+msgstr "NØKKELFIL TILSTANDSFIL"
+
+#: src/session/main.c:210
+msgid "Warning: cannot check whether the screen is locked.\n"
+msgstr "Advarsel: kan ikke sjekke om skjermen er låst.\n"
+
+#: src/session/main.c:215
+msgid ""
+"Waiting for the key. The screen is not locked until the key has been present."
+msgstr "Venter på nøkkelen. Skjermen låses ikke før nøkkelen har vært på plass."
 
 #: src/tool/token.c:24
 msgid "The key was accepted."
