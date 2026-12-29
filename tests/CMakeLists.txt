@@ -15,13 +15,23 @@ target_link_libraries(test_token PRIVATE guardian_token guardian_hardening)
 add_test(NAME token COMMAND test_token)
 set_tests_properties(token PROPERTIES TIMEOUT 120)
 
+add_executable(test_settings test_settings.c)
+target_compile_definitions(test_settings PRIVATE _GNU_SOURCE)
+target_link_libraries(test_settings PRIVATE guardian_settings guardian_hardening)
+add_test(NAME settings COMMAND test_settings)
+
+find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
+add_test(NAME service COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
+  sh "${CMAKE_CURRENT_SOURCE_DIR}/test_service.sh"
+  $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl> $<TARGET_FILE:guardian-token>)
+set_tests_properties(service PROPERTIES TIMEOUT 60)
+
 add_test(NAME daemon-version COMMAND guardiand --version)
 set_tests_properties(daemon-version PROPERTIES
   PASS_REGULAR_EXPRESSION "^guardiand ${PROJECT_VERSION}")
 
 add_test(NAME daemon-rejects-unknown COMMAND guardiand --no-such-option)
-add_test(NAME daemon-not-ready COMMAND guardiand)
-set_tests_properties(daemon-rejects-unknown daemon-not-ready PROPERTIES WILL_FAIL ON)
+set_tests_properties(daemon-rejects-unknown PROPERTIES WILL_FAIL ON)
 
 find_program(READELF_EXECUTABLE NAMES readelf REQUIRED)
 if(NOT GUARDIAN_SANITIZE)

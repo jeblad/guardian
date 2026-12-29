@@ -11,7 +11,12 @@
 
 - On a real machine, Guardian only locks the screen. No changes to login or PAM, no logout, no suspend, no discarding of keys, no USB blocking.
 - Try anything beyond that in a virtual machine (GNOME Boxes) first. John decides when it is stable enough to move out of it.
-- Use `guardian-session --dry-run` when testing, so that the screen is not locked by surprise.
+- Use `guardiand --session-bus --dry-run` when testing, so that the screen is not locked by surprise. Install the system service only in a virtual machine.
+
+## Structure
+
+- `guardiand` does the work and owns all protected files. Other programs run without privileges and only talk to it over D-Bus.
+- The service checks every value it receives, and asks polkit before every change. Never cache the authorization.
 
 ## Security rules for the code
 

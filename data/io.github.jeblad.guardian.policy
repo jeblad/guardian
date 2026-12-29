@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 John Erling Blad
+     SPDX-License-Identifier: GPL-3.0-only -->
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="io.github.jeblad.guardian.configure">
+    <description>Change the Guardian settings</description>
+    <description xml:lang="nb">Endre innstillingene for Guardian</description>
+    <message>Authentication is required to change how this machine is protected</message>
+    <message xml:lang="nb">Du må bekrefte hvem du er for å endre hvordan denne maskinen beskyttes</message>
+    <defaults>
+      <!-- Not auth_self_keep: whoever finds an open session must not benefit
+           from a recent authentication. -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

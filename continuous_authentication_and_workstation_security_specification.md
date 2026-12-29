@@ -176,7 +176,8 @@ When the face is being tracked but appears static/passive beyond a defined thres
 
 1. **Physical camera binding:** The tracking service must only read from verified, physical camera devices (approved via hardware ID/USB allowlist). Virtual video sources (e.g. `v4l2loopback` or virtual PipeWire streams) shall be rejected.
 2. **Privilege separation and watchdog:** The monitoring logic itself, or an associated watchdog, shall run as a system service (root/system). If the user process for face tracking or the overlay freezes, is killed or is paused, the watchdog shall immediately lock the session (*fail-closed*).
-3. **PUK auditing:** Use of the PUK code for login should be clearly logged, since keyboard-based codes carry a higher exposure risk than FIDO2.
+3. **Settings:** The system service is the only program that reads and writes the protected files. The settings application runs without privileges and sends its requests over D-Bus. The service validates every value and requires a new authentication, through polkit, for every change. Otherwise someone who finds an open session could turn the protection off.
+4. **PUK auditing:** Use of the PUK code for login should be clearly logged, since keyboard-based codes carry a higher exposure risk than FIDO2.
 
 ---
 

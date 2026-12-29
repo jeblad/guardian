@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 John Erling Blad
 # SPDX-License-Identifier: GPL-3.0-only
 
-configure_file(guardian-session.service.in guardian-session.service @ONLY)
-# systemd looks here for both /usr/local and ~/.local.
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/guardian-session.service"
-  DESTINATION "${CMAKE_INSTALL_DATADIR}/systemd/user")
+configure_file(guardiand.service.in guardiand.service @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/guardiand.service"
+  DESTINATION lib/systemd/system)
+install(FILES io.github.jeblad.Guardian.conf
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/system.d")
+install(FILES io.github.jeblad.guardian.policy
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/polkit-1/actions")
