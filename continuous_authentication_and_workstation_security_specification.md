@@ -1,0 +1,278 @@
+# Technical Specification: Continuous Authentication and Workstation Security
+
+> **Purpose:** This specification defines the architecture, security rules and state machine for a system providing continuous authentication, physical access control and visual privacy protection on a workstation. It is a starting point for further architectural work, not a finished requirements specification.
+
+> **Status: draft, not authoritative.** This document is a summary of a discussion with an AI model (Gemini). It has not been proofread or verified, and may contain errors, gaps and contradictions. Later AI-assisted edits and reviews do not constitute verification of its correctness. Do not implement it literally; question and check each requirement first.
+>
+> **Scope:** Defense of a workstation against unwanted access during a physical intrusion. Defense against network attacks, the purpose of the machine, and the reasons for defending it are out of scope.
+>
+> **Main threats:** (1) A nosy coworker who uses the machine as soon as the user steps away. (2) An intruder who forces the user away from the machine to prevent it from locking and discarding its disk key. Complete protection is not a goal; the aim is that an attacker does not have time to gain control.
+
+---
+
+## 1. General Principles
+
+1. **Low friction, high security:** The user shall remain logged in during low keyboard/mouse activity (e.g. reading) as long as physical presence is confirmed, while the machine locks quickly when the user leaves.
+2. **Separation of authentication and presence:** Strong authentication (FIDO2 + PIN or a long PUK) is used to open the session. Presence (the user's face or the inserted FIDO key) and, in camera-less mode, input activity only keep an open session open. They never unlock the machine.
+3. **Fail-closed:** In the event of a crash, process tampering, a missing camera or a security rule violation, the system shall always fail to a locked state.
+4. **Privacy (ephemeral biometrics):** The face reference (embedding) is created only at login, stored exclusively in volatile memory (RAM), and deleted immediately on every transition to the locked state and on logout. No permanent biometric database shall exist.
+5. **Low resource usage:** Continuous monitoring shall use lightweight tracking (bounding box / landmarks / eye movement). Heavier operations (face recognition and liveness checks) run only in response to events.
+6. **Improve, do not dictate:** The system shall improve the situation the user is in, using the equipment the user already has. It shall not require the user to work in a specific way.
+
+---
+
+## 2. Login, Presence and Locking
+
+### 2.1 Login and unlocking
+A session can only be started or unlocked with one of the following strong factors:
+* **Primary:** FIDO2 hardware key + PIN.
+* **Alternative key:** An enrolled USB memory stick (section 2.2) + a password. The password must be stronger than a PIN but may be weaker than the PUK, and is protected by a memory-hard KDF and rate limiting on the machine.
+* **Fallback:** PUK code (>20 characters with high entropy, stored using a memory-hard KDF such as Argon2id, and protected by strict rate limiting).
+
+Neither a camera nor a key is required:
+
+| Equipment | Login | Session is held open by |
+|---|---|---|
+| Camera and key | Key + PIN/password | Face or key |
+| Camera only | PUK | Face |
+| Key only | Key + PIN/password | Input activity; locks when the key is removed |
+| Neither | PUK | Input activity |
+
+In the rest of this document, "key" means either type of key, and "key + PIN" includes memory stick + password, unless stated otherwise.
+
+Camera rules at login:
+* **Key + PIN with the camera enabled:** Exactly one clear face must be tracked and enrolled. Otherwise the machine remains locked. There is no automatic fallback to a session without a camera.
+* **Face identity:** Login enrolls the face that is present, without comparing it with a stored reference. Key + PIN or PUK proves who the user is; the face is only followed through the session.
+* **PUK:** Also works without a usable camera. This choice is made only at the moment of the PUK login. If a face is enrolled at that point, the camera is required for the rest of the session.
+* **Disabling the camera:** The user can choose not to use the camera, but only while logged in. The setting must be readable before login and protected against modification by others.
+
+### 2.2 Verifying the key
+Wherever this document says that the key is inserted, it means the key enrolled for the logged-in user, verified each time it is inserted. A USB ID is not sufficient, since it can be copied.
+
+* **FIDO key:** Must give a cryptographic response. It cannot practically be copied.
+* **USB memory stick:** Holds a canary record in a container that is much larger than the record and is filled with random data at enrollment. The container is either:
+  * **A regular file**, for a stick that is also used for other things. Nothing has to be repartitioned, but the file is included when someone copies the contents of the stick, and the system must read a file system before login.
+  * **A raw partition** without a file system, for a dedicated stick. The system reads it directly and mounts nothing.
+
+  The format is the same in both cases. The current and the previous record are each stored in one encrypted block within it.
+  * Copying files from the stick does not include a raw partition. A block-level copy of the whole device (e.g. with `dd`) does. The raw partition is therefore an obstacle to casual copying, not a security boundary.
+  * **Position:** The position of a block is derived with a keyed hash (e.g. HMAC) from a secret held by the machine and the sequence number. It therefore changes at each login, and only the machine can predict it.
+  * **Content:** Each block contains a format version, a sequence number and a random value. It is encrypted with authenticated encryption, using a key held by the machine and bound to the position and sequence number. Without the key, a block cannot be read, altered unnoticed, or distinguished from the surrounding random data.
+  * The hidden position does not prevent copying of the whole container, and comparing two copies made at different times reveals which blocks have changed.
+  * The random value is replaced at each login. If a copy has been used, the original is rejected at the next login, which reveals the copying.
+  * The value is replaced only after the password has been approved. A key that is reinserted during a session is verified without being changed.
+  * If the new value cannot be stored, the login is refused. Otherwise a write-protected copy could be used without being detected.
+  * A login writes the new block to its new position, reads it back, and only then makes it current on the machine. Until this is confirmed, the machine accepts both the previous and the new value. An interrupted write therefore does not lock the user out.
+  * The new position must be far from the current one (e.g. several MiB). If the derived position is too close, the next one in the sequence is used. This is because the stick may internally rewrite a large area around the block being written.
+
+### 2.3 Session modes
+| Property | Face mode | Camera-less mode |
+|---|---|---|
+| **Entered by** | Key + PIN or PUK, with an enrolled face | PUK without a usable camera, or key + PIN when no camera is set up or the user has disabled it |
+| **Session is held open by** | The user's face **or** the inserted key | Keyboard activity (enabled by default) and, if the user enables it, mouse activity (see section 2.8) |
+| **Liveness test is passed by** | Gaze shift / liveness of the enrolled user | Click on the notice, or a sufficient typing score |
+
+### 2.4 Presence rules in face mode
+* **Face present, key removed:** The session stays open. The user may need the key for other purposes.
+* **Face absent, key inserted:** The key holds the session open for a limited time, e.g. while the user bends down to plug something in.
+* **Another face appears while the user's face is absent:** The machine locks **immediately**, even if the key is inserted. This rule is essential.
+* **Face and key are both absent:** The machine locks after `presence_grace_time` (default 5 seconds), counted from when the last of them disappeared. The order and the interval between them do not matter.
+  * The session stays open if the face returns or the key is inserted within this time.
+  * If another face appears during this time, the machine still locks immediately.
+  * The system does not try to distinguish a user who removes the key and bends down from one who removes the key and leaves.
+* **Input while the user's face is absent:** Input passes through as long as the key is inserted, since the user may be sitting outside the camera image. When both are absent, input is blocked until the key or the user's face has been verified.
+* **Neither the key nor the face holds the session open indefinitely:** When the respective timer expires, the liveness test (section 3.2) starts. If it fails, the machine locks.
+
+### 2.5 Camera removal and replacement
+* If the camera is disconnected or fails during a face-mode session, the machine locks and the user must log in again. The session never continues in camera-less mode.
+* A replacement camera must be allowlisted before it is accepted.
+
+### 2.6 Configurable times
+All timers and time thresholds should be configurable where feasible. The values are security settings: they must be protected against modification by others.
+
+### 2.7 After locking
+* If no strong authentication follows within a time limit, the machine suspends or hibernates, and the key to the encrypted disk/home directory is discarded.
+* **No input may extend this time limit.** Only key + PIN or PUK stops it. This prevents injected radio input (a "jiggler") from keeping the disk key in memory.
+* Locking preserves the session. Logging out discards unsaved work.
+
+### 2.8 Input activity as a fallback
+Input activity holds the session open **only** in camera-less mode. An attacker cannot force an open session into this mode: it can only be entered through a new login (section 2.1).
+
+* **Keyboard (enabled by default):** The typed text is scored for how much it resembles natural language. The inactivity timer is reset only when the score reaches a configurable threshold (`typing_score_threshold`). A single key press is not enough. Scoring has two levels:
+  * **General rules (baseline):** Simple rules that work for large groups of languages without a language-specific table. Examples are the alternation between vowels and consonants, and limits on runs of identical letters. The rules and their limits are defined per language group, since they do not apply unchanged to all languages.
+  * **Specific models (optional):** Trigram tables for a language or written variety. Each trigram is weighted by its specificity: how much more likely it is in the language than in random typing. The user can enable several tables, and the best-scoring one counts.
+  * The first version supports languages written with the Latin alphabet only. Other writing systems are deferred until there is a demand for them.
+  * A specific model is used where one is available and enabled. Otherwise the general rules apply.
+  * Repeated sequences give little or no additional score, so that a repeated sequence cannot hold the session open.
+  * Input with a low score does not extend the session, but does not lock the machine by itself. Shortcuts, code and passwords do not resemble ordinary words.
+  * Keystrokes are never stored or logged. Only the last few characters needed to form a trigram, the score, and a limited record of recent trigrams for detecting repetition are held in RAM.
+  * The check can reveal meaningless or automated input. It does not show *who* is typing.
+* **Key removal:** If the user logged in with the key, the machine locks `presence_grace_time` (default 5 seconds) after the key is removed, unless it is reinserted. Input activity does not stop this. The rule does not apply after a PUK login.
+* **Mouse (disabled by default):** The movements of the connected mouse can be tracked if the user enables it. The system must then try to detect whether the mouse has been cloned or is acting as a jiggler, based on its movement patterns. Suspicious movement does not extend the session.
+
+---
+
+## 3. Face Tracking, Liveness and Stale Escalation
+
+### 3.1 Tracking vs. recognition
+* **Normal operation:** Lightweight face tracking runs continuously (high frequency, low CPU) and monitors position, blinking and small head movements.
+* **Event-based re-verification:** Full face recognition (matching against the session embedding) + liveness detection is triggered only by:
+  1. **Lost tracking:** The face leaves the camera image / reaches its outer edges.
+  2. **Suspect tracking:** The outline/bounding box deforms unnaturally, jumps abruptly, or the number of faces drops from $\ge 2$ back to $1$.
+  3. **Safety valve (drift check):** An optional, low-frequency embedding check (e.g. every 2–5 minutes) to catch a silent substitution (*slow drift*).
+* **Lost face:** If the face disappears completely, the presence rules in section 2.4 apply.
+
+### 3.2 Stale face escalation (humorous notice + spinner)
+When the face is being tracked but appears static/passive beyond a defined threshold (or the key-hold timer or the camera-less inactivity timer has expired), a two-stage escalation is run:
+
+1. **Phase 1 (0–12 seconds) – humorous notice only:**
+   * A short, light-hearted text message is shown at the edge of the field of view (with varying placement to counteract *banner blindness*).
+   * *Face mode:* If the system detects an involuntary gaze shift (a saccade towards the message), a micro-expression/smile (e.g. AU6/AU12) or a natural liveness response, the message quietly fades out and the timer is reset.
+   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.8) also dismisses it, but a single key press does not. The varying placement matters for security too: a jiggler only sends input and cannot see the screen, so it does not know where the notice is. Finding it would require a program running on the machine, which an attacker cannot install while the machine is locked. Wayland also makes it difficult for ordinary programs to find the windows of others. Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
+2. **Phase 2 (after 10–12 seconds) – countdown spinner (30–60 seconds):**
+   * An animated spinner with a countdown appears in the message to attract attention in peripheral vision.
+   * The user has 30–60 seconds to give a clear response signal (gaze towards the spinner / liveness in face mode, or a click on the notice or a sufficient typing score in camera-less mode) before the machine locks.
+
+---
+
+## 4. Visual Privacy Protection (Two-Face Dimming / Shoulder Surfing)
+
+*Applies in face mode. Several people may legitimately look at the screen together, and the user decides whether this is acceptable.*
+
+* **Trigger:** The camera detects $\ge 2$ faces in the image.
+  * *Noise filtering:* Ignore very small faces far away in the background, and use a short debounce (e.g. 0.5 s) or automatic recovery if person no. 2 merely passes by within 1–2 seconds.
+* **Visual shielding:** A lightweight, almost or completely opaque dark overlay (curtain) fades in over 200–300 ms. Do **not** use heavy real-time blur.
+* **Time-limited input buffer (transparent overlay):** To avoid abruptly interrupting ongoing work, the overlay lets input pass through to the active window underneath for a short period:
+  * **Mouse events:** Pass through for **1–2 seconds**, then blocked.
+  * **Keyboard events:** Pass through for **10–12 seconds**, then blocked.
+  * **ABSOLUTE CONDITION:** Both input buffers are cut **immediately** (and the session is locked) if tracking of the primary user's face is lost or the face disappears while the other person is still in the image.
+* **Removing the dimming:**
+  * The user can give a physical **presence touch** on the FIDO key to put the session in a temporary "sharing mode" (lasts until person no. 2 disappears or a maximum time limit is reached, provided that the primary user's face is still being tracked).
+  * Alternatively, the dimming is removed automatically if person no. 2 leaves the image and the primary user's face is re-verified as the only face.
+
+---
+
+## 5. USB Security (BadUSB Protection)
+
+* **Default policy:** Default-deny (`AuthorizedDefault=none` / `ImplicitPolicyTarget=block`) enabled as early as possible in the boot process (combined with a locked BIOS/UEFI without USB boot).
+* **Allowlist:** Based on a combination of `Vendor ID`, `Product ID`, `Serial Number` and `Device Class / Interface` (so that an approved storage device can never register a HID keyboard).
+  * **Hub rule:** A USB hub shall never confer blanket authorization on its downstream devices. All leaf devices must be validated individually.
+* **Approval of unknown devices:**
+  * Unknown devices are blocked at kernel level, and the user is notified of the device's reported class/type.
+  * Temporary approval (for the current session only) requires the **FIDO key with both touch and PIN (User Verification)**, to prevent someone from touching an inserted key while the user is inattentive.
+
+* **Radio links:** USBGuard sees the receiver, not the radio link.
+  * The keyboard link is assumed to be encrypted.
+  * Mice with an encrypted link are recommended.
+  * The user is warned if a mouse or its receiver also registers as a keyboard.
+  * Beyond this, the project relies on USBGuard and the kernel.
+
+---
+
+## 6. Security Hardening (Anti-Spoofing and Architecture)
+
+1. **Physical camera binding:** The tracking service must only read from verified, physical camera devices (approved via hardware ID/USB allowlist). Virtual video sources (e.g. `v4l2loopback` or virtual PipeWire streams) shall be rejected.
+2. **Privilege separation and watchdog:** The monitoring logic itself, or an associated watchdog, shall run as a system service (root/system). If the user process for face tracking or the overlay freezes, is killed or is paused, the watchdog shall immediately lock the session (*fail-closed*).
+3. **PUK auditing:** Use of the PUK code for login should be clearly logged, since keyboard-based codes carry a higher exposure risk than FIDO2.
+
+---
+
+## 7. State Machine
+
+"Key" means the enrolled FIDO key or USB memory stick, and "PIN" includes the memory stick password. The first matching transition applies.
+
+```text
+[ANY UNLOCKED STATE]
+  |-- (Manual lock)                                        --> [LOCKED]
+  |-- (Crash, tampering or watchdog failure)               --> [LOCKED]
+  |-- (Face mode & camera disconnected or failed)          --> [LOCKED]
+
+[LOCKED] (delete RAM embedding on entry; start suspend timer)
+  |-- (Key+PIN or PUK approved) & (1 face enrolled)        --> [ACTIVE_FACE] (store RAM embedding)
+  |-- (PUK approved) & (no usable camera)                  --> [ACTIVE_NO_CAMERA]
+  |-- (Key+PIN approved) & (no camera set up, or disabled) --> [ACTIVE_NO_CAMERA]
+  |-- (Key+PIN approved) & (face not enrolled)             --> [LOCKED]
+  |-- (Suspend timer expired; not extended by input)       --> [SUSPENDED]
+
+[SUSPENDED] (disk key discarded)
+  |-- (Resume)                                             --> [LOCKED] (strong authentication restores disk key)
+
+[ACTIVE_FACE]
+  |-- (User's face lost & another face present)            --> [LOCKED]
+  |-- (User's face lost & key inserted)                    --> [KEY_HOLD]
+  |-- (User's face lost & key out)                         --> [PRESENCE_LOST]
+  |-- (Suspect tracking)                                   --> [REVERIFY_FACE]
+  |-- (>= 2 faces detected)                                --> [PRIVACY_DIMMED]
+  |-- (Face static > stale_threshold)                      --> [LIVENESS_PHASE_1]
+
+[KEY_HOLD] (Face absent, key inserted; key_hold_timer is reset only by [ACTIVE_FACE])
+  |-- (Another face appears)                               --> [LOCKED]
+  |-- (Key removed)                                        --> [PRESENCE_LOST]
+  |-- (Face returns)                                       --> [REVERIFY_FACE]
+  |-- (key_hold_timer expired)                             --> [LIVENESS_PHASE_1]
+
+[PRESENCE_LOST] (Face absent, key out; input blocked; presence_grace_time, default 5s)
+  |-- (Another face appears)                               --> [LOCKED]
+  |-- (Key inserted and verified)                          --> [KEY_HOLD]
+  |-- (Face returns)                                       --> [REVERIFY_FACE] (input stays blocked until verified)
+  |-- (presence_grace_time expired)                        --> [LOCKED]
+
+[REVERIFY_FACE]
+  |-- (Embedding match + liveness OK)                      --> [ACTIVE_FACE]
+  |-- (Another face / no match)                            --> [LOCKED]
+  |-- (Face lost again & key inserted)                     --> [KEY_HOLD]
+  |-- (Face lost again & key out)                          --> [PRESENCE_LOST] (grace timer not reset)
+
+[LIVENESS_PHASE_1] (Humorous notice, 0-12s)
+  |-- (Another face present & user's face absent)          --> [LOCKED]
+  |-- (Neither face nor key present)                       --> [PRESENCE_LOST] (liveness timers keep running)
+  |-- (>= 2 faces, including the user's)                   --> [PRIVACY_DIMMED]
+  |-- (Gaze shift / liveness of enrolled user)             --> [ACTIVE_FACE]
+  |-- (10-12s timer expired)                               --> [LIVENESS_PHASE_2]
+
+[LIVENESS_PHASE_2] (Humorous notice + spinner, 30-60s)
+  |-- (Another face present & user's face absent)          --> [LOCKED]
+  |-- (Neither face nor key present)                       --> [PRESENCE_LOST] (liveness timers keep running)
+  |-- (>= 2 faces, including the user's)                   --> [PRIVACY_DIMMED]
+  |-- (Clear gaze towards spinner / liveness)              --> [ACTIVE_FACE]
+  |-- (Timer expired)                                      --> [LOCKED]
+
+[PRIVACY_DIMMED] (Dark overlay; mouse buffer 1-2s, keyboard buffer 10-12s)
+  |-- (User's face lost)                                   --> [LOCKED] (cut input immediately)
+  |-- (FIDO presence touch)                                --> [SHARING_MODE]
+  |-- (Only user's face left)                              --> [REVERIFY_FACE]
+
+[SHARING_MODE]
+  |-- (User's face lost)                                   --> [LOCKED]
+  |-- (Only user's face left)                              --> [REVERIFY_FACE]
+  |-- (Max sharing time expired & >= 2 faces)              --> [PRIVACY_DIMMED]
+
+[ACTIVE_NO_CAMERA] (Keyboard activity; mouse activity only if enabled)
+  |-- (Typing score reached, or approved mouse activity)   --> [ACTIVE_NO_CAMERA] (reset inactivity timer)
+  |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT]
+  |-- (Inactivity > no_camera_warn_threshold)              --> [NO_CAMERA_NOTICE]
+
+[NO_CAMERA_KEY_OUT] (presence_grace_time, default 5s; not stopped by input)
+  |-- (Key inserted and verified)                          --> [ACTIVE_NO_CAMERA] (inactivity timer not reset)
+  |-- (presence_grace_time expired)                        --> [LOCKED]
+
+[NO_CAMERA_NOTICE] (Humorous notice + spinner)
+  |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT]
+  |-- (Click on notice, or typing score reached)           --> [ACTIVE_NO_CAMERA]
+  |-- (Timer expired)                                      --> [LOCKED]
+```
+
+---
+
+## 8. Open Questions
+
+1. **Camera-less mode:** How is mouse cloning detected, and how reliable is the method?
+   * **General rules:** Which language groups within the Latin alphabet are needed, and which rules apply to each?
+   * **Trigram tables:** Sources and licenses for the text the tables are built from, the model of random typing they are compared with, the threshold, and how much text is needed for a reliable score. Should there be separate tables for source code?
+2. **Verifying the key:** Can the enrolled key give a cryptographic response without the user touching it or entering the PIN? This depends on the key and how its credential was created, and must be tested.
+3. **USB memory stick as key:** Required password strength. What replaces the FIDO touch for sharing mode (section 4) and for approving unknown USB devices (section 5)? Will other operating systems offer to format the raw partition?
+4. **Default timer values:** `stale_threshold`, `key_hold_timer`, the camera-less timers, the maximum sharing time and the suspend timer. Should upper limits prevent settings that disable the protection in practice?
+5. **Discarding the disk key on suspend:** Feasibility, choice of encryption, and the handling of decrypted data that remains in RAM.
+6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
+7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
+8. **Coercion:** What should happen if the user is forced to unlock the machine?

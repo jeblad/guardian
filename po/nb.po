@@ -1,0 +1,61 @@
+# Norwegian Bokmål translation for guardian.
+# Written in moderate Bokmål.
+# SPDX-FileCopyrightText: 2026 John Erling Blad
+# SPDX-License-Identifier: GPL-3.0-only
+msgid ""
+msgstr ""
+"Project-Id-Version: guardian\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-29 23:17+0100\n"
+"PO-Revision-Date: 2026-12-29 23:00+0100\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: nb\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/daemon/main.c:25 src/tool/token.c:50
+msgid "Could not restrict the process. Stopping.\n"
+msgstr "Kunne ikke begrense prosessen. Stopper.\n"
+
+#: src/daemon/main.c:34
+msgid "Usage: guardiand [--help | --version]\n"
+msgstr "Bruk: guardiand [--help | --version]\n"
+
+#: src/daemon/main.c:38
+msgid "Unknown arguments. Try --help.\n"
+msgstr "Ukjente argumenter. Prøv --help.\n"
+
+#: src/daemon/main.c:42
+msgid "Guardian does not protect this machine yet.\n"
+msgstr "Guardian beskytter ikke denne maskinen ennå.\n"
+
+#: src/tool/token.c:24
+msgid "The key was accepted."
+msgstr "Nøkkelen ble godtatt."
+
+#: src/tool/token.c:27
+msgid "The key is outdated. A copy of it may have been used.\n"
+msgstr "Nøkkelen er utdatert. En kopi av den kan ha blitt brukt.\n"
+
+#: src/tool/token.c:31
+msgid "This is not the enrolled key.\n"
+msgstr "Dette er ikke den registrerte nøkkelen.\n"
+
+#: src/tool/token.c:36
+msgid "The key could not be read or updated.\n"
+msgstr "Nøkkelen kunne ikke leses eller oppdateres.\n"
+
+#: src/tool/token.c:55
+msgid "The key was enrolled."
+msgstr "Nøkkelen ble registrert."
+
+#: src/tool/token.c:58
+msgid "The key could not be enrolled. Neither file may exist beforehand.\n"
+msgstr "Nøkkelen kunne ikke registreres. Ingen av filene kan finnes fra før.\n"
+
+#: src/tool/token.c:68
+msgid "Usage: guardian-token enroll|verify|rotate KEY-FILE STATE-FILE\n"
+msgstr "Bruk: guardian-token enroll|verify|rotate NØKKELFIL TILSTANDSFIL\n"

@@ -1,0 +1,62 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the guardian package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: guardian\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-29 23:17+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/daemon/main.c:25 src/tool/token.c:50
+msgid "Could not restrict the process. Stopping.\n"
+msgstr ""
+
+#: src/daemon/main.c:34
+msgid "Usage: guardiand [--help | --version]\n"
+msgstr ""
+
+#: src/daemon/main.c:38
+msgid "Unknown arguments. Try --help.\n"
+msgstr ""
+
+#: src/daemon/main.c:42
+msgid "Guardian does not protect this machine yet.\n"
+msgstr ""
+
+#: src/tool/token.c:24
+msgid "The key was accepted."
+msgstr ""
+
+#: src/tool/token.c:27
+msgid "The key is outdated. A copy of it may have been used.\n"
+msgstr ""
+
+#: src/tool/token.c:31
+msgid "This is not the enrolled key.\n"
+msgstr ""
+
+#: src/tool/token.c:36
+msgid "The key could not be read or updated.\n"
+msgstr ""
+
+#: src/tool/token.c:55
+msgid "The key was enrolled."
+msgstr ""
+
+#: src/tool/token.c:58
+msgid "The key could not be enrolled. Neither file may exist beforehand.\n"
+msgstr ""
+
+#: src/tool/token.c:68
+msgid "Usage: guardian-token enroll|verify|rotate KEY-FILE STATE-FILE\n"
+msgstr ""
