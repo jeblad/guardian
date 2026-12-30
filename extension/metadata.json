@@ -1,7 +1,8 @@
 {
   "uuid": "guardian@jeblad.github.io",
   "name": "Guardian",
-  "description": "Shows the messages that Guardian uses to find out if you are still there.",
+  "description": "Turns Guardian on and off, and shows the messages it uses to find out if you are still there.",
+  "gettext-domain": "guardian",
   "shell-version": ["51"],
   "url": "https://github.com/jeblad/guardian"
 }

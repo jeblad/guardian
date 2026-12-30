@@ -13,6 +13,7 @@ import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {GuardianIndicator} from './switch.js';
 
 const BUS_NAME = 'io.github.jeblad.Guardian.Notice';
 const BUS_PATH = '/io/github/jeblad/Guardian/Notice';
@@ -248,10 +249,13 @@ export default class GuardianExtension extends Extension {
         this._object.export(Gio.DBus.session, BUS_PATH);
         this._owner = Gio.bus_own_name_on_connection(
             Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
+        this._indicator = new GuardianIndicator(this.dir);
     }
 
     /* Also called when the screen is locked. */
     disable() {
+        this._indicator.destroy();
+        this._indicator = null;
         this._notice?.close('cancelled');
         Gio.bus_unown_name(this._owner);
         this._owner = 0;

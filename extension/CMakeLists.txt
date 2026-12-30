@@ -2,5 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 # Installed for all users. Each user turns it on.
-install(FILES extension.js metadata.json stylesheet.css
-  DESTINATION "${CMAKE_INSTALL_DATADIR}/gnome-shell/extensions/guardian@jeblad.github.io")
+set(directory
+  "${CMAKE_INSTALL_DATADIR}/gnome-shell/extensions/guardian@jeblad.github.io")
+install(FILES extension.js switch.js metadata.json stylesheet.css
+  DESTINATION "${directory}")
+install(FILES icons/guardian-symbolic.svg DESTINATION "${directory}/icons")

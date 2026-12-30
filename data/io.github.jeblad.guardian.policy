@@ -17,4 +17,17 @@
       <allow_active>auth_self</allow_active>
     </defaults>
   </action>
+  <action id="io.github.jeblad.guardian.switch">
+    <description>Turn Guardian on or off</description>
+    <description xml:lang="nb">Slå Guardian av eller på</description>
+    <message>Authentication is required to turn Guardian on or off</message>
+    <message xml:lang="nb">Du må bekrefte hvem du er for å slå Guardian av eller på</message>
+    <defaults>
+      <!-- No password here: the screen is locked, and Guardian is not turned off
+           before the user has unlocked it. Only for the user at the screen. -->
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
 </policyconfig>

@@ -568,10 +568,18 @@ static void on_change(GDBusProxy *service, struct agent *agent)
 {
     GString *names = g_string_new(NULL);
     const guint connected = connected_keys(service, names);
+    GVariant *enabled = g_dbus_proxy_get_cached_property(service, "Enabled");
+    /* When Guardian is off, no key matters. */
+    const bool off = enabled != NULL
+        && g_variant_is_of_type(enabled, G_VARIANT_TYPE_BOOLEAN)
+        && !g_variant_get_boolean(enabled);
 
+    g_clear_pointer(&enabled, g_variant_unref);
     update_question(service, agent);
 
-    if (connected > 0 && connected < agent->connected) {
+    if (off) {
+        withdraw(agent, MESSAGE_KEY_STILL_CONNECTED);
+    } else if (connected > 0 && connected < agent->connected) {
         char *body = g_strdup_printf(
             _("Still connected: %s"), names->str);
         show(agent, MESSAGE_KEY_STILL_CONNECTED,

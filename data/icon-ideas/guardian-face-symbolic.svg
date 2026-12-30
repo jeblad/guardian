@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 John Erling Blad
+     SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <path fill="#222222" d="M3 8V6A5 5 0 0 1 13 6V8H11V6A3 3 0 0 0 5 6V8Z"/>
+  <path fill="#222222" d="M2 11A1 1 0 0 1 2 9L14 9A1 1 0 0 1 14 11Z"/>
+  <path fill="#222222" d="M3.4 12H5.7C6.2 12.8 7.1 13.2 8 13.2C8.9 13.2 9.8 12.8 10.3 12H12.6C11.9 14 10 15 8 15C6 15 4.1 14 3.4 12Z"/>
+  <path fill="#222222" d="M6.75 6A0.75 0.75 0 0 1 6.75 7.5A0.75 0.75 0 0 1 6.75 6ZM9.25 6A0.75 0.75 0 0 1 9.25 7.5A0.75 0.75 0 0 1 9.25 6Z"/>
+</svg>

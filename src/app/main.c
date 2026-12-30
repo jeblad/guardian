@@ -133,10 +133,13 @@ static bool is_compatible(const struct app *app)
 {
     GVariant *length = service_value(app, "PasswordLength", "u");
     GVariant *question = service_value(app, "Question", GUARDIAN_QUESTION_TYPE);
-    const bool compatible = length != NULL && question != NULL;
+    GVariant *enabled = service_value(app, "Enabled", "b");
+    const bool compatible =
+        length != NULL && question != NULL && enabled != NULL;
 
     g_clear_pointer(&length, g_variant_unref);
     g_clear_pointer(&question, g_variant_unref);
+    g_clear_pointer(&enabled, g_variant_unref);
     return compatible;
 }
 
@@ -221,7 +224,9 @@ static void update_controls(struct app *app)
 
     gtk_widget_set_sensitive(app->lock_group, usable);
     /* The test uses the saved settings. */
-    gtk_widget_set_sensitive(app->try_asking, usable && !is_changed(app));
+    gtk_widget_set_sensitive(app->try_asking,
+                             usable && !is_changed(app)
+                                 && service_boolean(app, "Enabled"));
     gtk_widget_set_visible(GTK_WIDGET(app->password_length),
                            !chosen_pin_bits(app));
     adw_banner_set_revealed(app->unsaved,
@@ -249,6 +254,9 @@ static void show_status(struct app *app)
     } else if (!is_compatible(app)) {
         title = _("The Guardian service must be restarted.");
         subtitle = _("It is an older version than this application.");
+    } else if (!service_boolean(app, "Enabled")) {
+        title = _("Guardian is turned off.");
+        subtitle = _("The screen is not locked when you leave.");
     } else if (app->keys == NULL || g_variant_n_children(app->keys) == 0) {
         title = _("No keys are registered.");
         subtitle = _("The screen is not locked until you have added a key.");

@@ -30,5 +30,8 @@ add_custom_target(update-po
   COMMAND "${XGETTEXT_EXECUTABLE}" --from-code=UTF-8 --language=C --keyword=_ --keyword=N_
     --add-comments=TRANSLATORS --package-name=${PROJECT_NAME}
     --files-from=po/POTFILES.in --output=${pot}
+  COMMAND "${XGETTEXT_EXECUTABLE}" --from-code=UTF-8 --language=JavaScript
+    --keyword=_ --add-comments=TRANSLATORS --package-name=${PROJECT_NAME}
+    --join-existing --output=${pot} extension/switch.js
   ${merge_commands}
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" VERBATIM)

@@ -18,6 +18,10 @@
 #define GUARDIAN_ANSWER_MAX 120U
 
 struct guardian_settings {
+    /* Whether Guardian is turned on. */
+    bool enabled;
+    /* Whether the camera may be used. Nothing uses it yet. */
+    bool camera;
     /* The time before hard locking, which happens almost at once when there is
      * good reason to believe that the user has left. */
     uint32_t hard_lock_seconds;

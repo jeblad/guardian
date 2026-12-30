@@ -113,6 +113,7 @@ static void show_keys(GVariant *values, const char *wanted)
 static int show_status(GDBusConnection *bus)
 {
     gboolean present = FALSE, armed = FALSE, dry_run = FALSE;
+    gboolean enabled = TRUE, switching = FALSE, camera = FALSE;
     guint32 seconds = 0;
     gint64 recovery = 0;
     guint32 password_length = 0, ask = 0, answer = 0;
@@ -123,6 +124,9 @@ static int show_status(GDBusConnection *bus)
     if (values == NULL) {
         return EXIT_FAILURE;
     }
+    g_variant_lookup(values, "Enabled", "b", &enabled);
+    g_variant_lookup(values, "Switching", "b", &switching);
+    g_variant_lookup(values, "Camera", "b", &camera);
     g_variant_lookup(values, "KeyPresent", "b", &present);
     g_variant_lookup(values, "Armed", "b", &armed);
     g_variant_lookup(values, "DryRun", "b", &dry_run);
@@ -140,7 +144,13 @@ static int show_status(GDBusConnection *bus)
     const bool registered = keys != NULL && g_variant_n_children(keys) > 0;
     g_clear_pointer(&keys, g_variant_unref);
 
-    if (!registered) {
+    if (switching) {
+        g_print("%s\n", _("Guardian is being turned on or off. The screen will "
+                          "be locked."));
+    }
+    if (!enabled) {
+        g_print("%s\n", _("Guardian is turned off."));
+    } else if (!registered) {
         g_print("%s\n", _("No keys are registered."));
     } else if (present) {
         g_print("%s\n", _("A key is connected."));
@@ -153,6 +163,8 @@ static int show_status(GDBusConnection *bus)
     if (dry_run) {
         g_print("%s\n", _("This is a dry run. The screen is never locked."));
     }
+    g_print("%s\n", camera ? _("The camera may be used. It is not in use yet.")
+                           : _("The camera is turned off."));
     g_print(_("Seconds before hard locking: %u\n"), seconds);
     g_print(_("Soft locking: asks after %u minutes, and locks after %u more "
               "seconds\n"), ask, answer);
@@ -206,7 +218,11 @@ static GVariant *setting(const char *name, const char *text)
     GVariantBuilder changes;
 
     g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    if (g_str_equal(name, "ask-minutes")
+    if (g_str_equal(name, "camera")
+        && (g_str_equal(text, "on") || g_str_equal(text, "off"))) {
+        g_variant_builder_add(&changes, "{sv}", "Camera",
+                              g_variant_new_boolean(g_str_equal(text, "on")));
+    } else if (g_str_equal(name, "ask-minutes")
         && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
                                       NULL)) {
         g_variant_builder_add(&changes, "{sv}", "AskMinutes",
@@ -332,6 +348,8 @@ static bool valid_command(int count, char **words)
     return (count == 1 && (g_str_equal(words[0], "status")
                            || g_str_equal(words[0], "devices")
                            || g_str_equal(words[0], "ask")
+                           || g_str_equal(words[0], "on")
+                           || g_str_equal(words[0], "off")
                            || g_str_equal(words[0], "new-recovery-code")))
         || (count == 2 && g_str_equal(words[0], "remove"))
         || (count == 3 && (g_str_equal(words[0], "set")
@@ -352,6 +370,10 @@ static int run(GDBusConnection *bus, char **words, bool use_pin)
     }
     if (g_str_equal(words[0], "ask")) {
         return change(bus, "Ask", g_variant_new("()"));
+    }
+    if (g_str_equal(words[0], "on") || g_str_equal(words[0], "off")) {
+        return change(bus, "SetEnabled",
+                      g_variant_new("(b)", g_str_equal(words[0], "on")));
     }
     if (g_str_equal(words[0], "set")) {
         return change(bus, "Change", setting(words[1], words[2]));
@@ -387,12 +409,14 @@ int main(int argc, char **argv)
     g_option_context_set_summary(
         context,
         "  status\n"
+        "  on|off\n"
         "  devices\n"
         "  add DEVICE NAME\n"
         "  rename ID NAME\n"
         "  remove ID\n"
         "  new-recovery-code\n"
         "  ask\n"
+        "  set camera on|off\n"
         "  set hard-lock-seconds SECONDS\n"
         "  set ask-minutes MINUTES\n"
         "  set answer-seconds SECONDS\n"

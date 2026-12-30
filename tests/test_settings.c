@@ -26,6 +26,7 @@ int main(void)
     /* A missing file gives the defaults. */
     CHECK(guardian_settings_load("settings", &settings));
     CHECK(settings.hard_lock_seconds == GUARDIAN_HARD_LOCK_DEFAULT);
+    CHECK(settings.enabled);
 
     /* Invalid values are refused, and change nothing. */
     CHECK(!guardian_settings_set_hard_lock_seconds(&settings, 0));

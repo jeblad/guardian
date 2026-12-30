@@ -125,7 +125,9 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 * **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice, and the machine locks if it fails.
 * The two have separate settings. Hard locking has memory keys and security keys as its first triggers. More will follow. Soft locking has a preliminary implementation, where the question is only asked by a test button. The service holds the deadline and locks even if the notice cannot be shown.
 * **Several keys:** A user can register several keys of both kinds, each with a name of the user's choice. The session is held open as long as at least one of them is connected. When a key is removed while another is still connected, the user is warned in the message center, since the machine will then not be locked when the user leaves.
-* **No switch:** Keys are in use when at least one is registered. There is no separate setting that could turn the protection off by mistake.
+* **No switch for keys:** Keys are in use when at least one is registered.
+* **Turning Guardian on and off:** There is one switch for all of Guardian, in the quick settings of the desktop. After a pause of 2 seconds, the screen is locked, so that the user must authenticate. Turning Guardian on takes effect at once. Turning it off takes effect only when the screen has been locked and unlocked again, and not at all if the lock cannot be confirmed. Whoever finds an open session can therefore not turn it off without the password. An indicator is shown while Guardian is on.
+* **Turning off the camera:** The camera has a switch of its own, since it may be needed for video meetings. It requires a password, but does not lock the screen. Nothing uses the camera yet.
 * **Lost keys:** A registered key can be deleted. The machine then discards what it knows about the key, which is then worthless here. Nothing is changed on a security key.
 * **Raw partitions** are set up from the command line only, since repartitioning a stick is easy to get wrong. The settings application only creates keys in a regular file.
 
@@ -321,7 +323,8 @@ When the face is being tracked but appears static/passive beyond a defined thres
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
-9. **Message center:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
+9. **Turned off by someone else:** Someone who finds an open session can turn Guardian off and leave. The screen is locked, but Guardian is off once the user has unlocked it. Is the missing indicator enough of a warning? When several users are logged in, or the login screen is open in the background, which session has to be unlocked?
+10. **Message center:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
 
 ## 9. Ideas
 

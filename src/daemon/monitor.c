@@ -153,16 +153,19 @@ static void lock_screen(struct guardian_monitor *monitor)
     if (monitor->dry_run) {
         g_print("%s\n", _("The screen would have been locked now."));
         monitor->lock_attempts_left = 0;
+        guardian_switch_lock_done(&monitor->change, true);
         return;
     }
     if (guardian_screen_is_locked(monitor->all_sessions)) {
         g_print("%s\n", _("The screen is locked."));
         monitor->lock_attempts_left = 0;
+        guardian_switch_lock_done(&monitor->change, true);
         return;
     }
     guardian_screen_lock(monitor->all_sessions);
     if (--monitor->lock_attempts_left == 0) {
         g_printerr("%s\n", _("Could not confirm that the screen was locked."));
+        guardian_switch_lock_done(&monitor->change, false);
     }
 }
 
@@ -203,10 +206,60 @@ bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
     return true;
 }
 
-void guardian_monitor_ask(struct guardian_monitor *monitor)
+bool guardian_monitor_switch(struct guardian_monitor *monitor, bool enabled)
 {
+    if (enabled == monitor->settings.enabled
+        || !guardian_switch_start(&monitor->change, !enabled, now_ms())) {
+        return false;
+    }
+    if (enabled) {
+        start_afresh(monitor);
+        monitor->settings.enabled = true;
+    }
+    return true;
+}
+
+static void update_switch(struct guardian_monitor *monitor)
+{
+    if (guardian_switch_must_lock(&monitor->change, now_ms())) {
+        monitor->lock_attempts_left = LOCK_ATTEMPTS;
+    }
+    /* In a dry run, the screen counts as unlocked again at once. */
+    if (monitor->change.stage == GUARDIAN_SWITCH_LOCKED
+        && guardian_switch_must_turn_off(
+            &monitor->change,
+            !monitor->dry_run
+                && guardian_screen_is_locked(monitor->all_sessions))) {
+        monitor->settings.enabled = false;
+        monitor->question = (struct guardian_question){0};
+        start_afresh(monitor);
+    }
+}
+
+/* Returns true if the user has left, or does not respond. */
+static bool user_is_gone(struct guardian_monitor *monitor)
+{
+    if (!monitor->settings.enabled) {
+        return false;
+    }
+    if (guardian_key_watch_update(&monitor->watch,
+                                  guardian_monitor_has_key(monitor),
+                                  now_ms())) {
+        /* There is nothing left to ask about. */
+        monitor->question = (struct guardian_question){0};
+        return true;
+    }
+    return guardian_question_expired(&monitor->question, now_ms());
+}
+
+bool guardian_monitor_ask(struct guardian_monitor *monitor)
+{
+    if (!monitor->settings.enabled) {
+        return false;
+    }
     guardian_question_ask(&monitor->question, monitor->settings.answer_seconds,
                           now_ms());
+    return true;
 }
 
 bool guardian_monitor_answer(struct guardian_monitor *monitor)
@@ -218,22 +271,20 @@ bool guardian_monitor_poll(struct guardian_monitor *monitor)
 {
     const bool was_armed = monitor->watch.armed;
     const bool was_asking = monitor->question.open;
+    const bool was_enabled = monitor->settings.enabled;
+    const enum guardian_switch_stage stage = monitor->change.stage;
     const bool memory_changed = update_memory_keys(monitor);
     const bool changed = update_security_keys(monitor) || memory_changed;
 
-    if (guardian_key_watch_update(&monitor->watch,
-                                  guardian_monitor_has_key(monitor),
-                                  now_ms())) {
-        monitor->lock_attempts_left = LOCK_ATTEMPTS;
-        /* There is nothing left to ask about. */
-        monitor->question = (struct guardian_question){0};
-    }
-    if (guardian_question_expired(&monitor->question, now_ms())) {
+    update_switch(monitor);
+    if (user_is_gone(monitor)) {
         monitor->lock_attempts_left = LOCK_ATTEMPTS;
     }
     if (monitor->lock_attempts_left > 0) {
         lock_screen(monitor);
     }
     return changed || monitor->watch.armed != was_armed
-        || monitor->question.open != was_asking;
+        || monitor->question.open != was_asking
+        || monitor->settings.enabled != was_enabled
+        || monitor->change.stage != stage;
 }

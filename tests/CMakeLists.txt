@@ -24,6 +24,10 @@ add_executable(test_question test_question.c)
 target_link_libraries(test_question PRIVATE guardian_core guardian_hardening)
 add_test(NAME question COMMAND test_question)
 
+add_executable(test_switch test_switch.c)
+target_link_libraries(test_switch PRIVATE guardian_core guardian_hardening)
+add_test(NAME switch COMMAND test_switch)
+
 add_executable(test_token test_token.c)
 target_compile_definitions(test_token PRIVATE _GNU_SOURCE)
 target_link_libraries(test_token PRIVATE guardian_token guardian_hardening)
@@ -46,10 +50,12 @@ target_link_libraries(test_pin PRIVATE guardian_settings guardian_hardening)
 add_test(NAME pin COMMAND test_pin)
 
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
-add_test(NAME service COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
-  sh "${CMAKE_CURRENT_SOURCE_DIR}/test_service.sh"
-  $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl>)
-set_tests_properties(service PROPERTIES TIMEOUT 60)
+foreach(name IN ITEMS service switch)
+  add_test(NAME ${name}-run COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
+    sh "${CMAKE_CURRENT_SOURCE_DIR}/test_${name}.sh"
+    $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl>)
+  set_tests_properties(${name}-run PROPERTIES TIMEOUT 60)
+endforeach()
 
 add_test(NAME daemon-version COMMAND guardiand --version)
 set_tests_properties(daemon-version PROPERTIES
