@@ -8,6 +8,7 @@
  * The question is shown by the extension for GNOME Shell if it is running, and
  * otherwise in the message center. */
 
+#include "agent/text.h"
 #include "bus/names.h"
 #include "core/process.h"
 
@@ -210,14 +211,13 @@ static char *check_text(char *text)
     if (text == NULL) {
         return NULL;
     }
-    const size_t length = strlen(g_strstrip(text));
-    if (length == 0 || length > TEXT_MAX_BYTES
+    const size_t length = strlen(text);
+    if (text[strspn(text, " \t\n")] == '\0' || length > TEXT_MAX_BYTES
         || !g_utf8_validate(text, -1, NULL)) {
         g_free(text);
         return NULL;
     }
-    /* Tabs have no fixed width in the message. */
-    return g_strdelimit(text, "\t", ' ');
+    return text;
 }
 
 /* Gives a text from the program fortune, or NULL if it is not installed. The
@@ -250,11 +250,14 @@ static bool show_in_extension(struct agent *agent)
     if (text == NULL) {
         text = check_text(read_fortune());
     }
+    /* TRANSLATORS: The dash that is usual in your language before the source of a
+     * quotation, and before the replies in a dialog. */
+    GVariant *parts = guardian_text_parse(
+        text != NULL ? text : agent->question_text, _("—"));
     GVariant *reply = g_dbus_connection_call_sync(
         agent->session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_PATH,
         GUARDIAN_NOTICE_NAME, "Show",
-        g_variant_new("(ssdduu)",
-                      text != NULL ? text : agent->question_text,
+        g_variant_new("(@a(ss)sdduu)", parts,
                       _("Click here to keep the screen unlocked."),
                       LOOK_UNKNOWN, LOOK_UNKNOWN,
                       (guint32)(total * QUIET_PART), total),

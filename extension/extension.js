@@ -17,13 +17,14 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const BUS_NAME = 'io.github.jeblad.Guardian.Notice';
 const BUS_PATH = '/io/github/jeblad/Guardian/Notice';
 
-/* Show: the texts, where the user looks as parts of the width and height of the
+/* Show: the parts of the text, each with its kind, "text" or "source", and a
+ * hint about what to do, where the user looks as parts of the width and height of the
  * screen (negative if not known), and the time in milliseconds, both until the
  * ring appears and in all. A new message replaces the previous one.
  * Closed: the reason is "clicked", "expired" or "cancelled". */
 const INTERFACE = `<node><interface name="${BUS_NAME}">
   <method name="Show">
-    <arg name="title" type="s" direction="in"/>
+    <arg name="parts" type="a(ss)" direction="in"/>
     <arg name="hint" type="s" direction="in"/>
     <arg name="x" type="d" direction="in"/>
     <arg name="y" type="d" direction="in"/>
@@ -46,7 +47,7 @@ const RING_WIDTH = 5;
 const now = () => GLib.get_monotonic_time() / 1000;
 
 class Notice {
-    constructor(title, hint, x, y, quiet, total, onClosed) {
+    constructor(parts, hint, x, y, quiet, total, onClosed) {
         this._start = now();
         this._quiet = Math.min(quiet, total);
         this._total = total;
@@ -65,10 +66,10 @@ class Notice {
             y_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
         });
-        for (const [text, style] of [[title, 'title'], [hint, 'hint']]) {
+        for (const [kind, text] of [...parts, ['hint', hint]]) {
             const label = new St.Label({
                 text,
-                style_class: `guardian-notice-${style}`,
+                style_class: `guardian-notice-${kind}`,
             });
             label.clutter_text.line_wrap = true;
             label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
@@ -182,14 +183,16 @@ export default class GuardianExtension extends Extension {
         this._object = null;
     }
 
-    Show(title, hint, x, y, quiet, total) {
+    Show(parts, hint, x, y, quiet, total) {
         this._notice?.close('cancelled');
         const id = ++this._id;
-        this._notice = new Notice(title, hint, x, y, quiet, total, reason => {
+        const onClosed = reason => {
             this._notice = null;
             this._object.emit_signal('Closed',
                 new GLib.Variant('(us)', [id, reason]));
-        });
+        };
+        this._notice = new Notice(
+            parts, hint, x, y, quiet, total, onClosed);
         return id;
     }
 

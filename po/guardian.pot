@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 13:47+0100\n"
+"POT-Creation-Date: 2026-12-30 14:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,57 +17,61 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/agent/main.c:83
+#: src/agent/main.c:84
 msgid "Keep unlocked"
 msgstr ""
 
-#: src/agent/main.c:149
+#: src/agent/main.c:150
 msgid "Is this chair still taken?"
 msgstr ""
 
-#: src/agent/main.c:150
+#: src/agent/main.c:151
 msgid "Did the coffee machine win?"
 msgstr ""
 
-#: src/agent/main.c:151
+#: src/agent/main.c:152
 msgid "I am starting to talk to myself here."
 msgstr ""
 
-#: src/agent/main.c:152
+#: src/agent/main.c:153
 msgid "Are we thinking, or are we sleeping?"
 msgstr ""
 
-#: src/agent/main.c:153
+#: src/agent/main.c:154
 msgid "It has gone awfully quiet."
 msgstr ""
 
-#: src/agent/main.c:258 src/agent/main.c:279
+#: src/agent/main.c:256
+msgid "—"
+msgstr ""
+
+#: src/agent/main.c:261 src/agent/main.c:282
 msgid "Click here to keep the screen unlocked."
 msgstr ""
 
-#: src/agent/main.c:409
+#: src/agent/main.c:412
 #, c-format
 msgid "Still connected: %s"
 msgstr ""
 
-#: src/agent/main.c:411
+#: src/agent/main.c:414
 msgid "The screen will not be locked"
 msgstr ""
 
-#: src/agent/main.c:441 src/app/main.c:1066 src/ctl/main.c:374
+#: src/agent/main.c:444 src/app/main.c:1066 src/ctl/main.c:374
 msgid "Use a service started with --session-bus"
 msgstr ""
 
-#: src/agent/main.c:443
+#: src/agent/main.c:446
 msgid "Directory with texts for the questions"
 msgstr ""
 
-#: src/agent/main.c:443 src/daemon/main.c:775 src/daemon/main.c:778
+#: src/agent/main.c:446 src/daemon/main.c:775 src/daemon/main.c:778
 #: src/daemon/main.c:782
 msgid "DIRECTORY"
 msgstr ""
 
-#: src/agent/main.c:456 src/daemon/main.c:799 src/tool/token.c:50
+#: src/agent/main.c:459 src/daemon/main.c:799 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr ""
 

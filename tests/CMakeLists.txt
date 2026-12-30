@@ -12,6 +12,10 @@ add_test(NAME key-watch COMMAND test_key_watch)
 add_test(NAME messages COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_messages.sh"
   "${PROJECT_SOURCE_DIR}/messages")
 
+add_executable(test_text test_text.c)
+target_link_libraries(test_text PRIVATE guardian_text guardian_hardening)
+add_test(NAME text COMMAND test_text)
+
 add_executable(test_question test_question.c)
 target_link_libraries(test_question PRIVATE guardian_core guardian_hardening)
 add_test(NAME question COMMAND test_question)

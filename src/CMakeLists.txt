@@ -48,9 +48,15 @@ add_executable(guardianctl ctl/main.c)
 target_include_directories(guardianctl PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(guardianctl PRIVATE guardian_hardening PkgConfig::GIO)
 
+# Separate from the agent, so that it can be tested.
+add_library(guardian_text STATIC agent/text.c)
+target_include_directories(guardian_text PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(guardian_text
+  PUBLIC PkgConfig::GIO PRIVATE guardian_hardening)
+
 add_executable(guardian-agent agent/main.c)
 target_link_libraries(guardian-agent
-  PRIVATE guardian_core guardian_hardening PkgConfig::GIO)
+  PRIVATE guardian_core guardian_text guardian_hardening PkgConfig::GIO)
 
 add_executable(guardian-settings app/main.c app/recovery.c)
 # Required by the headers of the library.

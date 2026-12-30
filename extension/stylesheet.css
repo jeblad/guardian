@@ -19,8 +19,15 @@
     max-width: 38em;
 }
 
-.guardian-notice-title {
+.guardian-notice-text {
     font-size: 1.1em;
+}
+
+.guardian-notice-source {
+    color: rgba(255, 255, 255, 0.85);
+    font-style: italic;
+    margin-bottom: 6px;
+    text-align: right;
 }
 
 .guardian-notice-hint {
