@@ -5,6 +5,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 pkg_check_modules(ADWAITA REQUIRED IMPORTED_TARGET libadwaita-1>=1.6)
+pkg_check_modules(GCR REQUIRED IMPORTED_TARGET gcr-4)
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 pkg_check_modules(FIDO REQUIRED IMPORTED_TARGET libfido2)
 pkg_check_modules(POLKIT REQUIRED IMPORTED_TARGET polkit-gobject-1)
@@ -43,9 +44,11 @@ target_link_libraries(guardian-agent
   PRIVATE guardian_core guardian_hardening PkgConfig::GIO)
 
 add_executable(guardian-settings app/main.c)
+# Required by the headers of the library.
+target_compile_definitions(guardian-settings PRIVATE GCR_API_SUBJECT_TO_CHANGE)
 target_include_directories(guardian-settings PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(guardian-settings
-  PRIVATE guardian_hardening PkgConfig::ADWAITA)
+  PRIVATE guardian_hardening PkgConfig::ADWAITA PkgConfig::GCR)
 
 # A development tool, not installed.
 add_executable(guardian-token tool/token.c)

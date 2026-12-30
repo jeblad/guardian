@@ -8,7 +8,7 @@ The design is described in the [specification](continuous_authentication_and_wor
 
 ## Building
 
-The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, libfido2, libudev, GLib, GTK 4, libadwaita, polkit and D-Bus.
+The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, libfido2, libudev, GLib, GTK 4, libadwaita, gcr 4, polkit and D-Bus.
 
 ```sh
 cmake --preset default
@@ -29,7 +29,7 @@ A memory key is a memory stick with a 16 MiB file made by Guardian. The rest of 
 
 ## Security keys
 
-A security key is a FIDO2 or U2F hardware key. Guardian stores nothing on it, and never resets it or changes its PIN. A key can be registered with only a touch, even if it has a PIN. To use the PIN, for now only from the command line:
+A security key is a FIDO2 or U2F hardware key. Guardian stores nothing on it, and never resets it or changes its PIN. A key can be registered with only a touch, even if it has a PIN. If it has a PIN, the settings application asks for it in a dialog that belongs to the desktop; leave it empty to register with only a touch. From the command line:
 
 ```sh
 guardianctl devices

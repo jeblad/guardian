@@ -7,6 +7,7 @@
 #include "bus/names.h"
 
 #include <adwaita.h>
+#include <gcr/gcr.h>
 #include <libintl.h>
 #include <locale.h>
 #include <stdbool.h>
@@ -17,6 +18,8 @@
 
 /* Long enough for the user to enter a password. */
 #define TIMEOUT_MS 120000
+/* How long to wait if another program is already asking for a password. */
+#define PROMPT_TIMEOUT_SECONDS 30
 /* For the controls only. The service has the final say. */
 #define SECONDS_MIN 1
 #define SECONDS_MAX 60
@@ -71,6 +74,7 @@ struct app {
 /* A device that can be registered, or a key. The texts belong to the list. */
 struct device {
     const char *path, *label, *detail;
+    gboolean has_pin;
 };
 
 static bool is_running(const struct app *app)
@@ -141,7 +145,8 @@ static gsize find_device(const struct key_group *group, gsize index,
     }
     g_variant_iter_init(&iterator, group->app->devices);
     while (g_variant_iter_next(&iterator, "(&s&s&s&sb)", &kind, &device.path,
-                               &device.label, &device.detail, NULL)) {
+                               &device.label, &device.detail,
+                               &device.has_pin)) {
         if (g_strcmp0(kind, group->kind) == 0) {
             if (count == index) {
                 *found = device;
@@ -317,13 +322,12 @@ static void show_keys(struct key_group *group)
     }
 }
 
-/* Whether the device that a new key is being made for is still there. */
-static bool new_device_exists(const struct key_group *group)
+/* Finds the device that a new key is being made for. */
+static bool find_new_device(const struct key_group *group,
+                            struct device *device)
 {
-    struct device device;
-
-    for (gsize i = 0; i < find_device(group, i, &device); i++) {
-        if (g_strcmp0(device.path, group->new_device) == 0) {
+    for (gsize i = 0; i < find_device(group, i, device); i++) {
+        if (g_strcmp0(device->path, group->new_device) == 0) {
             return true;
         }
     }
@@ -372,6 +376,7 @@ static void refresh(struct app *app)
         &app->devices, service_value(app, "Devices", GUARDIAN_DEVICES_TYPE));
     for (int i = 0; i < KEY_GROUPS; i++) {
         struct key_group *group = &app->groups[i];
+        struct device device;
         if (new_keys) {
             show_keys(group);
         }
@@ -379,7 +384,7 @@ static void refresh(struct app *app)
             gtk_popover_popdown(GTK_POPOVER(group->menu));
         }
         if (group->new_device != NULL && !app->busy
-            && !new_device_exists(group)) {
+            && !find_new_device(group, &device)) {
             close_editor(group);
         }
     }
@@ -465,22 +470,128 @@ static void ask_for_touch(struct app *app)
     adw_toast_overlay_add_toast(app->toasts, g_object_ref(app->touch));
 }
 
+/* A security key with a PIN, which is about to be registered. */
+struct registration {
+    struct app *app;
+    GcrPrompt *prompt;
+    char *path;
+    char *name;
+};
+
+static void add_security_key(struct app *app, const char *path,
+                             const char *name, const char *pin)
+{
+    ask_for_touch(app);
+    call_service(app, "AddKey", g_variant_new("(sss)", path, name, pin));
+}
+
+/* Without a PIN from the user, nothing is registered. The user has cancelled if
+ * there is no error. */
+static void abandon_registration(struct registration *registration,
+                                 GError *error)
+{
+    struct app *app = registration->app;
+
+    app->busy = false;
+    if (error != NULL) {
+        g_printerr("%s\n", error->message);
+        g_error_free(error);
+        adw_toast_overlay_add_toast(
+            app->toasts, adw_toast_new(_("Could not ask for the PIN.")));
+    }
+    refresh(app);
+}
+
+static void free_registration(struct registration *registration)
+{
+    if (registration->prompt != NULL) {
+        gcr_system_prompt_close_async(GCR_SYSTEM_PROMPT(registration->prompt),
+                                      NULL, NULL, NULL);
+        g_object_unref(registration->prompt);
+    }
+    g_free(registration->path);
+    g_free(registration->name);
+    g_free(registration);
+}
+
+static void on_pin_entered(GObject *source, GAsyncResult *result, gpointer data)
+{
+    struct registration *registration = data;
+    GError *error = NULL;
+    /* Belongs to the prompt, which keeps it in memory that is not swapped. */
+    const char *pin =
+        gcr_prompt_password_finish(GCR_PROMPT(source), result, &error);
+
+    if (pin != NULL) {
+        add_security_key(registration->app, registration->path,
+                         registration->name, pin);
+    } else {
+        abandon_registration(registration, error);
+    }
+    free_registration(registration);
+}
+
+static void on_prompt_open(GObject *source, GAsyncResult *result, gpointer data)
+{
+    struct registration *registration = data;
+    GError *error = NULL;
+
+    (void)source;
+    registration->prompt = gcr_system_prompt_open_finish(result, &error);
+    if (registration->prompt == NULL) {
+        abandon_registration(registration, error);
+        free_registration(registration);
+        return;
+    }
+    char *description = g_strdup_printf(
+        _("Enter the PIN of “%s”. Leave it empty to register the key with "
+          "presence only."), registration->name);
+    gcr_prompt_set_title(registration->prompt, "Guardian");
+    gcr_prompt_set_message(registration->prompt, _("PIN of the security key"));
+    gcr_prompt_set_description(registration->prompt, description);
+    gcr_prompt_set_continue_label(registration->prompt, _("Register"));
+    gcr_prompt_set_cancel_label(registration->prompt, _("Cancel"));
+    gcr_prompt_password_async(registration->prompt, NULL, on_pin_entered,
+                              registration);
+    g_free(description);
+}
+
+/* The dialog belongs to the desktop and covers the screen, so that it is hard
+ * for other programs to imitate or listen to. */
+static void ask_for_pin(struct app *app, const char *path, const char *name)
+{
+    struct registration *registration = g_new0(struct registration, 1);
+
+    registration->app = app;
+    registration->path = g_strdup(path);
+    registration->name = g_strdup(name);
+    app->busy = true;
+    gcr_system_prompt_open_async(PROMPT_TIMEOUT_SECONDS, NULL, on_prompt_open,
+                                 registration);
+}
+
 /* The user pressed Return in the editor. */
 static void on_editor_done(struct key_group *group)
 {
     struct app *app = group->app;
-    const char *name = gtk_editable_get_text(GTK_EDITABLE(group->editor));
-    const bool rename = group->edited_id != NULL;
-    /* A key is registered without its PIN for now. */
-    GVariant *arguments = rename
-        ? g_variant_new("(ss)", group->edited_id, name)
-        : g_variant_new("(sss)", group->new_device, name, "");
+    struct device device;
+    char *name = g_strdup(gtk_editable_get_text(GTK_EDITABLE(group->editor)));
 
-    close_editor(group);
-    if (!rename && group == &app->groups[SECURITY_KEYS]) {
-        ask_for_touch(app);
+    if (group->edited_id != NULL) {
+        call_service(app, "RenameKey",
+                     g_variant_new("(ss)", group->edited_id, name));
+    } else if (find_new_device(group, &device)) {
+        if (group != &app->groups[SECURITY_KEYS]) {
+            call_service(app, "AddKey",
+                         g_variant_new("(sss)", device.path, name, ""));
+        } else if (device.has_pin) {
+            ask_for_pin(app, device.path, name);
+        } else {
+            add_security_key(app, device.path, name, "");
+        }
     }
-    call_service(app, rename ? "RenameKey" : "AddKey", arguments);
+    close_editor(group);
+    g_free(name);
 }
 
 static void on_trash(struct key_group *group)

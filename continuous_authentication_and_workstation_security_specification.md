@@ -303,10 +303,20 @@ When the face is being tracked but appears static/passive beyond a defined thres
 1. **Camera-less mode:** How is mouse cloning detected, and how reliable is the method?
    * **General rules:** Which language groups within the Latin alphabet are needed, and which rules apply to each?
    * **Trigram tables:** Sources and licenses for the text the tables are built from, the model of random typing they are compared with, the threshold, and how much text is needed for a reliable score. Should there be separate tables for source code?
-2. **Verifying the key:** Silent authentication has been tested with one FIDO2 key (YubiKey firmware 5.2.7, registered through CTAP1, about 0.16 s). Other keys, and U2F-only keys in particular, have not been tested.
+2. **Verifying the key:** Silent authentication has been tested with one FIDO2 key (YubiKey firmware 5.2.7, registered both through CTAP1 and with its PIN, about 0.16 s). Other keys, and U2F-only keys in particular, have not been tested.
 3. **USB memory stick as key:** Is the account password strong enough in practice, and how are failed attempts limited? What replaces the touch for sharing mode (section 4) and for approving unknown USB devices (section 5)? Will other operating systems offer to format the raw partition?
 4. **Default timer values:** `stale_threshold`, `key_hold_timer`, the camera-less timers, the maximum sharing time and the suspend timer. Should upper limits prevent settings that disable the protection in practice?
 5. **Discarding the disk key on suspend:** Feasibility, choice of encryption, and the handling of decrypted data that remains in RAM.
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
+
+## 9. Ideas
+
+Notes on what may be worth trying later. Nothing here is planned or decided.
+
+* **Phone as a key:** An app holds a key in the secure hardware of the phone, which can only be used after a fingerprint. The machine sends a random challenge, and the phone signs it. The fingerprint never leaves the phone.
+  * Suitable for user verification at login. Bluetooth alone should not hold a session open, since the signal reaches through walls and can be relayed.
+  * A USB cable gives a clear sign of removal, but is less convenient.
+* **Security key with a fingerprint reader:** One touch gives both user presence and user verification.
+* **Wristband:** A heartbeat picked up by a wristband that talks to the machine over a very short range, as a dead man's switch.
