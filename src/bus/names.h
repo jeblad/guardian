@@ -10,9 +10,21 @@
 #define GUARDIAN_BUS_INTERFACE "io.github.jeblad.Guardian"
 
 #define GUARDIAN_ERROR_INVALID "io.github.jeblad.Guardian.Error.Invalid"
+#define GUARDIAN_ERROR_WRONG_PIN "io.github.jeblad.Guardian.Error.WrongPin"
 #define GUARDIAN_ERROR_NOT_AUTHORIZED \
     "io.github.jeblad.Guardian.Error.NotAuthorized"
 #define GUARDIAN_ERROR_FAILED "io.github.jeblad.Guardian.Error.Failed"
+
+/* The kinds of keys. */
+#define GUARDIAN_KIND_MEMORY "memory"
+#define GUARDIAN_KIND_SECURITY "security"
+
+/* The type of the property Keys: kind, ID, name, details about the device, last
+ * used, connected, registered with a PIN. */
+#define GUARDIAN_KEYS_TYPE "a(ssssxbb)"
+/* The type of the property Devices, which lists what can be registered as a key:
+ * kind, path, label, details, whether it has a PIN. */
+#define GUARDIAN_DEVICES_TYPE "a(ssssb)"
 
 /* The application ID of the settings application, and its desktop file. */
 #define GUARDIAN_SETTINGS_ID "io.github.jeblad.Guardian.Settings"

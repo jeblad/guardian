@@ -21,36 +21,56 @@
 #define SECONDS_MIN 1
 #define SECONDS_MAX 60
 
+struct app;
+
+/* A list of keys of one kind, with a switch, a plus sign and an editor. */
+struct key_group {
+    struct app *app;
+    const char *kind;     /* As in the lists from the service. */
+    const char *property; /* Whether this kind of keys is used. */
+    bool saved_on;        /* The property, as last seen. */
+
+    /* What the editor is open for: a registered key, or a new one. */
+    char *edited_id;
+    char *new_device;
+
+    GtkWidget *group;
+    GtkWidget *on;
+    GtkListBox *list;
+    GtkWidget *add_row;
+    GtkWidget *menu;
+    GtkListBox *device_list;
+    AdwEntryRow *editor;
+    GtkWidget *trash;
+};
+
+enum { MEMORY_KEYS, SECURITY_KEYS, KEY_GROUPS };
+
 struct app {
     GDBusProxy *service;
     bool busy;     /* Waiting for the service to carry out a change. */
     bool updating; /* The controls are being set by the program. */
 
     /* The settings of the service, as last seen. */
-    bool saved_keys_on;
     guint32 saved_seconds;
     bool loaded;
     GVariant *keys;
-    GVariant *drives;
+    GVariant *devices;
 
-    /* What the editor is open for: a registered key, or a new one. */
-    char *edited_id;
-    char *new_drive;
+    struct key_group groups[KEY_GROUPS];
 
     GtkWindow *window;
     AdwToastOverlay *toasts;
+    AdwToast *touch; /* Asks the user to touch the key, while it waits. */
     AdwActionRow *status;
     AdwSpinRow *seconds;
     GtkWidget *lock_group;
-    GtkWidget *keys_group;
-    GtkWidget *keys_on;
-    GtkListBox *key_list;
-    GtkWidget *add_row;
-    GtkWidget *drive_menu;
-    GtkListBox *drive_list;
-    AdwEntryRow *editor;
-    GtkWidget *trash;
     GtkWidget *save;
+};
+
+/* A device that can be registered, or a key. The texts belong to the list. */
+struct device {
+    const char *path, *label, *detail;
 };
 
 static bool is_running(const struct app *app)
@@ -91,36 +111,69 @@ static guint32 chosen_seconds(const struct app *app)
     return (guint32)adw_spin_row_get_value(app->seconds);
 }
 
-static bool chosen_keys_on(const struct app *app)
+static bool is_on(const struct key_group *group)
 {
-    return gtk_switch_get_active(GTK_SWITCH(app->keys_on));
+    return gtk_switch_get_active(GTK_SWITCH(group->on));
 }
 
 static bool is_changed(const struct app *app)
 {
-    return chosen_keys_on(app) != app->saved_keys_on
-        || chosen_seconds(app) != app->saved_seconds;
+    bool changed = chosen_seconds(app) != app->saved_seconds;
+
+    for (int i = 0; i < KEY_GROUPS; i++) {
+        changed = changed || is_on(&app->groups[i]) != app->groups[i].saved_on;
+    }
+    return changed;
 }
 
-static bool is_editing(const struct app *app)
+/* Finds the devices of the right kind. Returns how many there are, and fills in
+ * the one with the given index, if any. */
+static gsize find_device(const struct key_group *group, gsize index,
+                         struct device *found)
 {
-    return app->edited_id != NULL || app->new_drive != NULL;
+    GVariantIter iterator;
+    const char *kind = NULL;
+    struct device device = {0};
+    gsize count = 0;
+
+    if (group->app->devices == NULL) {
+        return 0;
+    }
+    g_variant_iter_init(&iterator, group->app->devices);
+    while (g_variant_iter_next(&iterator, "(&s&s&s&sb)", &kind, &device.path,
+                               &device.label, &device.detail, NULL)) {
+        if (g_strcmp0(kind, group->kind) == 0) {
+            if (count == index) {
+                *found = device;
+            }
+            count++;
+        }
+    }
+    return count;
+}
+
+static void update_group(const struct key_group *group, bool usable)
+{
+    struct device device;
+    const bool editing = group->edited_id != NULL || group->new_device != NULL;
+
+    gtk_widget_set_sensitive(group->group, usable);
+    /* The editor takes the place of the plus sign. */
+    gtk_widget_set_visible(GTK_WIDGET(group->editor), editing);
+    gtk_widget_set_visible(group->trash, group->edited_id != NULL);
+    gtk_widget_set_visible(group->add_row, !editing);
+    gtk_widget_set_sensitive(group->add_row, find_device(group, 0, &device) > 0);
 }
 
 static void update_controls(struct app *app)
 {
     const bool usable = is_running(app) && !app->busy;
-    const bool drives = app->drives != NULL
-        && g_variant_n_children(app->drives) > 0;
 
     gtk_widget_set_sensitive(app->lock_group, usable);
-    gtk_widget_set_sensitive(app->keys_group, usable);
     gtk_widget_set_sensitive(app->save, usable && is_changed(app));
-    /* The editor takes the place of the plus sign. */
-    gtk_widget_set_visible(GTK_WIDGET(app->editor), is_editing(app));
-    gtk_widget_set_visible(app->trash, app->edited_id != NULL);
-    gtk_widget_set_visible(app->add_row, !is_editing(app));
-    gtk_widget_set_sensitive(app->add_row, drives);
+    for (int i = 0; i < KEY_GROUPS; i++) {
+        update_group(&app->groups[i], usable);
+    }
 }
 
 static void on_edited(struct app *app)
@@ -137,14 +190,15 @@ static void show_status(struct app *app)
 
     if (!is_running(app)) {
         title = _("The Guardian service is not running.");
-    } else if (!service_boolean(app, "MemoryKeys")) {
-        title = _("Memory keys are turned off.");
+    } else if (!service_boolean(app, "MemoryKeys")
+               && !service_boolean(app, "SecurityKeys")) {
+        title = _("All keys are turned off.");
     } else if (service_boolean(app, "KeyPresent")) {
-        title = _("A memory key is connected.");
+        title = _("A key is connected.");
     } else if (service_boolean(app, "Armed")) {
         title = _("The key is gone. The screen is about to be locked.");
     } else {
-        title = _("Waiting for a memory key.");
+        title = _("Waiting for a key.");
         subtitle = _("The screen is not locked until a key has been connected.");
     }
     if (service_boolean(app, "DryRun")) {
@@ -154,25 +208,25 @@ static void show_status(struct app *app)
     adw_action_row_set_subtitle(app->status, subtitle);
 }
 
-static void close_editor(struct app *app)
+static void close_editor(struct key_group *group)
 {
-    g_clear_pointer(&app->edited_id, g_free);
-    g_clear_pointer(&app->new_drive, g_free);
-    update_controls(app);
+    g_clear_pointer(&group->edited_id, g_free);
+    g_clear_pointer(&group->new_device, g_free);
+    update_controls(group->app);
 }
 
-static void open_editor(struct app *app, const char *id, const char *drive,
-                        const char *name)
+static void open_editor(struct key_group *group, const char *id,
+                        const char *device, const char *name)
 {
-    g_set_str(&app->edited_id, id);
-    g_set_str(&app->new_drive, drive);
+    g_set_str(&group->edited_id, id);
+    g_set_str(&group->new_device, device);
     adw_preferences_row_set_title(
-        ADW_PREFERENCES_ROW(app->editor),
-        id != NULL ? _("Name of the memory key") : _("Name of the new key"));
-    gtk_editable_set_text(GTK_EDITABLE(app->editor), name);
-    update_controls(app);
-    gtk_widget_grab_focus(GTK_WIDGET(app->editor));
-    gtk_editable_select_region(GTK_EDITABLE(app->editor), 0, -1);
+        ADW_PREFERENCES_ROW(group->editor),
+        id != NULL ? _("Name of the key") : _("Name of the new key"));
+    gtk_editable_set_text(GTK_EDITABLE(group->editor), name);
+    update_controls(group->app);
+    gtk_widget_grab_focus(GTK_WIDGET(group->editor));
+    gtk_editable_select_region(GTK_EDITABLE(group->editor), 0, -1);
 }
 
 static void on_key_activated(AdwActionRow *row, gpointer data)
@@ -206,55 +260,70 @@ static char *describe_use(gint64 last_used, bool connected)
     return text;
 }
 
-static void show_keys(struct app *app)
+static GtkWidget *key_row(struct key_group *group, const char *id,
+                          const char *name, const char *detail, const char *use)
+{
+    char *subtitle = detail[0] != '\0'
+        ? g_strdup_printf("%s · %s", detail, use) : g_strdup(use);
+    GtkWidget *row = plain_row(name, subtitle);
+
+    g_object_set_data_full(G_OBJECT(row), "id", g_strdup(id), g_free);
+    g_signal_connect(row, "activated", G_CALLBACK(on_key_activated), group);
+    g_free(subtitle);
+    return row;
+}
+
+static void show_keys(struct key_group *group)
 {
     GVariantIter iterator;
-    const char *id = NULL, *name = NULL, *serial = NULL;
+    const char *kind = NULL, *id = NULL, *name = NULL, *detail = NULL;
     gint64 last_used = 0;
-    gboolean connected = FALSE;
+    gboolean connected = FALSE, pin = FALSE;
     bool edited_exists = false;
     int position = 0;
     GtkListBoxRow *old;
 
     /* The last two rows are the plus sign and the editor. */
-    while ((old = gtk_list_box_get_row_at_index(app->key_list, 0)) != NULL
-           && GTK_WIDGET(old) != app->add_row) {
-        gtk_list_box_remove(app->key_list, GTK_WIDGET(old));
+    while ((old = gtk_list_box_get_row_at_index(group->list, 0)) != NULL
+           && GTK_WIDGET(old) != group->add_row) {
+        gtk_list_box_remove(group->list, GTK_WIDGET(old));
     }
-    if (app->keys == NULL) {
+    if (group->app->keys == NULL) {
         return;
     }
-    g_variant_iter_init(&iterator, app->keys);
-    while (g_variant_iter_next(&iterator, "(&s&s&sxb)", &id, &name, &serial,
-                               &last_used, &connected)) {
+    g_variant_iter_init(&iterator, group->app->keys);
+    while (g_variant_iter_next(&iterator, "(&s&s&s&sxbb)", &kind, &id, &name,
+                               &detail, &last_used, &connected, &pin)) {
+        if (g_strcmp0(kind, group->kind) != 0) {
+            continue;
+        }
         char *use = describe_use(last_used, connected);
-        char *subtitle = serial[0] != '\0'
-            ? g_strdup_printf("%s · %s", serial, use) : g_strdup(use);
-        GtkWidget *row = plain_row(name, subtitle);
-        g_object_set_data_full(G_OBJECT(row), "id", g_strdup(id), g_free);
-        g_signal_connect(row, "activated", G_CALLBACK(on_key_activated), app);
-        gtk_list_box_insert(app->key_list, row, position++);
-        edited_exists = edited_exists || g_strcmp0(id, app->edited_id) == 0;
-        g_free(subtitle);
+        if (g_str_equal(kind, GUARDIAN_KIND_SECURITY)) {
+            /* What the key showed when it was registered. */
+            char *text = g_strdup_printf("%s · %s",
+                                         pin ? _("Verification")
+                                             : _("Presence"), use);
+            g_free(use);
+            use = text;
+        }
+        gtk_list_box_insert(group->list,
+                            key_row(group, id, name, detail, use),
+                            position++);
+        edited_exists = edited_exists || g_strcmp0(id, group->edited_id) == 0;
         g_free(use);
     }
-    if (app->edited_id != NULL && !edited_exists) {
-        close_editor(app);
+    if (group->edited_id != NULL && !edited_exists) {
+        close_editor(group);
     }
 }
 
-/* Whether the drive that a new key is being made for is still there. */
-static bool new_drive_exists(const struct app *app)
+/* Whether the device that a new key is being made for is still there. */
+static bool new_device_exists(const struct key_group *group)
 {
-    GVariantIter iterator;
-    const char *path = NULL;
+    struct device device;
 
-    if (app->drives == NULL) {
-        return false;
-    }
-    g_variant_iter_init(&iterator, app->drives);
-    while (g_variant_iter_next(&iterator, "(&s&s&s)", &path, NULL, NULL)) {
-        if (g_strcmp0(path, app->new_drive) == 0) {
+    for (gsize i = 0; i < find_device(group, i, &device); i++) {
+        if (g_strcmp0(device.path, group->new_device) == 0) {
             return true;
         }
     }
@@ -280,25 +349,39 @@ static void refresh(struct app *app)
 
     if (seconds != NULL) {
         const bool edited = app->loaded && is_changed(app);
-        app->saved_keys_on = service_boolean(app, "MemoryKeys");
+        for (int i = 0; i < KEY_GROUPS; i++) {
+            app->groups[i].saved_on =
+                service_boolean(app, app->groups[i].property);
+        }
         app->saved_seconds = g_variant_get_uint32(seconds);
         app->loaded = true;
         if (!edited) {
             app->updating = true;
-            gtk_switch_set_active(GTK_SWITCH(app->keys_on), app->saved_keys_on);
+            for (int i = 0; i < KEY_GROUPS; i++) {
+                gtk_switch_set_active(GTK_SWITCH(app->groups[i].on),
+                                      app->groups[i].saved_on);
+            }
             adw_spin_row_set_value(app->seconds, app->saved_seconds);
             app->updating = false;
         }
         g_variant_unref(seconds);
     }
-    if (keep_value(&app->keys, service_value(app, "Keys", "a(sssxb)"))) {
-        show_keys(app);
-    }
-    if (keep_value(&app->drives, service_value(app, "Drives", "a(sss)"))) {
-        gtk_popover_popdown(GTK_POPOVER(app->drive_menu));
-    }
-    if (app->new_drive != NULL && !app->busy && !new_drive_exists(app)) {
-        close_editor(app);
+    const bool new_keys =
+        keep_value(&app->keys, service_value(app, "Keys", GUARDIAN_KEYS_TYPE));
+    const bool new_devices = keep_value(
+        &app->devices, service_value(app, "Devices", GUARDIAN_DEVICES_TYPE));
+    for (int i = 0; i < KEY_GROUPS; i++) {
+        struct key_group *group = &app->groups[i];
+        if (new_keys) {
+            show_keys(group);
+        }
+        if (new_devices) {
+            gtk_popover_popdown(GTK_POPOVER(group->menu));
+        }
+        if (group->new_device != NULL && !app->busy
+            && !new_device_exists(group)) {
+            close_editor(group);
+        }
     }
     show_status(app);
     update_controls(app);
@@ -313,6 +396,8 @@ static void show_error(struct app *app, GError *error)
         text = _("The value is not valid.");
     } else if (g_strcmp0(name, GUARDIAN_ERROR_NOT_AUTHORIZED) == 0) {
         text = _("The change was not authorized.");
+    } else if (g_strcmp0(name, GUARDIAN_ERROR_WRONG_PIN) == 0) {
+        text = _("The PIN is wrong.");
     }
     adw_toast_overlay_add_toast(app->toasts, adw_toast_new(text));
     g_free(name);
@@ -326,6 +411,10 @@ static void on_called(GObject *source, GAsyncResult *result, gpointer data)
         g_dbus_proxy_call_finish(G_DBUS_PROXY(source), result, &error);
 
     app->busy = false;
+    if (app->touch != NULL) {
+        adw_toast_dismiss(app->touch);
+        g_clear_object(&app->touch);
+    }
     if (reply != NULL) {
         g_variant_unref(reply);
         adw_toast_overlay_add_toast(app->toasts, adw_toast_new(_("Saved")));
@@ -354,9 +443,12 @@ static void on_save(struct app *app)
     GVariantBuilder changes;
 
     g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    if (chosen_keys_on(app) != app->saved_keys_on) {
-        g_variant_builder_add(&changes, "{sv}", "MemoryKeys",
-                              g_variant_new_boolean(chosen_keys_on(app)));
+    for (int i = 0; i < KEY_GROUPS; i++) {
+        const struct key_group *group = &app->groups[i];
+        if (is_on(group) != group->saved_on) {
+            g_variant_builder_add(&changes, "{sv}", group->property,
+                                  g_variant_new_boolean(is_on(group)));
+        }
     }
     if (chosen_seconds(app) != app->saved_seconds) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
@@ -365,24 +457,38 @@ static void on_save(struct app *app)
     call_service(app, "Change", g_variant_new("(a{sv})", &changes));
 }
 
-/* The user pressed Return in the editor. */
-static void on_editor_done(struct app *app)
+static void ask_for_touch(struct app *app)
 {
-    const char *name = gtk_editable_get_text(GTK_EDITABLE(app->editor));
-    const bool rename = app->edited_id != NULL;
-    GVariant *arguments = g_variant_new(
-        "(ss)", rename ? app->edited_id : app->new_drive, name);
+    app->touch = g_object_ref(
+        adw_toast_new(_("Touch the security key when it blinks")));
+    adw_toast_set_timeout(app->touch, 0);
+    adw_toast_overlay_add_toast(app->toasts, g_object_ref(app->touch));
+}
 
-    close_editor(app);
+/* The user pressed Return in the editor. */
+static void on_editor_done(struct key_group *group)
+{
+    struct app *app = group->app;
+    const char *name = gtk_editable_get_text(GTK_EDITABLE(group->editor));
+    const bool rename = group->edited_id != NULL;
+    /* A key is registered without its PIN for now. */
+    GVariant *arguments = rename
+        ? g_variant_new("(ss)", group->edited_id, name)
+        : g_variant_new("(sss)", group->new_device, name, "");
+
+    close_editor(group);
+    if (!rename && group == &app->groups[SECURITY_KEYS]) {
+        ask_for_touch(app);
+    }
     call_service(app, rename ? "RenameKey" : "AddKey", arguments);
 }
 
-static void on_trash(struct app *app)
+static void on_trash(struct key_group *group)
 {
-    GVariant *arguments = g_variant_new("(s)", app->edited_id);
+    GVariant *arguments = g_variant_new("(s)", group->edited_id);
 
-    close_editor(app);
-    call_service(app, "RemoveKey", arguments);
+    close_editor(group);
+    call_service(group->app, "RemoveKey", arguments);
 }
 
 static gboolean on_editor_key(GtkEventControllerKey *controller, guint key,
@@ -399,38 +505,38 @@ static gboolean on_editor_key(GtkEventControllerKey *controller, guint key,
     return GDK_EVENT_STOP;
 }
 
-static void on_drive_activated(AdwActionRow *row, gpointer data)
+static void on_device_activated(AdwActionRow *row, gpointer data)
 {
-    struct app *app = data;
+    struct key_group *group = data;
 
-    gtk_popover_popdown(GTK_POPOVER(app->drive_menu));
-    open_editor(app, NULL, g_object_get_data(G_OBJECT(row), "path"),
+    gtk_popover_popdown(GTK_POPOVER(group->menu));
+    open_editor(group, NULL, g_object_get_data(G_OBJECT(row), "path"),
                 adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row)));
 }
 
-/* With one suitable memory stick, the editor opens at once. With several, the
- * user has to choose first. */
-static void on_add(struct app *app)
+/* With one suitable device, the editor opens at once. With several, the user
+ * has to choose first. */
+static void on_add(struct key_group *group)
 {
-    const char *path = NULL, *label = NULL, *serial = NULL;
-    const gsize count =
-        app->drives != NULL ? g_variant_n_children(app->drives) : 0;
+    struct device device;
+    const gsize count = find_device(group, 0, &device);
 
     if (count == 1) {
-        g_variant_get_child(app->drives, 0, "(&s&s&s)", &path, &label, &serial);
-        open_editor(app, NULL, path, label);
+        open_editor(group, NULL, device.path, device.label);
         return;
     }
-    gtk_list_box_remove_all(app->drive_list);
+    gtk_list_box_remove_all(group->device_list);
     for (gsize i = 0; i < count; i++) {
-        g_variant_get_child(app->drives, i, "(&s&s&s)", &path, &label, &serial);
-        GtkWidget *row = plain_row(label, serial);
-        g_object_set_data_full(G_OBJECT(row), "path", g_strdup(path), g_free);
-        g_signal_connect(row, "activated", G_CALLBACK(on_drive_activated), app);
-        gtk_list_box_append(app->drive_list, row);
+        find_device(group, i, &device);
+        GtkWidget *row = plain_row(device.label, device.detail);
+        g_object_set_data_full(G_OBJECT(row), "path", g_strdup(device.path),
+                               g_free);
+        g_signal_connect(row, "activated", G_CALLBACK(on_device_activated),
+                         group);
+        gtk_list_box_append(group->device_list, row);
     }
     if (count > 0) {
-        gtk_popover_popup(GTK_POPOVER(app->drive_menu));
+        gtk_popover_popup(GTK_POPOVER(group->menu));
     }
 }
 
@@ -482,77 +588,104 @@ static GtkWidget *build_lock_group(struct app *app)
     return group;
 }
 
-static void build_editor(struct app *app)
+static void build_editor(struct key_group *group)
 {
     GtkEventController *keys = gtk_event_controller_key_new();
 
-    app->editor = ADW_ENTRY_ROW(adw_entry_row_new());
-    app->trash = gtk_button_new_from_icon_name("user-trash-symbolic");
-    gtk_widget_set_tooltip_text(app->trash, _("Remove the memory key"));
-    gtk_widget_set_valign(app->trash, GTK_ALIGN_CENTER);
-    gtk_widget_add_css_class(app->trash, "flat");
-    g_signal_connect_swapped(app->trash, "clicked", G_CALLBACK(on_trash), app);
-    adw_entry_row_add_suffix(app->editor, app->trash);
-    g_signal_connect_swapped(app->editor, "entry-activated",
-                             G_CALLBACK(on_editor_done), app);
+    group->editor = ADW_ENTRY_ROW(adw_entry_row_new());
+    group->trash = gtk_button_new_from_icon_name("user-trash-symbolic");
+    gtk_widget_set_tooltip_text(group->trash, _("Remove the key"));
+    gtk_widget_set_valign(group->trash, GTK_ALIGN_CENTER);
+    gtk_widget_add_css_class(group->trash, "flat");
+    g_signal_connect_swapped(group->trash, "clicked", G_CALLBACK(on_trash), group);
+    adw_entry_row_add_suffix(group->editor, group->trash);
+    g_signal_connect_swapped(group->editor, "entry-activated",
+                             G_CALLBACK(on_editor_done), group);
     /* Before the text field, so that Escape is not used up there. */
     gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
-    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_editor_key), app);
-    gtk_widget_add_controller(GTK_WIDGET(app->editor), keys);
+    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_editor_key), group);
+    gtk_widget_add_controller(GTK_WIDGET(group->editor), keys);
 }
 
-static void build_drive_menu(struct app *app)
+static void build_device_menu(struct key_group *group)
 {
-    app->drive_menu = gtk_popover_new();
-    app->drive_list = GTK_LIST_BOX(gtk_list_box_new());
-    gtk_list_box_set_selection_mode(app->drive_list, GTK_SELECTION_NONE);
-    gtk_widget_add_css_class(GTK_WIDGET(app->drive_list), "boxed-list");
-    gtk_widget_set_size_request(GTK_WIDGET(app->drive_list), 320, -1);
-    gtk_popover_set_child(GTK_POPOVER(app->drive_menu),
-                          GTK_WIDGET(app->drive_list));
+    group->menu = gtk_popover_new();
+    group->device_list = GTK_LIST_BOX(gtk_list_box_new());
+    gtk_list_box_set_selection_mode(group->device_list, GTK_SELECTION_NONE);
+    gtk_widget_add_css_class(GTK_WIDGET(group->device_list), "boxed-list");
+    gtk_widget_set_size_request(GTK_WIDGET(group->device_list), 320, -1);
+    gtk_popover_set_child(GTK_POPOVER(group->menu),
+                          GTK_WIDGET(group->device_list));
 }
 
-static GtkWidget *build_keys_group(struct app *app)
-{
-    GtkWidget *group = adw_preferences_group_new();
+struct key_texts {
+    const char *title, *description, *use, *add;
+};
 
-    app->keys_group = group;
-    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
-                                    _("Memory keys"));
+static GtkWidget *build_keys_group(struct key_group *group,
+                                   const struct key_texts *texts)
+{
+    GtkWidget *widget = adw_preferences_group_new();
+
+    group->group = widget;
+    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(widget),
+                                    texts->title);
     adw_preferences_group_set_description(
-        ADW_PREFERENCES_GROUP(group),
-        _("The screen is locked when no memory key is connected"));
-    app->keys_on = gtk_switch_new();
-    gtk_widget_set_valign(app->keys_on, GTK_ALIGN_CENTER);
-    gtk_widget_set_tooltip_text(app->keys_on, _("Use memory keys"));
-    g_signal_connect_swapped(app->keys_on, "notify::active",
-                             G_CALLBACK(on_edited), app);
-    adw_preferences_group_set_header_suffix(ADW_PREFERENCES_GROUP(group),
-                                            app->keys_on);
+        ADW_PREFERENCES_GROUP(widget), texts->description);
+    group->on = gtk_switch_new();
+    gtk_widget_set_valign(group->on, GTK_ALIGN_CENTER);
+    gtk_widget_set_tooltip_text(group->on, texts->use);
+    g_signal_connect_swapped(group->on, "notify::active",
+                             G_CALLBACK(on_edited), group->app);
+    adw_preferences_group_set_header_suffix(ADW_PREFERENCES_GROUP(widget),
+                                            group->on);
 
-    app->key_list = GTK_LIST_BOX(gtk_list_box_new());
-    gtk_list_box_set_selection_mode(app->key_list, GTK_SELECTION_NONE);
-    gtk_widget_add_css_class(GTK_WIDGET(app->key_list), "boxed-list");
+    group->list = GTK_LIST_BOX(gtk_list_box_new());
+    gtk_list_box_set_selection_mode(group->list, GTK_SELECTION_NONE);
+    gtk_widget_add_css_class(GTK_WIDGET(group->list), "boxed-list");
 
-    app->add_row = adw_button_row_new();
-    adw_button_row_set_start_icon_name(ADW_BUTTON_ROW(app->add_row),
+    group->add_row = adw_button_row_new();
+    adw_button_row_set_start_icon_name(ADW_BUTTON_ROW(group->add_row),
                                        "list-add-symbolic");
-    gtk_widget_set_tooltip_text(app->add_row, _("Add a memory key"));
-    gtk_accessible_update_property(GTK_ACCESSIBLE(app->add_row),
+    gtk_widget_set_tooltip_text(group->add_row, texts->add);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(group->add_row),
                                    GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                   _("Add a memory key"), -1);
-    g_signal_connect_swapped(app->add_row, "activated", G_CALLBACK(on_add), app);
-    build_editor(app);
-    gtk_list_box_append(app->key_list, app->add_row);
-    gtk_list_box_append(app->key_list, GTK_WIDGET(app->editor));
+                                   texts->add, -1);
+    g_signal_connect_swapped(group->add_row, "activated", G_CALLBACK(on_add), group);
+    build_editor(group);
+    gtk_list_box_append(group->list, group->add_row);
+    gtk_list_box_append(group->list, GTK_WIDGET(group->editor));
 
     /* The menu hangs below the list, whose last row is the plus sign. */
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    build_drive_menu(app);
-    gtk_box_append(GTK_BOX(box), GTK_WIDGET(app->key_list));
-    gtk_box_append(GTK_BOX(box), app->drive_menu);
-    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), box);
-    return group;
+    build_device_menu(group);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(group->list));
+    gtk_box_append(GTK_BOX(box), group->menu);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(widget), box);
+    return widget;
+}
+
+static void add_key_groups(struct app *app, AdwPreferencesPage *page)
+{
+    const struct key_texts memory = {
+        _("Memory keys"), _("Memory sticks that you carry with you"),
+        _("Use memory keys"), _("Add a memory key")
+    };
+    const struct key_texts security = {
+        _("Security keys"), _("FIDO2 and U2F keys that you carry with you"),
+        _("Use security keys"), _("Add a security key")
+    };
+
+    app->groups[MEMORY_KEYS] = (struct key_group){
+        .app = app, .kind = GUARDIAN_KIND_MEMORY, .property = "MemoryKeys"
+    };
+    app->groups[SECURITY_KEYS] = (struct key_group){
+        .app = app, .kind = GUARDIAN_KIND_SECURITY, .property = "SecurityKeys"
+    };
+    adw_preferences_page_add(page, ADW_PREFERENCES_GROUP(build_keys_group(
+        &app->groups[MEMORY_KEYS], &memory)));
+    adw_preferences_page_add(page, ADW_PREFERENCES_GROUP(build_keys_group(
+        &app->groups[SECURITY_KEYS], &security)));
 }
 
 static void build_window(struct app *app, GtkApplication *application)
@@ -574,14 +707,13 @@ static void build_window(struct app *app, GtkApplication *application)
     adw_preferences_page_add(groups, ADW_PREFERENCES_GROUP(build_status(app)));
     adw_preferences_page_add(groups,
                              ADW_PREFERENCES_GROUP(build_lock_group(app)));
-    adw_preferences_page_add(groups,
-                             ADW_PREFERENCES_GROUP(build_keys_group(app)));
+    add_key_groups(app, groups);
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view), toasts);
 
     gtk_window_set_title(app->window, "Guardian");
-    gtk_window_set_default_size(app->window, 560, 640);
+    gtk_window_set_default_size(app->window, 560, 760);
     adw_application_window_set_content(ADW_APPLICATION_WINDOW(window), view);
 }
 

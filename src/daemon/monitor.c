@@ -37,7 +37,7 @@ static bool find_key(const struct guardian_monitor *monitor,
 {
     const GPtrArray *volumes = monitor->volumes.list;
     char *name = guardian_key_file_name(key->id);
-    char *state = guardian_keys_state_path(&monitor->keys, key->id);
+    char *state = guardian_keys_state_path(&monitor->memory_keys, key->id);
     bool found = false;
 
     for (guint i = 0; i < volumes->len && !found; i++) {
@@ -66,11 +66,25 @@ static bool find_key(const struct guardian_monitor *monitor,
     return found;
 }
 
-/* Returns true if any key was connected or removed. */
-static bool update_keys(struct guardian_monitor *monitor)
+/* Returns true if the key was connected or removed. */
+static bool set_connected(const struct guardian_keys *keys,
+                          struct guardian_key *key, bool connected)
+{
+    if (connected == key->connected) {
+        return false;
+    }
+    key->connected = connected;
+    key->last_used = g_get_real_time() / G_USEC_PER_SEC;
+    /* The time is only for display, so a failure is harmless. */
+    (void)guardian_keys_save(keys, key);
+    g_print(connected ? _("Connected: %s\n") : _("Removed: %s\n"), key->name);
+    return true;
+}
+
+static bool update_memory_keys(struct guardian_monitor *monitor)
 {
     const bool new_volumes = guardian_volumes_update(&monitor->volumes);
-    const GPtrArray *keys = monitor->keys.list;
+    const GPtrArray *keys = monitor->memory_keys.list;
     bool changed = new_volumes;
 
     for (guint i = 0; i < keys->len; i++) {
@@ -78,30 +92,62 @@ static bool update_keys(struct guardian_monitor *monitor)
         if (new_volumes) {
             key->refused = false;
         }
-        const bool connected = find_key(monitor, key);
-        if (connected != key->connected) {
-            key->connected = connected;
-            key->last_used = g_get_real_time() / G_USEC_PER_SEC;
-            /* The time is only for display, so a failure is harmless. */
-            (void)guardian_keys_save(&monitor->keys, key);
-            g_print(connected ? _("Connected: %s\n") : _("Removed: %s\n"),
-                    key->name);
-            changed = true;
-        }
+        changed = set_connected(&monitor->memory_keys, key,
+                                find_key(monitor, key)) || changed;
     }
     return changed;
 }
 
-bool guardian_monitor_has_key(const struct guardian_monitor *monitor)
+static bool update_security_keys(struct guardian_monitor *monitor)
 {
-    for (guint i = 0; i < monitor->keys.list->len; i++) {
-        const struct guardian_key *key =
-            g_ptr_array_index(monitor->keys.list, i);
+    const GPtrArray *keys = monitor->security_keys.list;
+    bool changed =
+        guardian_security_update(&monitor->devices, &monitor->security_keys);
+
+    for (guint i = 0; i < keys->len; i++) {
+        struct guardian_key *key = g_ptr_array_index(keys, i);
+        changed = set_connected(
+            &monitor->security_keys, key,
+            guardian_security_is_connected(&monitor->devices, key->id))
+            || changed;
+    }
+    return changed;
+}
+
+static bool any_connected(const struct guardian_keys *keys)
+{
+    for (guint i = 0; i < keys->list->len; i++) {
+        const struct guardian_key *key = g_ptr_array_index(keys->list, i);
         if (key->connected) {
             return true;
         }
     }
     return false;
+}
+
+bool guardian_monitor_has_key(const struct guardian_monitor *monitor)
+{
+    return (monitor->settings.memory_keys
+            && any_connected(&monitor->memory_keys))
+        || (monitor->settings.security_keys
+            && any_connected(&monitor->security_keys));
+}
+
+struct guardian_key *guardian_monitor_find_key(struct guardian_monitor *monitor,
+                                               const char *id,
+                                               struct guardian_keys **list)
+{
+    struct guardian_keys *keys = &monitor->memory_keys;
+    struct guardian_key *key = guardian_keys_find(keys, id);
+
+    if (key == NULL) {
+        keys = &monitor->security_keys;
+        key = guardian_keys_find(keys, id);
+    }
+    if (list != NULL) {
+        *list = keys;
+    }
+    return key;
 }
 
 static void lock_screen(struct guardian_monitor *monitor)
@@ -131,21 +177,33 @@ static void start_afresh(struct guardian_monitor *monitor)
 void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings)
 {
-    if (settings->memory_keys != monitor->settings.memory_keys) {
+    if (settings->memory_keys != monitor->settings.memory_keys
+        || settings->security_keys != monitor->settings.security_keys) {
         start_afresh(monitor);
     }
     monitor->settings = *settings;
     monitor->watch.grace_ms = (uint64_t)settings->hard_lock_seconds * 1000U;
+    /* Do not wait for the next poll: the key may be gone by then. */
+    if (guardian_monitor_has_key(monitor)) {
+        (void)guardian_key_watch_update(&monitor->watch, true, now_ms());
+    }
 }
 
 bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
-                                 struct guardian_key *key)
+                                 const char *id)
 {
-    /* Tidy up on the stick as well, if possible. */
-    if (key->connected) {
+    struct guardian_keys *keys = NULL;
+    struct guardian_key *key = guardian_monitor_find_key(monitor, id, &keys);
+
+    if (key == NULL) {
+        return false;
+    }
+    /* Tidy up on the stick as well, if possible. There is nothing to tidy up on
+     * a security key. */
+    if (key->connected && key->path != NULL) {
         (void)unlink(key->path);
     }
-    if (!guardian_keys_remove(&monitor->keys, key)) {
+    if (!guardian_keys_remove(keys, key)) {
         return false;
     }
     if (!guardian_monitor_has_key(monitor)) {
@@ -157,9 +215,10 @@ bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
 bool guardian_monitor_poll(struct guardian_monitor *monitor)
 {
     const bool was_armed = monitor->watch.armed;
-    const bool changed = update_keys(monitor);
+    const bool memory_changed = update_memory_keys(monitor);
+    const bool changed = update_security_keys(monitor) || memory_changed;
 
-    if (!monitor->settings.memory_keys) {
+    if (!monitor->settings.memory_keys && !monitor->settings.security_keys) {
         return changed;
     }
     if (guardian_key_watch_update(&monitor->watch,

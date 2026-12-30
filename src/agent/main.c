@@ -30,7 +30,7 @@ enum message {
 struct agent {
     GDBusConnection *session;
     guint32 shown[MESSAGE_COUNT]; /* Notification IDs, 0 if not shown. */
-    guint connected;              /* Memory keys connected last time. */
+    guint connected;              /* Keys connected last time. */
 };
 
 static GVariant *notify(struct agent *agent, const char *method,
@@ -84,52 +84,63 @@ static void withdraw(struct agent *agent, enum message message)
     }
 }
 
-/* Counts the connected keys, and gives a list of their names. */
-static guint connected_keys(GVariant *keys, GString *names)
+static bool is_on(GDBusProxy *service, const char *property)
 {
+    GVariant *value = g_dbus_proxy_get_cached_property(service, property);
+    const bool on = value != NULL
+        && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)
+        && g_variant_get_boolean(value);
+
+    g_clear_pointer(&value, g_variant_unref);
+    return on;
+}
+
+/* Counts the connected keys that are used, and gives a list of their names. */
+static guint connected_keys(GDBusProxy *service, GString *names)
+{
+    const bool memory = is_on(service, "MemoryKeys");
+    const bool security = is_on(service, "SecurityKeys");
+    GVariant *keys = g_dbus_proxy_get_cached_property(service, "Keys");
     GVariantIter iterator;
-    const char *name = NULL;
+    const char *kind = NULL, *name = NULL;
     gboolean connected = FALSE;
     guint count = 0;
 
-    g_variant_iter_init(&iterator, keys);
-    while (g_variant_iter_next(&iterator, "(&s&s&sxb)", NULL, &name, NULL, NULL,
-                               &connected)) {
-        if (connected) {
-            g_string_append_printf(names, "%s%s", count > 0 ? ", " : "", name);
-            count++;
+    if (keys != NULL
+        && g_variant_is_of_type(keys, G_VARIANT_TYPE(GUARDIAN_KEYS_TYPE))) {
+        g_variant_iter_init(&iterator, keys);
+        while (g_variant_iter_next(&iterator, "(&s&s&s&sxbb)", &kind, NULL,
+                                   &name, NULL, NULL, &connected, NULL)) {
+            const bool used = g_str_equal(kind, GUARDIAN_KIND_MEMORY)
+                ? memory : security;
+            if (connected && used) {
+                g_string_append_printf(names, "%s%s", count > 0 ? ", " : "",
+                                       name);
+                count++;
+            }
         }
     }
+    g_clear_pointer(&keys, g_variant_unref);
     return count;
 }
 
 static void on_change(GDBusProxy *service, struct agent *agent)
 {
-    GVariant *keys = g_dbus_proxy_get_cached_property(service, "Keys");
-    GVariant *active = g_dbus_proxy_get_cached_property(service, "MemoryKeys");
     GString *names = g_string_new(NULL);
-    guint connected = 0;
+    const guint connected = connected_keys(service, names);
 
-    if (keys != NULL && g_variant_is_of_type(keys, G_VARIANT_TYPE("a(sssxb)"))
-        && active != NULL
-        && g_variant_is_of_type(active, G_VARIANT_TYPE_BOOLEAN)
-        && g_variant_get_boolean(active)) {
-        connected = connected_keys(keys, names);
-    }
     if (connected > 0 && connected < agent->connected) {
         char *body = g_strdup_printf(
             _("Still connected: %s. The screen will not be locked when you "
-              "leave. Remove all memory keys to be safe."), names->str);
+              "leave. Remove all keys to be safe."), names->str);
         show(agent, MESSAGE_KEY_STILL_CONNECTED,
-             _("A memory key is still connected"), body);
+             _("A key is still connected"), body);
         g_free(body);
     } else if (connected != agent->connected) {
         withdraw(agent, MESSAGE_KEY_STILL_CONNECTED);
     }
     agent->connected = connected;
     g_string_free(names, TRUE);
-    g_clear_pointer(&keys, g_variant_unref);
-    g_clear_pointer(&active, g_variant_unref);
 }
 
 static void on_properties_changed(GDBusProxy *service, GVariant *changed,

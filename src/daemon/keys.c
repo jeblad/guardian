@@ -10,7 +10,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#define GROUP "memory-key"
+#define GROUP "key"
+#define MAX_TEXT 64U
 
 static bool valid_id(const char *id)
 {
@@ -32,6 +33,27 @@ static bool valid_text(const char *text, size_t size)
     return true;
 }
 
+/* udev writes spaces as underscores. */
+char *guardian_clean_text(const char *text)
+{
+    GString *clean = g_string_new(NULL);
+    char *valid = g_utf8_make_valid(text != NULL ? text : "", -1);
+
+    for (const char *c = valid; *c != '\0'; c = g_utf8_next_char(c)) {
+        const gunichar character = g_utf8_get_char(c);
+        if (clean->len + 6 > MAX_TEXT) {
+            break;
+        }
+        if (character == '_') {
+            g_string_append_c(clean, ' ');
+        } else if (!g_unichar_iscntrl(character)) {
+            g_string_append_unichar(clean, character);
+        }
+    }
+    g_free(valid);
+    return g_strstrip(g_string_free(clean, FALSE));
+}
+
 bool guardian_key_set_name(struct guardian_key *key, const char *name)
 {
     char *trimmed = g_strstrip(g_strdup(name));
@@ -44,7 +66,7 @@ bool guardian_key_set_name(struct guardian_key *key, const char *name)
     return ok;
 }
 
-struct guardian_key *guardian_key_new(const char *name, const char *serial)
+struct guardian_key *guardian_key_new(const char *name, const char *detail)
 {
     struct guardian_key *key = g_new0(struct guardian_key, 1);
 
@@ -52,16 +74,17 @@ struct guardian_key *guardian_key_new(const char *name, const char *serial)
     g_snprintf(key->id, sizeof key->id, "%08x%08x", g_random_int(),
                g_random_int());
     if (!guardian_key_set_name(key, name)
-        || !valid_text(serial, sizeof key->serial)) {
+        || !valid_text(detail, sizeof key->detail)) {
         guardian_key_free(key);
         return NULL;
     }
-    g_strlcpy(key->serial, serial, sizeof key->serial);
+    g_strlcpy(key->detail, detail, sizeof key->detail);
     return key;
 }
 
 void guardian_key_free(struct guardian_key *key)
 {
+    g_clear_pointer(&key->credential, g_bytes_unref);
     g_free(key->path);
     g_free(key);
 }
@@ -88,6 +111,47 @@ char *guardian_key_file_name(const char *id)
     return g_strdup_printf("guardian-%s.key", id);
 }
 
+/* What is needed to recognize a security key. */
+static bool load_credential(GKeyFile *file, struct guardian_key *key)
+{
+    gsize id_size = 0, public_size = 0;
+    char *id = g_key_file_get_string(file, GROUP, "credential", NULL);
+    char *public_key = g_key_file_get_string(file, GROUP, "public-key", NULL);
+    bool ok = false;
+
+    if (id != NULL && public_key != NULL) {
+        guchar *id_bytes = g_base64_decode(id, &id_size);
+        guchar *public_bytes = g_base64_decode(public_key, &public_size);
+        ok = id_size > 0 && id_size <= GUARDIAN_MAX_CREDENTIAL_SIZE
+            && public_size == sizeof key->public_key;
+        if (ok) {
+            key->credential = g_bytes_new(id_bytes, id_size);
+            memcpy(key->public_key, public_bytes, public_size);
+            key->pin = g_key_file_get_boolean(file, GROUP, "pin", NULL);
+        }
+        g_free(id_bytes);
+        g_free(public_bytes);
+    }
+    g_free(id);
+    g_free(public_key);
+    return ok;
+}
+
+static void save_credential(GKeyFile *file, const struct guardian_key *key)
+{
+    gsize size = 0;
+    const guchar *bytes = g_bytes_get_data(key->credential, &size);
+    char *id = g_base64_encode(bytes, size);
+    char *public_key =
+        g_base64_encode(key->public_key, sizeof key->public_key);
+
+    g_key_file_set_string(file, GROUP, "credential", id);
+    g_key_file_set_string(file, GROUP, "public-key", public_key);
+    g_key_file_set_boolean(file, GROUP, "pin", key->pin);
+    g_free(id);
+    g_free(public_key);
+}
+
 static struct guardian_key *load_key(const struct guardian_keys *keys,
                                      const char *id)
 {
@@ -98,9 +162,13 @@ static struct guardian_key *load_key(const struct guardian_keys *keys,
 
     if (file != NULL) {
         char *name = g_key_file_get_string(file, GROUP, "name", NULL);
-        char *serial = g_key_file_get_string(file, GROUP, "serial", NULL);
-        if (name != NULL && serial != NULL) {
-            key = guardian_key_new(name, serial);
+        char *detail = g_key_file_get_string(file, GROUP, "detail", NULL);
+        if (name != NULL && detail != NULL) {
+            key = guardian_key_new(name, detail);
+        }
+        if (key != NULL && keys->kind == GUARDIAN_SECURITY_KEY
+            && !load_credential(file, key)) {
+            g_clear_pointer(&key, guardian_key_free);
         }
         if (key != NULL) {
             g_strlcpy(key->id, id, sizeof key->id);
@@ -108,7 +176,7 @@ static struct guardian_key *load_key(const struct guardian_keys *keys,
                 g_key_file_get_int64(file, GROUP, "last-used", NULL);
         }
         g_free(name);
-        g_free(serial);
+        g_free(detail);
         g_key_file_free(file);
     }
     g_free(path);
@@ -124,8 +192,10 @@ static int compare_names(gconstpointer a, gconstpointer b)
     return order != 0 ? order : strcmp((*first)->id, (*second)->id);
 }
 
-bool guardian_keys_load(struct guardian_keys *keys, const char *directory)
+bool guardian_keys_load(struct guardian_keys *keys, enum guardian_key_kind kind,
+                        const char *directory)
 {
+    keys->kind = kind;
     keys->directory = g_strdup(directory);
     keys->list = g_ptr_array_new_with_free_func(free_element);
     if (g_mkdir(directory, 0700) != 0 && errno != EEXIST) {
@@ -161,6 +231,27 @@ void guardian_keys_free(struct guardian_keys *keys)
     g_clear_pointer(&keys->directory, g_free);
 }
 
+static gpointer copy_key(gconstpointer data, gpointer unused)
+{
+    const struct guardian_key *key = data;
+    struct guardian_key *copy = g_memdup2(key, sizeof *key);
+
+    (void)unused;
+    copy->path = g_strdup(key->path);
+    if (copy->credential != NULL) {
+        g_bytes_ref(copy->credential);
+    }
+    return copy;
+}
+
+GPtrArray *guardian_keys_copy(const struct guardian_keys *keys)
+{
+    GPtrArray *copy = g_ptr_array_copy(keys->list, copy_key, NULL);
+
+    g_ptr_array_set_free_func(copy, free_element);
+    return copy;
+}
+
 struct guardian_key *guardian_keys_find(const struct guardian_keys *keys,
                                         const char *id)
 {
@@ -180,8 +271,11 @@ bool guardian_keys_save(const struct guardian_keys *keys,
     char *path = description_path(keys, key->id);
 
     g_key_file_set_string(file, GROUP, "name", key->name);
-    g_key_file_set_string(file, GROUP, "serial", key->serial);
+    g_key_file_set_string(file, GROUP, "detail", key->detail);
     g_key_file_set_int64(file, GROUP, "last-used", key->last_used);
+    if (keys->kind == GUARDIAN_SECURITY_KEY) {
+        save_credential(file, key);
+    }
     const bool ok = guardian_save_private(path, file);
     g_free(path);
     g_key_file_free(file);

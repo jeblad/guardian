@@ -13,7 +13,7 @@
 ## 1. General Principles
 
 1. **Low friction, high security:** The user shall remain logged in during low keyboard/mouse activity (e.g. reading) as long as physical presence is confirmed, while the machine locks quickly when the user leaves.
-2. **Separation of authentication and presence:** Strong authentication (FIDO2 + PIN or a long PUK) is used to open the session. Presence (the user's face or the inserted FIDO key) and, in camera-less mode, input activity only keep an open session open. They never unlock the machine.
+2. **Separation of authentication and presence:** Strong authentication (key + PIN or password, or a long PUK) is used to open the session. Presence (the user's face or the inserted key) and, in camera-less mode, input activity only keep an open session open. They never unlock the machine.
 3. **Fail-closed:** In the event of a crash, process tampering, a missing camera or a security rule violation, the system shall always fail to a locked state.
 4. **Privacy (ephemeral biometrics):** The face reference (embedding) is created only at login, stored exclusively in volatile memory (RAM), and deleted immediately on every transition to the locked state and on logout. No permanent biometric database shall exist.
 5. **Low resource usage:** Continuous monitoring shall use lightweight tracking (bounding box / landmarks / eye movement). Heavier operations (face recognition and liveness checks) run only in response to events.
@@ -25,8 +25,10 @@
 
 ### 2.1 Login and unlocking
 A session can only be started or unlocked with one of the following strong factors:
-* **Primary:** FIDO2 hardware key + PIN.
-* **Alternative key:** An enrolled USB memory stick (section 2.2) + a password. The password must be stronger than a PIN but may be weaker than the PUK, and is protected by a memory-hard KDF and rate limiting on the machine.
+* **Primary:** Security key + PIN (user verification).
+* **Security key without a PIN:** The key and a touch (user presence) + the password of the user's account.
+* **Memory key:** An enrolled USB memory stick (section 2.2) + the password of the user's account.
+* **Account password:** It is checked by the system (PAM). Guardian never stores the password or a hash of it, so a changed password takes effect at once. It is never sufficient without a key.
 * **Fallback:** PUK code (>20 characters with high entropy, stored using a memory-hard KDF such as Argon2id, and protected by strict rate limiting).
 
 Neither a camera nor a key is required:
@@ -38,7 +40,7 @@ Neither a camera nor a key is required:
 | Key only | Key + PIN/password | Input activity; locks when the key is removed |
 | Neither | PUK | Input activity |
 
-In the rest of this document, "key" means either type of key, and "key + PIN" includes memory stick + password, unless stated otherwise.
+In the rest of this document, "key" means either type of key, and "key + PIN" includes key + account password, unless stated otherwise.
 
 Camera rules at login:
 * **Key + PIN with the camera enabled:** Exactly one clear face must be tracked and enrolled. Otherwise the machine remains locked. There is no automatic fallback to a session without a camera.
@@ -47,9 +49,29 @@ Camera rules at login:
 * **Disabling the camera:** The user can choose not to use the camera, but only while logged in. The setting must be readable before login and protected against modification by others.
 
 ### 2.2 Verifying the key
+Terms for security keys, which this document and the program use in the sense of the FIDO specifications:
+
+| Term | Meaning |
+|---|---|
+| **Security key** | Any FIDO hardware key. The name used in the user interface. |
+| **U2F** | The original FIDO standard, from before FIDO2 ("FIDO1" is an informal name). Requires a touch, and has no PIN. |
+| **FIDO2** | The current standard: WebAuthn (used by web pages) and CTAP2 (the protocol to the key). |
+| **CTAP1** | The new name of the U2F protocol. Most FIDO2 keys also support it. |
+| **User presence (UP)** | Someone touched the key. Does not show who. |
+| **User verification (UV)** | The key verified the user, by a PIN or a fingerprint. |
+| **Non-discoverable credential** | A credential that takes up no space on the key. The only type Guardian creates. |
+| **Silent authentication** | The key proves its identity without a touch (UP = 0). |
+
+A FIDO2 key works without a PIN, but then only shows user presence. A key that has a PIN can still be registered without it: Guardian then uses CTAP1. This matters to users who have forgotten the PIN.
+
 Wherever this document says that the key is inserted, it means the key enrolled for the logged-in user, verified each time it is inserted. A USB ID is not sufficient, since it can be copied.
 
-* **FIDO key:** Must give a cryptographic response. It cannot practically be copied.
+* **Security key:** Must give a cryptographic response. It cannot practically be copied.
+  * The key is registered with a touch, and with its PIN if it has one and the user chooses to use it. The list shows which of the two the key gave at registration: "Presence" (UP, touch) or "Verification" (UV, PIN).
+  * When inserted, the key is checked by silent authentication, without a touch or the PIN. A key that does not support this, which is expected of U2F-only keys, must be touched each time it is inserted.
+  * The PIN is entered in the system dialog of the desktop, not in the settings window, and is hidden. On the command line it is never an argument. It is never stored.
+  * **Guardian must never reset or reconfigure a security key.** The user depends on the key for many other things, and a reset destroys them for good. Guardian never sets or changes the PIN, never deletes or changes credentials, and stores nothing on the key.
+  * Wrong PINs can block the key for everything it is used for. Guardian never retries a PIN by itself, and stops asking for one while the user still has attempts left.
 * **USB memory stick:** Holds a canary record in a container that is much larger than the record and is filled with random data at enrollment. The container is either:
   * **A regular file**, for a stick that is also used for other things. Nothing has to be repartitioned, but the file is included when someone copies the contents of the stick, and the system must read a file system before login.
   * **A raw partition** without a file system, for a dedicated stick. The system reads it directly and mounts nothing.
@@ -89,9 +111,9 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 ### 2.5 Hard and soft locking
 * **Hard locking:** The system has good reason to believe that the user has left, e.g. the key and the face are both absent. The machine locks almost at once, after `presence_grace_time`, without a warning. If another face appears while the user's face is absent, there is no delay at all.
 * **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice and countdown, and the machine locks if it fails.
-* The two have separate settings. The first implementation has hard locking only, with memory keys as the only trigger. More triggers will follow.
-* **Several memory keys:** A user can register several sticks, each with a name of the user's choice. The session is held open as long as at least one of them is connected. When a key is removed while another is still connected, the user is warned in the message center, since the machine will then not be locked when the user leaves.
-* **Lost memory keys:** A registered key can be deleted. The machine then discards its secrets, and the stick is worthless as a key.
+* The two have separate settings. The first implementation has hard locking only, with memory keys and security keys as the only triggers. More triggers will follow.
+* **Several keys:** A user can register several keys of both kinds, each with a name of the user's choice. The session is held open as long as at least one of them is connected. When a key is removed while another is still connected, the user is warned in the message center, since the machine will then not be locked when the user leaves.
+* **Lost keys:** A registered key can be deleted. The machine then discards what it knows about the key, which is then worthless here. Nothing is changed on a security key.
 * **Raw partitions** are set up from the command line only, since repartitioning a stick is easy to get wrong. The settings application only creates keys in a regular file.
 
 ### 2.6 Camera removal and replacement
@@ -158,7 +180,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
   * **Keyboard events:** Pass through for **10–12 seconds**, then blocked.
   * **ABSOLUTE CONDITION:** Both input buffers are cut **immediately** (and the session is locked) if tracking of the primary user's face is lost or the face disappears while the other person is still in the image.
 * **Removing the dimming:**
-  * The user can give a physical **presence touch** on the FIDO key to put the session in a temporary "sharing mode" (lasts until person no. 2 disappears or a maximum time limit is reached, provided that the primary user's face is still being tracked).
+  * The user can give a physical **presence touch** on the security key to put the session in a temporary "sharing mode" (lasts until person no. 2 disappears or a maximum time limit is reached, provided that the primary user's face is still being tracked).
   * Alternatively, the dimming is removed automatically if person no. 2 leaves the image and the primary user's face is re-verified as the only face.
 
 ---
@@ -170,7 +192,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
   * **Hub rule:** A USB hub shall never confer blanket authorization on its downstream devices. All leaf devices must be validated individually.
 * **Approval of unknown devices:**
   * Unknown devices are blocked at kernel level, and the user is notified of the device's reported class/type.
-  * Temporary approval (for the current session only) requires the **FIDO key with both touch and PIN (User Verification)**, to prevent someone from touching an inserted key while the user is inattentive.
+  * Temporary approval (for the current session only) requires the **security key with both touch and PIN (User Verification)**, to prevent someone from touching an inserted key while the user is inattentive.
 
 * **Radio links:** USBGuard sees the receiver, not the radio link.
   * The keyboard link is assumed to be encrypted.
@@ -191,7 +213,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
 
 ## 7. State Machine
 
-"Key" means the enrolled FIDO key or USB memory stick, and "PIN" includes the memory stick password. The first matching transition applies.
+"Key" means an enrolled security key or memory key, and "PIN" includes the account password. The first matching transition applies.
 
 ```text
 [ANY UNLOCKED STATE]
@@ -281,8 +303,8 @@ When the face is being tracked but appears static/passive beyond a defined thres
 1. **Camera-less mode:** How is mouse cloning detected, and how reliable is the method?
    * **General rules:** Which language groups within the Latin alphabet are needed, and which rules apply to each?
    * **Trigram tables:** Sources and licenses for the text the tables are built from, the model of random typing they are compared with, the threshold, and how much text is needed for a reliable score. Should there be separate tables for source code?
-2. **Verifying the key:** Can the enrolled key give a cryptographic response without the user touching it or entering the PIN? This depends on the key and how its credential was created, and must be tested.
-3. **USB memory stick as key:** Required password strength. What replaces the FIDO touch for sharing mode (section 4) and for approving unknown USB devices (section 5)? Will other operating systems offer to format the raw partition?
+2. **Verifying the key:** Silent authentication has been tested with one FIDO2 key (YubiKey firmware 5.2.7, registered through CTAP1, about 0.16 s). Other keys, and U2F-only keys in particular, have not been tested.
+3. **USB memory stick as key:** Is the account password strong enough in practice, and how are failed attempts limited? What replaces the touch for sharing mode (section 4) and for approving unknown USB devices (section 5)? Will other operating systems offer to format the raw partition?
 4. **Default timer values:** `stale_threshold`, `key_hold_timer`, the camera-less timers, the maximum sharing time and the suspend timer. Should upper limits prevent settings that disable the protection in practice?
 5. **Discarding the disk key on suspend:** Feasibility, choice of encryption, and the handling of decrypted data that remains in RAM.
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.

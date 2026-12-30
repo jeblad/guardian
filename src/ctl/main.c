@@ -10,7 +10,11 @@
 #include <libintl.h>
 #include <locale.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <termios.h>
+#include <unistd.h>
 
 #define _(text) gettext(text)
 #define N_(text) (text)
@@ -28,6 +32,8 @@ static void print_error(GError *error)
         g_printerr("%s\n", _("The change was not authorized."));
     } else if (g_strcmp0(name, GUARDIAN_ERROR_FAILED) == 0) {
         g_printerr("%s\n", _("The service could not save the change."));
+    } else if (g_strcmp0(name, GUARDIAN_ERROR_WRONG_PIN) == 0) {
+        g_printerr("%s\n", _("The PIN is wrong."));
     } else if (g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_SERVICE_UNKNOWN)
                || g_error_matches(error, G_DBUS_ERROR,
                                   G_DBUS_ERROR_NAME_HAS_NO_OWNER)) {
@@ -68,22 +74,30 @@ static GVariant *get_all(GDBusConnection *bus)
     return values;
 }
 
-static void show_keys(GVariant *values)
+static void show_keys(GVariant *values, const char *wanted)
 {
     GVariantIter *keys = NULL;
-    const char *id = NULL, *name = NULL, *serial = NULL;
+    const char *kind = NULL, *id = NULL, *name = NULL, *detail = NULL;
     gint64 last_used = 0;
-    gboolean connected = FALSE;
+    gboolean connected = FALSE, pin = FALSE;
 
-    if (!g_variant_lookup(values, "Keys", "a(sssxb)", &keys)) {
+    if (!g_variant_lookup(values, "Keys", GUARDIAN_KEYS_TYPE, &keys)) {
         return;
     }
-    while (g_variant_iter_next(keys, "(&s&s&sxb)", &id, &name, &serial,
-                               &last_used, &connected)) {
+    while (g_variant_iter_next(keys, "(&s&s&s&sxbb)", &kind, &id, &name,
+                               &detail, &last_used, &connected, &pin)) {
+        if (!g_str_equal(kind, wanted)) {
+            continue;
+        }
         GDateTime *time = g_date_time_new_from_unix_local(last_used);
         char *when = time != NULL ? g_date_time_format(time, "%x %H:%M") : NULL;
-        g_print("  %s  %s  %s  %s\n", id, name, serial,
+        g_print("  %s  %s  %s  %s", id, name, detail,
                 connected ? _("Connected") : when != NULL ? when : "");
+        if (g_str_equal(kind, GUARDIAN_KIND_SECURITY)) {
+            g_print("  %s", pin ? _("Verification")
+                                : _("Presence"));
+        }
+        g_print("\n");
         g_free(when);
         g_clear_pointer(&time, g_date_time_unref);
     }
@@ -92,53 +106,60 @@ static void show_keys(GVariant *values)
 
 static int show_status(GDBusConnection *bus)
 {
-    gboolean active = FALSE, present = FALSE, armed = FALSE, dry_run = FALSE;
+    gboolean memory = FALSE, security = FALSE, present = FALSE, armed = FALSE, dry_run = FALSE;
     guint32 seconds = 0;
     GVariant *values = get_all(bus);
 
     if (values == NULL) {
         return EXIT_FAILURE;
     }
-    g_variant_lookup(values, "MemoryKeys", "b", &active);
+    g_variant_lookup(values, "MemoryKeys", "b", &memory);
+    g_variant_lookup(values, "SecurityKeys", "b", &security);
     g_variant_lookup(values, "KeyPresent", "b", &present);
     g_variant_lookup(values, "Armed", "b", &armed);
     g_variant_lookup(values, "DryRun", "b", &dry_run);
     g_variant_lookup(values, "HardLockSeconds", "u", &seconds);
 
-    if (!active) {
-        g_print("%s\n", _("Memory keys are turned off."));
+    if (!memory && !security) {
+        g_print("%s\n", _("All keys are turned off."));
     } else if (present) {
-        g_print("%s\n", _("A memory key is connected."));
+        g_print("%s\n", _("A key is connected."));
     } else if (armed) {
         g_print("%s\n", _("The key is gone. The screen is about to be locked."));
     } else {
-        g_print("%s\n", _("Waiting for a memory key. The screen is not locked "
-                          "until a key has been connected."));
+        g_print("%s\n", _("Waiting for a key. The screen is not locked until a "
+                          "key has been connected."));
     }
     if (dry_run) {
         g_print("%s\n", _("This is a dry run. The screen is never locked."));
     }
     g_print(_("Seconds before hard locking: %u\n"), seconds);
-    g_print("%s\n", _("Memory keys:"));
-    show_keys(values);
+    g_print("%s\n", memory ? _("Memory keys:") : _("Memory keys (not used):"));
+    show_keys(values, GUARDIAN_KIND_MEMORY);
+    g_print("%s\n",
+            security ? _("Security keys:") : _("Security keys (not used):"));
+    show_keys(values, GUARDIAN_KIND_SECURITY);
     g_variant_unref(values);
     return EXIT_SUCCESS;
 }
 
-static int show_drives(GDBusConnection *bus)
+static int show_devices(GDBusConnection *bus)
 {
-    GVariantIter *drives = NULL;
-    const char *path = NULL, *label = NULL, *serial = NULL;
+    GVariantIter *devices = NULL;
+    const char *kind = NULL, *path = NULL, *label = NULL, *detail = NULL;
+    gboolean has_pin = FALSE;
     GVariant *values = get_all(bus);
 
     if (values == NULL) {
         return EXIT_FAILURE;
     }
-    if (g_variant_lookup(values, "Drives", "a(sss)", &drives)) {
-        while (g_variant_iter_next(drives, "(&s&s&s)", &path, &label, &serial)) {
-            g_print("%s  %s  %s\n", path, label, serial);
+    if (g_variant_lookup(values, "Devices", GUARDIAN_DEVICES_TYPE, &devices)) {
+        while (g_variant_iter_next(devices, "(&s&s&s&sb)", &kind, &path, &label,
+                                   &detail, &has_pin)) {
+            g_print("%s  %s  %s  %s%s\n", kind, path, label, detail,
+                    has_pin ? "  PIN" : "");
         }
-        g_variant_iter_free(drives);
+        g_variant_iter_free(devices);
     }
     g_variant_unref(values);
     return EXIT_SUCCESS;
@@ -155,9 +176,12 @@ static GVariant *setting(const char *name, const char *text)
                                       NULL)) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
                               g_variant_new_uint32((guint32)number));
-    } else if (g_str_equal(name, "memory-keys")
+    } else if ((g_str_equal(name, "memory-keys")
+                || g_str_equal(name, "security-keys"))
                && (g_str_equal(text, "yes") || g_str_equal(text, "no"))) {
-        g_variant_builder_add(&changes, "{sv}", "MemoryKeys",
+        g_variant_builder_add(&changes, "{sv}",
+                              g_str_equal(name, "memory-keys")
+                                  ? "MemoryKeys" : "SecurityKeys",
                               g_variant_new_boolean(g_str_equal(text, "yes")));
     } else {
         g_variant_builder_clear(&changes);
@@ -181,6 +205,50 @@ static int change(GDBusConnection *bus, const char *method, GVariant *arguments)
     return EXIT_SUCCESS;
 }
 
+/* Reads the PIN without showing it. It is never an argument, since arguments are
+ * visible to others and end up in the history of the shell. */
+static bool read_pin(char *pin, size_t size)
+{
+    struct termios shown, hidden;
+    const bool terminal = tcgetattr(STDIN_FILENO, &shown) == 0;
+
+    if (terminal) {
+        hidden = shown;
+        hidden.c_lflag &= ~(tcflag_t)ECHO;
+        g_printerr("%s", _("PIN of the security key: "));
+        if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &hidden) != 0) {
+            return false;
+        }
+    }
+    const bool ok = fgets(pin, (int)size, stdin) != NULL;
+    if (terminal) {
+        tcsetattr(STDIN_FILENO, TCSAFLUSH, &shown);
+        g_printerr("\n");
+    }
+    pin[strcspn(pin, "\n")] = '\0';
+    return ok && pin[0] != '\0' && g_utf8_validate(pin, -1, NULL);
+}
+
+static int add_key(GDBusConnection *bus, const char *path, const char *name,
+                   bool use_pin)
+{
+    char pin[128] = "";
+    int status = EXIT_FAILURE;
+
+    /* Without a buffer, no copy of the PIN is left behind there. */
+    setvbuf(stdin, NULL, _IONBF, 0);
+    if (use_pin && !read_pin(pin, sizeof pin)) {
+        g_printerr("%s\n", _("No PIN was given."));
+    } else {
+        if (g_str_has_prefix(path, "/dev/")) {
+            g_printerr("%s\n", _("Touch the security key when it blinks."));
+        }
+        status = change(bus, "AddKey", g_variant_new("(sss)", path, name, pin));
+    }
+    explicit_bzero(pin, sizeof pin);
+    return status;
+}
+
 static bool valid_command(int count, char **words)
 {
     for (int i = 0; i < count; i++) {
@@ -189,20 +257,20 @@ static bool valid_command(int count, char **words)
         }
     }
     return (count == 1 && (g_str_equal(words[0], "status")
-                           || g_str_equal(words[0], "drives")))
+                           || g_str_equal(words[0], "devices")))
         || (count == 2 && g_str_equal(words[0], "remove"))
         || (count == 3 && (g_str_equal(words[0], "set")
                            || g_str_equal(words[0], "add")
                            || g_str_equal(words[0], "rename")));
 }
 
-static int run(GDBusConnection *bus, char **words)
+static int run(GDBusConnection *bus, char **words, bool use_pin)
 {
     if (g_str_equal(words[0], "status")) {
         return show_status(bus);
     }
-    if (g_str_equal(words[0], "drives")) {
-        return show_drives(bus);
+    if (g_str_equal(words[0], "devices")) {
+        return show_devices(bus);
     }
     if (g_str_equal(words[0], "set")) {
         return change(bus, "Change", setting(words[1], words[2]));
@@ -210,16 +278,21 @@ static int run(GDBusConnection *bus, char **words)
     if (g_str_equal(words[0], "remove")) {
         return change(bus, "RemoveKey", g_variant_new("(s)", words[1]));
     }
-    return change(bus, g_str_equal(words[0], "add") ? "AddKey" : "RenameKey",
-                  g_variant_new("(ss)", words[1], words[2]));
+    if (g_str_equal(words[0], "add")) {
+        return add_key(bus, words[1], words[2], use_pin);
+    }
+    return change(bus, "RenameKey", g_variant_new("(ss)", words[1], words[2]));
 }
 
 int main(int argc, char **argv)
 {
     static gboolean session_bus = FALSE;
+    static gboolean use_pin = FALSE;
     static const GOptionEntry options[] = {
         {"session-bus", 0, 0, G_OPTION_ARG_NONE, &session_bus,
          N_("Use a service started with --session-bus"), NULL},
+        {"pin", 0, 0, G_OPTION_ARG_NONE, &use_pin,
+         N_("Ask for the PIN when adding a security key"), NULL},
         {NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL}
     };
     GError *error = NULL;
@@ -233,11 +306,12 @@ int main(int argc, char **argv)
     g_option_context_set_summary(
         context,
         "  status\n"
-        "  drives\n"
-        "  add DRIVE NAME\n"
+        "  devices\n"
+        "  add DEVICE NAME\n"
         "  rename ID NAME\n"
         "  remove ID\n"
         "  set memory-keys yes|no\n"
+        "  set security-keys yes|no\n"
         "  set hard-lock-seconds SECONDS");
     g_option_context_add_main_entries(context, options, GUARDIAN_TEXT_DOMAIN);
     const bool parsed = g_option_context_parse(context, &argc, &argv, &error);
@@ -259,7 +333,7 @@ int main(int argc, char **argv)
         g_error_free(error);
         return EXIT_FAILURE;
     }
-    const int status = run(bus, argv + 1);
+    const int status = run(bus, argv + 1, use_pin);
     g_object_unref(bus);
     return status;
 }

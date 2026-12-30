@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 00:51+0100\n"
+"POT-Creation-Date: 2026-12-30 01:47+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,202 +16,268 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/agent/main.c:121
+#: src/agent/main.c:134
 #, c-format
 msgid ""
 "Still connected: %s. The screen will not be locked when you leave. Remove "
-"all memory keys to be safe."
-msgstr "Fortsatt tilkoblet: %s. Skjermen låses ikke når du går. Ta ut alle minnenøklene for å være trygg."
+"all keys to be safe."
+msgstr ""
+"Fortsatt tilkoblet: %s. Skjermen låses ikke når du går. Ta ut alle nøklene "
+"for å være trygg."
 
-#: src/agent/main.c:124
-msgid "A memory key is still connected"
-msgstr "En minnenøkkel er fortsatt tilkoblet"
+#: src/agent/main.c:137
+msgid "A key is still connected"
+msgstr "En nøkkel er fortsatt tilkoblet"
 
-#: src/agent/main.c:155 src/app/main.c:609 src/ctl/main.c:222
+#: src/agent/main.c:166 src/app/main.c:741 src/ctl/main.c:293
 msgid "Use a service started with --session-bus"
 msgstr "Bruk en tjeneste som er startet med --session-bus"
 
-#: src/agent/main.c:168 src/daemon/main.c:555 src/tool/token.c:50
+#: src/agent/main.c:179 src/daemon/main.c:673 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 
-#: src/app/main.c:139 src/ctl/main.c:34
+#: src/app/main.c:192 src/ctl/main.c:40
 msgid "The Guardian service is not running."
 msgstr "Guardian-tjenesten kjører ikke."
 
-#: src/app/main.c:141 src/ctl/main.c:109
-msgid "Memory keys are turned off."
-msgstr "Minnenøkler er slått av."
+#: src/app/main.c:195 src/ctl/main.c:124
+msgid "All keys are turned off."
+msgstr "Alle nøkler er slått av."
 
-#: src/app/main.c:143 src/ctl/main.c:111
-msgid "A memory key is connected."
-msgstr "En minnenøkkel er tilkoblet."
+#: src/app/main.c:197 src/ctl/main.c:126
+msgid "A key is connected."
+msgstr "En nøkkel er tilkoblet."
 
-#: src/app/main.c:145 src/ctl/main.c:113
+#: src/app/main.c:199 src/ctl/main.c:128
 msgid "The key is gone. The screen is about to be locked."
 msgstr "Nøkkelen er borte. Skjermen låses snart."
 
-#: src/app/main.c:147
-msgid "Waiting for a memory key."
-msgstr "Venter på en minnenøkkel."
+#: src/app/main.c:201
+msgid "Waiting for a key."
+msgstr "Venter på en nøkkel."
 
-#: src/app/main.c:148
+#: src/app/main.c:202
 msgid "The screen is not locked until a key has been connected."
 msgstr "Skjermen låses ikke før en nøkkel har vært tilkoblet."
 
-#: src/app/main.c:151 src/ctl/main.c:119
+#: src/app/main.c:205 src/ctl/main.c:134
 msgid "This is a dry run. The screen is never locked."
 msgstr "Dette er en prøvekjøring. Skjermen låses aldri."
 
-#: src/app/main.c:171
-msgid "Name of the memory key"
-msgstr "Navn på minnenøkkelen"
+#: src/app/main.c:225
+msgid "Name of the key"
+msgstr "Navn på nøkkelen"
 
-#: src/app/main.c:171
+#: src/app/main.c:225
 msgid "Name of the new key"
 msgstr "Navn på den nye nøkkelen"
 
-#: src/app/main.c:199 src/ctl/main.c:86
+#: src/app/main.c:253 src/ctl/main.c:95
 msgid "Connected"
 msgstr "Tilkoblet"
 
-#: src/app/main.c:203
+#: src/app/main.c:257
 #, c-format
 msgid "Last used %s"
 msgstr "Sist brukt %s"
 
-#: src/app/main.c:310
+#: src/app/main.c:304 src/ctl/main.c:97
+msgid "Verification"
+msgstr "Verifisering"
+
+#: src/app/main.c:305 src/ctl/main.c:98
+msgid "Presence"
+msgstr "Tilstedeværelse"
+
+#: src/app/main.c:393
 msgid "The change could not be saved."
 msgstr "Endringen kunne ikke lagres."
 
-#: src/app/main.c:313 src/ctl/main.c:26 src/ctl/main.c:172
+#: src/app/main.c:396 src/ctl/main.c:30 src/ctl/main.c:196
 msgid "The value is not valid."
 msgstr "Verdien er ikke gyldig."
 
-#: src/app/main.c:315 src/ctl/main.c:28
+#: src/app/main.c:398 src/ctl/main.c:32
 msgid "The change was not authorized."
 msgstr "Endringen ble ikke godkjent."
 
-#: src/app/main.c:331
+#: src/app/main.c:400 src/ctl/main.c:36
+msgid "The PIN is wrong."
+msgstr "PIN-en er feil."
+
+#: src/app/main.c:420
 msgid "Saved"
 msgstr "Lagret"
 
-#: src/app/main.c:470
+#: src/app/main.c:463
+msgid "Touch the security key when it blinks"
+msgstr "Berør sikkerhetsnøkkelen når den blinker"
+
+#: src/app/main.c:576
 msgid "Screen lock"
 msgstr "Skjermlås"
 
-#: src/app/main.c:474
+#: src/app/main.c:580
 msgid "Seconds before hard locking"
 msgstr "Sekunder før hard låsing"
 
-#: src/app/main.c:477
+#: src/app/main.c:583
 msgid "Time to come back when Guardian believes that you have left"
 msgstr "Tid til å komme tilbake når Guardian tror at du har gått"
 
-#: src/app/main.c:491
-msgid "Remove the memory key"
-msgstr "Fjern minnenøkkelen"
+#: src/app/main.c:597
+msgid "Remove the key"
+msgstr "Fjern nøkkelen"
 
-#: src/app/main.c:521
+#: src/app/main.c:671
 msgid "Memory keys"
 msgstr "Minnenøkler"
 
-#: src/app/main.c:524
-msgid "The screen is locked when no memory key is connected"
-msgstr "Skjermen låses når ingen minnenøkkel er tilkoblet"
+#: src/app/main.c:671
+msgid "Memory sticks that you carry with you"
+msgstr "Minnepinner som du har med deg"
 
-#: src/app/main.c:527
+#: src/app/main.c:672
 msgid "Use memory keys"
 msgstr "Bruk minnenøkler"
 
-#: src/app/main.c:540 src/app/main.c:543
+#: src/app/main.c:672
 msgid "Add a memory key"
 msgstr "Legg til en minnenøkkel"
 
-#: src/app/main.c:569
+#: src/app/main.c:675
+msgid "Security keys"
+msgstr "Sikkerhetsnøkler"
+
+#: src/app/main.c:675
+msgid "FIDO2 and U2F keys that you carry with you"
+msgstr "FIDO2- og U2F-nøkler som du har med deg"
+
+#: src/app/main.c:676
+msgid "Use security keys"
+msgstr "Bruk sikkerhetsnøkler"
+
+#: src/app/main.c:676
+msgid "Add a security key"
+msgstr "Legg til en sikkerhetsnøkkel"
+
+#: src/app/main.c:702
 msgid "_Save"
 msgstr "_Lagre"
 
-#: src/ctl/main.c:30
+#: src/ctl/main.c:34
 msgid "The service could not save the change."
 msgstr "Tjenesten kunne ikke lagre endringen."
 
-#: src/ctl/main.c:115
+#: src/ctl/main.c:130
 msgid ""
-"Waiting for a memory key. The screen is not locked until a key has been "
-"connected."
-msgstr "Venter på en minnenøkkel. Skjermen låses ikke før en nøkkel har vært tilkoblet."
+"Waiting for a key. The screen is not locked until a key has been connected."
+msgstr ""
+"Venter på en nøkkel. Skjermen låses ikke før en nøkkel har vært tilkoblet."
 
-#: src/ctl/main.c:121
+#: src/ctl/main.c:136
 #, c-format
 msgid "Seconds before hard locking: %u\n"
 msgstr "Sekunder før hard låsing: %u\n"
 
-#: src/ctl/main.c:122
+#: src/ctl/main.c:137
 msgid "Memory keys:"
 msgstr "Minnenøkler:"
 
-#: src/ctl/main.c:251 src/daemon/main.c:568
+#: src/ctl/main.c:137
+msgid "Memory keys (not used):"
+msgstr "Minnenøkler (ikke i bruk):"
+
+#: src/ctl/main.c:140
+msgid "Security keys:"
+msgstr "Sikkerhetsnøkler:"
+
+#: src/ctl/main.c:140
+msgid "Security keys (not used):"
+msgstr "Sikkerhetsnøkler (ikke i bruk):"
+
+#: src/ctl/main.c:218
+msgid "PIN of the security key: "
+msgstr "PIN til sikkerhetsnøkkelen: "
+
+#: src/ctl/main.c:241
+msgid "No PIN was given."
+msgstr "Ingen PIN ble oppgitt."
+
+#: src/ctl/main.c:244
+msgid "Touch the security key when it blinks."
+msgstr "Berør sikkerhetsnøkkelen når den blinker."
+
+#: src/ctl/main.c:295
+msgid "Ask for the PIN when adding a security key"
+msgstr "Spør om PIN når en sikkerhetsnøkkel legges til"
+
+#: src/ctl/main.c:325 src/daemon/main.c:687
 msgid "Unknown arguments. Try --help.\n"
 msgstr "Ukjente argumenter. Prøv --help.\n"
 
-#: src/daemon/main.c:463
+#: src/daemon/main.c:566
 msgid ""
 "Could not connect to D-Bus, or another Guardian service is already running."
 msgstr ""
 "Kunne ikke koble til D-Bus, eller en annen Guardian-tjeneste kjører allerede."
 
-#: src/daemon/main.c:496
+#: src/daemon/main.c:606
 msgid "Development mode: changes do not require a password."
 msgstr "Utviklingsmodus: endringer krever ikke passord."
 
-#: src/daemon/main.c:514
+#: src/daemon/main.c:624
 msgid "The settings are damaged or can be accessed by others. Stopping."
 msgstr "Innstillingene er skadet, eller andre har tilgang til dem. Stopper."
 
-#: src/daemon/main.c:533
+#: src/daemon/main.c:647
 msgid "Run as the current user, for development"
 msgstr "Kjør som den innloggede brukeren, for utvikling"
 
-#: src/daemon/main.c:535
+#: src/daemon/main.c:649
 msgid "Directory for settings and key state"
 msgstr "Katalog for innstillinger og nøkkeltilstand"
 
-#: src/daemon/main.c:535 src/daemon/main.c:538
+#: src/daemon/main.c:649 src/daemon/main.c:652 src/daemon/main.c:656
 msgid "DIRECTORY"
 msgstr "KATALOG"
 
-#: src/daemon/main.c:537
+#: src/daemon/main.c:651
 msgid "Treat each directory in DIRECTORY as a memory stick"
 msgstr "Behandle hver katalog i KATALOG som en minnepinne"
 
-#: src/daemon/main.c:540
+#: src/daemon/main.c:655
+msgid "Treat each file in DIRECTORY as a security key"
+msgstr "Behandle hver fil i KATALOG som en sikkerhetsnøkkel"
+
+#: src/daemon/main.c:658
 msgid "Say when the screen would be locked, but do not lock it"
 msgstr "Si fra når skjermen ville ha blitt låst, men ikke lås den"
 
-#: src/daemon/main.c:542
+#: src/daemon/main.c:660
 msgid "Show the version"
 msgstr "Vis versjonen"
 
-#: src/daemon/monitor.c:87
+#: src/daemon/monitor.c:80
 #, c-format
 msgid "Connected: %s\n"
 msgstr "Tilkoblet: %s\n"
 
-#: src/daemon/monitor.c:87
+#: src/daemon/monitor.c:80
 #, c-format
 msgid "Removed: %s\n"
 msgstr "Tatt ut: %s\n"
 
-#: src/daemon/monitor.c:110
+#: src/daemon/monitor.c:156
 msgid "The screen would have been locked now."
 msgstr "Skjermen ville ha blitt låst nå."
 
-#: src/daemon/monitor.c:115
+#: src/daemon/monitor.c:161
 msgid "The screen is locked."
 msgstr "Skjermen er låst."
 
-#: src/daemon/monitor.c:121
+#: src/daemon/monitor.c:167
 msgid "Could not confirm that the screen was locked."
 msgstr "Kunne ikke bekrefte at skjermen ble låst."
 
@@ -242,3 +308,9 @@ msgstr "Nøkkelen kunne ikke registreres. Ingen av filene kan finnes fra før.\n
 #: src/tool/token.c:68
 msgid "Usage: guardian-token enroll|verify|rotate KEY-FILE STATE-FILE\n"
 msgstr "Bruk: guardian-token enroll|verify|rotate NØKKELFIL TILSTANDSFIL\n"
+
+#~ msgid "Registered with a PIN"
+#~ msgstr "Registrert med PIN"
+
+#~ msgid "The screen is locked when no memory key is connected"
+#~ msgstr "Skjermen låses når ingen minnenøkkel er tilkoblet"

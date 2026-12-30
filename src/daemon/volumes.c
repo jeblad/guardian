@@ -3,6 +3,8 @@
 
 #include "daemon/volumes.h"
 
+#include "daemon/keys.h"
+
 #include <libudev.h>
 #include <mntent.h>
 #include <stdio.h>
@@ -13,7 +15,6 @@
 #include <unistd.h>
 
 #define MOUNT_TABLE "/proc/self/mounts"
-#define MAX_TEXT 64U
 
 static void free_volume(gpointer data)
 {
@@ -23,28 +24,6 @@ static void free_volume(gpointer data)
     g_free(volume->serial);
     g_free(volume->label);
     g_free(volume);
-}
-
-/* Device texts are untrusted: valid UTF-8, no control characters, limited
- * length. udev writes spaces as underscores. */
-static char *clean_text(const char *text)
-{
-    GString *clean = g_string_new(NULL);
-    char *valid = g_utf8_make_valid(text != NULL ? text : "", -1);
-
-    for (const char *c = valid; *c != '\0'; c = g_utf8_next_char(c)) {
-        const gunichar character = g_utf8_get_char(c);
-        if (clean->len + 6 > MAX_TEXT) {
-            break;
-        }
-        if (character == '_') {
-            g_string_append_c(clean, ' ');
-        } else if (!g_unichar_iscntrl(character)) {
-            g_string_append_unichar(clean, character);
-        }
-    }
-    g_free(valid);
-    return g_strstrip(g_string_free(clean, FALSE));
 }
 
 /* A device that has been pulled out is gone from sysfs at once, while the file
@@ -82,9 +61,9 @@ static void add_usb_volume(GPtrArray *list, struct udev *udev,
             label = udev_device_get_property_value(device, "ID_MODEL");
         }
         volume->path = g_strdup(mount->mnt_dir);
-        volume->serial = clean_text(
+        volume->serial = guardian_clean_text(
             udev_device_get_property_value(device, "ID_SERIAL_SHORT"));
-        volume->label = clean_text(label);
+        volume->label = guardian_clean_text(label);
         volume->device = info.st_dev;
         volume->writable = hasmntopt(mount, MNTOPT_RO) == NULL;
         g_ptr_array_add(list, volume);
@@ -135,7 +114,7 @@ static void list_simulated(GPtrArray *list, const char *directory,
             struct guardian_volume *volume = g_new0(struct guardian_volume, 1);
             volume->path = g_build_filename(directory, *entry, NULL);
             volume->serial = g_strdup_printf("SIM-%s", *entry);
-            volume->label = clean_text(*entry);
+            volume->label = guardian_clean_text(*entry);
             volume->writable = true;
             g_ptr_array_add(list, volume);
         }

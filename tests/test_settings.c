@@ -25,7 +25,7 @@ int main(void)
 
     /* A missing file gives the defaults. */
     CHECK(guardian_settings_load("settings", &settings));
-    CHECK(settings.memory_keys);
+    CHECK(settings.memory_keys && settings.security_keys);
     CHECK(settings.hard_lock_seconds == GUARDIAN_HARD_LOCK_DEFAULT);
 
     /* Invalid values are refused, and change nothing. */
@@ -40,7 +40,8 @@ int main(void)
     CHECK(guardian_settings_save("settings", &settings));
     CHECK(stat("settings", &info) == 0 && (info.st_mode & 0777) == 0600);
     CHECK(guardian_settings_load("settings", &loaded));
-    CHECK(!loaded.memory_keys && loaded.hard_lock_seconds == 12);
+    CHECK(!loaded.memory_keys && loaded.security_keys);
+    CHECK(loaded.hard_lock_seconds == 12);
 
     /* Others can access the file. */
     CHECK(chmod("settings", 0644) == 0);
@@ -57,6 +58,11 @@ int main(void)
     CHECK(!guardian_settings_load("settings", &loaded));
     write_file("[guardian]\nmemory-keys=perhaps\nhard-lock-seconds=7\n");
     CHECK(!guardian_settings_load("settings", &loaded));
+
+    /* A file from before security keys existed. */
+    write_file("[guardian]\nmemory-keys=false\nhard-lock-seconds=7\n");
+    CHECK(guardian_settings_load("settings", &loaded));
+    CHECK(!loaded.memory_keys && loaded.security_keys);
 
     CHECK(unlink("settings") == 0);
     CHECK(chdir("..") == 0 && rmdir(directory) == 0);

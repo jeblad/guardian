@@ -34,6 +34,13 @@ add_test(NAME daemon-rejects-unknown COMMAND guardiand --no-such-option)
 set_tests_properties(daemon-rejects-unknown PROPERTIES WILL_FAIL ON)
 
 find_program(READELF_EXECUTABLE NAMES readelf REQUIRED)
+foreach(program IN ITEMS
+    guardiand guardian-agent guardianctl guardian-settings guardian-token
+    security-key-probe)
+  add_test(NAME no-key-reset-${program} COMMAND "${CMAKE_COMMAND}"
+    -DREADELF=${READELF_EXECUTABLE} -DBINARY=$<TARGET_FILE:${program}>
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/check_no_key_reset.cmake")
+endforeach()
 if(NOT GUARDIAN_SANITIZE)
   add_test(NAME hardening COMMAND "${CMAKE_COMMAND}"
     -DREADELF=${READELF_EXECUTABLE} -DBINARY=$<TARGET_FILE:guardiand>

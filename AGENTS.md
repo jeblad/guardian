@@ -20,6 +20,15 @@
 - Hard locking will have several triggers. Memory keys are the first.
 - The service checks every value it receives, and asks polkit before every change. Never cache the authorization.
 
+## Security keys: absolute rule
+
+**Guardian must never reset or reconfigure a security key (FIDO2/U2F).** People use these keys for many other things, and a reset destroys all of it for good.
+
+- Never reset a key, set or change its PIN, delete or change credentials, or change its configuration. This also applies to tests, tools, scripts and commands suggested to the user.
+- Store nothing on the key: create only non-discoverable credentials.
+- Never use up the PIN attempts. Do not retry a PIN automatically, and do not send one when few attempts remain, since the key blocks itself after too many errors.
+- `tests/check_no_key_reset.cmake` fails if a program uses such functions. Do not weaken it.
+
 ## Security rules for the code
 
 - Fail closed. Unknown states, errors and missing input mean locked. The locked state has the value zero.

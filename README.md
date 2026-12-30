@@ -2,13 +2,13 @@
 
 Guardian aims to protect a workstation against unwanted access by someone who is physically present, from a nosy coworker to an intruder. It keeps the session open while the user is there, and locks the machine when the user leaves.
 
-**Status:** experimental. The only working part locks the screen when a memory stick used as a key is removed.
+**Status:** experimental. The only working part locks the screen when a memory stick or security key is removed.
 
 The design is described in the [specification](continuous_authentication_and_workstation_security_specification.md), which is a draft.
 
 ## Building
 
-The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, GLib, GTK 4, libadwaita, polkit and D-Bus.
+The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, libfido2, libudev, GLib, GTK 4, libadwaita, polkit and D-Bus.
 
 ```sh
 cmake --preset default
@@ -18,7 +18,7 @@ ctest --preset default
 
 ## Programs
 
-- `guardiand` is the service. It watches the memory keys, locks the screen, and is the only program that reads and writes the settings.
+- `guardiand` is the service. It watches the keys, locks the screen, and is the only program that reads and writes the settings.
 - `guardian-settings` is the settings application for GNOME. It needs no privileges itself.
 - `guardianctl` does the same from the command line.
 - `guardian-agent` shows messages in the message center. It runs in the user's session.
@@ -26,6 +26,17 @@ ctest --preset default
 ## Memory keys
 
 A memory key is a memory stick with a 16 MiB file made by Guardian. The rest of the stick can be used as before. You can register several keys. The screen is locked when the last connected key has been removed, so do not leave a spare key in the machine.
+
+## Security keys
+
+A security key is a FIDO2 or U2F hardware key. Guardian stores nothing on it, and never resets it or changes its PIN. A key can be registered with only a touch, even if it has a PIN. To use the PIN, for now only from the command line:
+
+```sh
+guardianctl devices
+guardianctl --pin add /dev/hidrawN "Blue key"
+```
+
+A wrong PIN uses up one of the attempts of the key, which blocks itself after eight wrong PINs in a row. Guardian refuses to send a PIN when fewer than four attempts remain.
 
 ## Trying it from a terminal
 
@@ -40,7 +51,7 @@ build/default/src/guardian-settings --session-bus
 
 Leave out `--dry-run` to lock the screen for real. Unlock it with your normal password. In this mode, the service can be stopped by anyone with access to the open session, and changes do not require a password.
 
-To test without memory sticks, add `--simulate-drives DIRECTORY` to the service. Each directory in it then counts as a memory stick.
+To test without memory sticks, add `--simulate-drives DIRECTORY` to the service. Each directory in it then counts as a memory stick. With `--simulate-security-keys DIRECTORY`, each file counts as a security key with the PIN 1234.
 
 ## Running it as a system service
 

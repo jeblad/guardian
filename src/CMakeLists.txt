@@ -6,6 +6,7 @@ pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 pkg_check_modules(ADWAITA REQUIRED IMPORTED_TARGET libadwaita-1>=1.6)
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
+pkg_check_modules(FIDO REQUIRED IMPORTED_TARGET libfido2)
 pkg_check_modules(POLKIT REQUIRED IMPORTED_TARGET polkit-gobject-1)
 
 add_library(guardian_core STATIC core/key_watch.c core/process.c core/state.c)
@@ -27,10 +28,11 @@ target_compile_definitions(guardian_settings PRIVATE _GNU_SOURCE)
 target_link_libraries(guardian_settings PRIVATE guardian_hardening PkgConfig::GIO)
 
 add_executable(guardiand
-  daemon/main.c daemon/monitor.c daemon/screen.c daemon/volumes.c)
+  daemon/main.c daemon/monitor.c daemon/screen.c daemon/security.c
+  daemon/volumes.c)
 target_link_libraries(guardiand PRIVATE
   guardian_core guardian_token guardian_settings guardian_hardening
-  PkgConfig::GIO PkgConfig::POLKIT PkgConfig::UDEV)
+  PkgConfig::GIO PkgConfig::POLKIT PkgConfig::UDEV PkgConfig::FIDO)
 
 add_executable(guardianctl ctl/main.c)
 target_include_directories(guardianctl PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -49,6 +51,11 @@ target_link_libraries(guardian-settings
 add_executable(guardian-token tool/token.c)
 target_link_libraries(guardian-token
   PRIVATE guardian_core guardian_token guardian_hardening)
+
+add_executable(security-key-probe tool/security_key_probe.c)
+target_compile_definitions(security-key-probe PRIVATE _GNU_SOURCE)
+target_link_libraries(security-key-probe PRIVATE
+  guardian_core guardian_hardening PkgConfig::FIDO PkgConfig::SODIUM)
 
 foreach(program IN ITEMS guardiand guardian-agent guardianctl guardian-settings guardian-token)
   target_compile_definitions(${program} PRIVATE

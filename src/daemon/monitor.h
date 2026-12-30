@@ -6,31 +6,39 @@
 
 #include "core/key_watch.h"
 #include "daemon/keys.h"
+#include "daemon/security.h"
 #include "daemon/settings.h"
 #include "daemon/volumes.h"
 
 #include <stdbool.h>
 
-/* Follows the memory keys, and locks the screen when all of them have been gone
- * too long. The session is held open as long as at least one is connected. */
+/* Follows the keys, and locks the screen when all of them have been gone too
+ * long. The session is held open as long as at least one is connected. */
 struct guardian_monitor {
     bool all_sessions;
     bool dry_run;
     struct guardian_settings settings;
-    struct guardian_keys keys;
+    struct guardian_keys memory_keys;
     struct guardian_volumes volumes;
+    struct guardian_keys security_keys;
+    struct guardian_security_devices devices;
     struct guardian_key_watch watch;
     unsigned lock_attempts_left;
 };
 
-/* Applies new settings. If memory keys are turned on or off, the monitor starts
- * afresh and does not lock until a key has been seen. */
+/* Applies new settings. If a kind of keys is turned on or off, the monitor
+ * starts afresh and does not lock until a key has been seen. */
 void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings);
 
+/* Finds a key of either kind, and optionally the list it is in. */
+struct guardian_key *guardian_monitor_find_key(struct guardian_monitor *monitor,
+                                               const char *id,
+                                               struct guardian_keys **list);
+
 /* Forgets a key. This never locks the screen: it is a deliberate change. */
 bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
-                                 struct guardian_key *key);
+                                 const char *id);
 
 bool guardian_monitor_has_key(const struct guardian_monitor *monitor);
 

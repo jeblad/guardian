@@ -10,7 +10,9 @@
 void guardian_settings_defaults(struct guardian_settings *settings)
 {
     *settings = (struct guardian_settings){
-        .memory_keys = true, .hard_lock_seconds = GUARDIAN_HARD_LOCK_DEFAULT
+        .memory_keys = true,
+        .security_keys = true,
+        .hard_lock_seconds = GUARDIAN_HARD_LOCK_DEFAULT
     };
 }
 
@@ -21,6 +23,23 @@ bool guardian_settings_set_hard_lock_seconds(struct guardian_settings *settings,
         return false;
     }
     settings->hard_lock_seconds = seconds;
+    return true;
+}
+
+/* A missing value keeps the default, so that new settings can be added. */
+static bool load_boolean(GKeyFile *file, const char *name, bool *value)
+{
+    GError *error = NULL;
+
+    if (!g_key_file_has_key(file, GROUP, name, NULL)) {
+        return true;
+    }
+    const gboolean loaded = g_key_file_get_boolean(file, GROUP, name, &error);
+    if (error != NULL) {
+        g_error_free(error);
+        return false;
+    }
+    *value = loaded;
     return true;
 }
 
@@ -35,10 +54,8 @@ bool guardian_settings_load(const char *path,
     if (file == NULL) {
         return missing;
     }
-    settings->memory_keys =
-        g_key_file_get_boolean(file, GROUP, "memory-keys", &error);
-    bool ok = error == NULL;
-    g_clear_error(&error);
+    bool ok = load_boolean(file, "memory-keys", &settings->memory_keys)
+        && load_boolean(file, "security-keys", &settings->security_keys);
     const guint64 seconds =
         g_key_file_get_uint64(file, GROUP, "hard-lock-seconds", &error);
     ok = ok && error == NULL && seconds <= UINT32_MAX
@@ -54,6 +71,8 @@ bool guardian_settings_save(const char *path,
     GKeyFile *file = g_key_file_new();
 
     g_key_file_set_boolean(file, GROUP, "memory-keys", settings->memory_keys);
+    g_key_file_set_boolean(file, GROUP, "security-keys",
+                           settings->security_keys);
     g_key_file_set_uint64(file, GROUP, "hard-lock-seconds",
                           settings->hard_lock_seconds);
     const bool ok = guardian_save_private(path, file);

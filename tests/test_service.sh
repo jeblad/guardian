@@ -3,16 +3,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Runs the service on a private bus, as a dry run, with directories in place of
-# memory sticks. The screen is never locked. Must be started by
+# memory sticks and files in place of security keys. The screen is never locked. Must be started by
 # dbus-run-session.
 set -eu
 guardiand=$1 ctl="$2 --session-bus"
 export LC_ALL=C.UTF-8
 
 dir=$(mktemp -d "$PWD/service-test-XXXXXX")
-state=$dir/state usb=$dir/usb away=$dir/away
-pid=
+state=$dir/state usb=$dir/usb away=$dir/away fido=$dir/fido
+pid= monitor=
 cleanup() {
+    [ -z "$monitor" ] || kill "$monitor" 2>/dev/null || :
     [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     case $dir in */service-test-??????) rm -r "$dir" ;; esac
 }
@@ -40,16 +41,17 @@ refused() { ! $ctl "$@" 2>/dev/null || fail "accepted: $*"; }
 id_of() { $ctl status | awk -v name="$1" '$2 == name { print $1 }'; }
 start() {
     "$guardiand" --session-bus --dry-run --state-dir "$state" \
-        --simulate-drives "$usb" >>"$dir/log" 2>&1 &
+        --simulate-drives "$usb" \
+        --simulate-security-keys "$fido" >>"$dir/log" 2>&1 &
     pid=$!
 }
 
 mkdir -m 700 "$state"
-mkdir "$usb" "$away" "$usb/blue" "$usb/red"
+mkdir "$usb" "$away" "$fido" "$usb/blue" "$usb/red"
 refused status
 start
-expect status "Waiting for a memory key."
-expect drives "$usb/red"
+expect status "Waiting for a key."
+expect devices "$usb/red"
 
 # Settings: invalid values are refused, and one of them refuses the whole call.
 $ctl set hard-lock-seconds 1
@@ -66,8 +68,8 @@ expect status "hard locking: 1"
 refused add "$away" Somewhere
 refused add "$usb/blue" ""
 $ctl add "$usb/blue" Blue
-expect status "A memory key is connected."
-lacks drives "$usb/blue"
+expect status "A key is connected."
+lacks devices "$usb/blue"
 refused add "$usb/blue" Again
 $ctl add "$usb/red" Red
 expect status "Red  SIM-red  Connected"
@@ -85,29 +87,71 @@ sleep 2
 [ "$(locks)" = 0 ] || fail "locked with a key connected"
 mv "$usb/blue" "$away/blue"
 expect_locks 1
-expect status "Waiting for a memory key."
+expect status "Waiting for a key."
 
 # A file with the right name is not enough.
 mkdir "$usb/fake"
 cp "$away/red/"guardian-*.key "$usb/fake/guardian-$(id_of Blue).key"
 sleep 1
-expect status "Waiting for a memory key."
+expect status "Waiting for a key."
 rm -r "$usb/fake"
 
 # Any registered key will do. A removed key is worthless, and removing it does
 # not lock the screen.
 mv "$away/red" "$usb/red"
-expect status "A memory key is connected."
+expect status "A key is connected."
 cp -r "$usb/red" "$away/copy"
 $ctl remove "$(id_of Ruby)"
 mv "$usb/red" "$away/red"
 mv "$away/copy" "$usb/copy"
 sleep 2
-expect status "Waiting for a memory key."
+expect status "Waiting for a key."
 [ "$(locks)" = 1 ] || fail "locked after a key was removed from the list"
 lacks status Ruby
 
+# A security key, registered without and with its PIN. A wrong PIN is refused.
+gdbus monitor --session --dest io.github.jeblad.Guardian >"$dir/signals" &
+monitor=$!
+sleep 0.5
+echo one >"$fido/one"
+echo two >"$fido/two"
+expect devices "security  $fido/two"
+# Programs that only listen must also be told, once the key has been checked.
+sleep 1
+kill "$monitor"
+grep "'Devices'" "$dir/signals" | grep -q "$fido/two" || fail "device not announced"
+$ctl add "$fido/one" Plain
+expect status "Plain  SIM  Connected"
+expect status "Connected  Presence"
+! echo 9999 | $ctl --pin add "$fido/two" Pin 2>"$dir/error" \
+    || fail "wrong PIN accepted"
+grep -q "PIN is wrong" "$dir/error" || fail "wrong PIN not reported"
+! $ctl --pin add "$fido/two" Pin </dev/null 2>/dev/null || fail "no PIN accepted"
+lacks status "Pin  SIM"
+echo 1234 | $ctl --pin add "$fido/two" Pin
+expect status "Pin  SIM  Connected  Verification"
+expect status "A key is connected."
+! grep -rq 1234 "$state" "$dir/log" || fail "the PIN was stored"
+
+# Kinds that are not used do not count.
+$ctl set security-keys no
+expect status "Waiting for a key."
+[ "$(locks)" = 1 ] || fail "locked when security keys were turned off"
+$ctl set security-keys yes
+expect status "A key is connected."
+
+# Another key in the same place is not accepted.
+mv "$fido/one" "$fido/two" "$away"
+expect_locks 2
+echo three >"$fido/one"
+sleep 1
+expect status "Waiting for a key."
+rm "$fido/one"
+mv "$away/two" "$fido/two"
+expect status "A key is connected."
+
 $ctl set memory-keys no
+$ctl set security-keys no
 expect status "turned off"
 
 # Everything survives a restart.
@@ -117,3 +161,4 @@ start
 expect status "turned off"
 expect status "hard locking: 1"
 expect status "Blue"
+expect status "Pin  SIM  Connected  Verification"

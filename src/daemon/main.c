@@ -16,6 +16,7 @@
 #include <polkit/polkit.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #define _(text) gettext(text)
@@ -31,19 +32,20 @@
 static const char interface_xml[] =
     "<node><interface name='" GUARDIAN_BUS_INTERFACE "'>"
     "<property name='MemoryKeys' type='b' access='read'/>"
+    "<property name='SecurityKeys' type='b' access='read'/>"
     "<property name='HardLockSeconds' type='u' access='read'/>"
     "<property name='KeyPresent' type='b' access='read'/>"
     "<property name='Armed' type='b' access='read'/>"
     "<property name='DryRun' type='b' access='read'/>"
-    /* ID, name, serial number, last used, connected */
-    "<property name='Keys' type='a(sssxb)' access='read'/>"
-    /* Memory sticks that can become keys: path, label, serial number */
-    "<property name='Drives' type='a(sss)' access='read'/>"
-    /* Takes the new values of MemoryKeys and HardLockSeconds. Values that are
-     * left out are kept. Either all values are changed, or none. */
+    "<property name='Keys' type='" GUARDIAN_KEYS_TYPE "' access='read'/>"
+    "<property name='Devices' type='" GUARDIAN_DEVICES_TYPE "' access='read'/>"
+    /* Takes the new values of MemoryKeys, SecurityKeys and HardLockSeconds.
+     * Values that are left out are kept. Either all values are changed, or none. */
     "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
-    /* Takes the path of a drive and a name for the key. */
+    /* Takes the path of a device, a name for the key, and the PIN of the
+     * device. The PIN is optional, and otherwise empty. */
     "<method name='AddKey'><arg type='s' direction='in'/>"
+    "<arg type='s' direction='in'/>"
     "<arg type='s' direction='in'/></method>"
     /* Takes the ID of the key and the new name. */
     "<method name='RenameKey'><arg type='s' direction='in'/>"
@@ -68,26 +70,37 @@ struct request {
     GDBusMethodInvocation *invocation;
 };
 
-/* A key that is being written to a memory stick, in a thread of its own. */
+/* A key that is being registered, in a thread of its own. */
 struct addition {
     struct service *service;
     GDBusMethodInvocation *invocation;
     struct guardian_key *key;
-    char *token_path;
-    char *state_path;
+    bool security;
+    bool simulated;
+    char *path;       /* The key file, or the security device. */
+    char *state_path; /* Memory keys only. */
+    char *pin;        /* Security keys only, and optional. */
+    char *instance;   /* Security keys only. */
 };
+
+static void add_keys(GVariantBuilder *list, const char *kind,
+                     const struct guardian_keys *keys)
+{
+    for (guint i = 0; i < keys->list->len; i++) {
+        const struct guardian_key *key = g_ptr_array_index(keys->list, i);
+        g_variant_builder_add(list, "(ssssxbb)", kind, key->id, key->name,
+                              key->detail, (gint64)key->last_used,
+                              key->connected, key->pin);
+    }
+}
 
 static GVariant *list_keys(const struct guardian_monitor *monitor)
 {
     GVariantBuilder list;
 
-    g_variant_builder_init(&list, G_VARIANT_TYPE("a(sssxb)"));
-    for (guint i = 0; i < monitor->keys.list->len; i++) {
-        const struct guardian_key *key =
-            g_ptr_array_index(monitor->keys.list, i);
-        g_variant_builder_add(&list, "(sssxb)", key->id, key->name, key->serial,
-                              (gint64)key->last_used, key->connected);
-    }
+    g_variant_builder_init(&list, G_VARIANT_TYPE(GUARDIAN_KEYS_TYPE));
+    add_keys(&list, GUARDIAN_KIND_MEMORY, &monitor->memory_keys);
+    add_keys(&list, GUARDIAN_KIND_SECURITY, &monitor->security_keys);
     return g_variant_builder_end(&list);
 }
 
@@ -96,9 +109,9 @@ static GVariant *list_keys(const struct guardian_monitor *monitor)
 static bool is_suitable(const struct guardian_monitor *monitor,
                         const struct guardian_volume *volume)
 {
-    for (guint i = 0; i < monitor->keys.list->len; i++) {
+    for (guint i = 0; i < monitor->memory_keys.list->len; i++) {
         const struct guardian_key *key =
-            g_ptr_array_index(monitor->keys.list, i);
+            g_ptr_array_index(monitor->memory_keys.list, i);
         if (key->connected) {
             char *directory = g_path_get_dirname(key->path);
             const bool same = g_str_equal(directory, volume->path);
@@ -111,17 +124,28 @@ static bool is_suitable(const struct guardian_monitor *monitor,
     return guardian_volume_has_room(volume, KEY_SIZE);
 }
 
-static GVariant *list_drives(const struct guardian_monitor *monitor)
+static GVariant *list_devices(const struct guardian_monitor *monitor)
 {
     const GPtrArray *volumes = monitor->volumes.list;
+    const GPtrArray *devices = monitor->devices.list;
     GVariantBuilder list;
 
-    g_variant_builder_init(&list, G_VARIANT_TYPE("a(sss)"));
+    g_variant_builder_init(&list, G_VARIANT_TYPE(GUARDIAN_DEVICES_TYPE));
     for (guint i = 0; volumes != NULL && i < volumes->len; i++) {
         const struct guardian_volume *volume = g_ptr_array_index(volumes, i);
         if (is_suitable(monitor, volume)) {
-            g_variant_builder_add(&list, "(sss)", volume->path, volume->label,
-                                  volume->serial);
+            g_variant_builder_add(&list, "(ssssb)", GUARDIAN_KIND_MEMORY,
+                                  volume->path, volume->label, volume->serial,
+                                  FALSE);
+        }
+    }
+    for (guint i = 0; devices != NULL && i < devices->len; i++) {
+        const struct guardian_security_device *device =
+            g_ptr_array_index(devices, i);
+        if (device->state == GUARDIAN_SECURITY_UNKNOWN) {
+            g_variant_builder_add(&list, "(ssssb)", GUARDIAN_KIND_SECURITY,
+                                  device->path, device->label, device->detail,
+                                  device->has_pin);
         }
     }
     return g_variant_builder_end(&list);
@@ -141,14 +165,17 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     if (g_str_equal(name, "MemoryKeys")) {
         return g_variant_new_boolean(monitor->settings.memory_keys);
     }
+    if (g_str_equal(name, "SecurityKeys")) {
+        return g_variant_new_boolean(monitor->settings.security_keys);
+    }
     if (g_str_equal(name, "HardLockSeconds")) {
         return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
     }
     if (g_str_equal(name, "Keys")) {
         return list_keys(monitor);
     }
-    if (g_str_equal(name, "Drives")) {
-        return list_drives(monitor);
+    if (g_str_equal(name, "Devices")) {
+        return list_devices(monitor);
     }
     if (g_str_equal(name, "KeyPresent")) {
         return g_variant_new_boolean(guardian_monitor_has_key(monitor));
@@ -167,8 +194,8 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
 static void announce_change(const struct service *service)
 {
     static const char *const names[] = {
-        "MemoryKeys", "HardLockSeconds", "KeyPresent", "Armed", "DryRun",
-        "Keys", "Drives"
+        "MemoryKeys", "SecurityKeys", "HardLockSeconds", "KeyPresent", "Armed",
+        "DryRun", "Keys", "Devices"
     };
     GVariantBuilder changed;
 
@@ -201,6 +228,9 @@ static bool read_changes(GVariant *arguments,
         if (g_str_equal(name, "MemoryKeys")
             && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
             settings->memory_keys = g_variant_get_boolean(value);
+        } else if (g_str_equal(name, "SecurityKeys")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
+            settings->security_keys = g_variant_get_boolean(value);
         } else if (g_str_equal(name, "HardLockSeconds")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
             valid = guardian_settings_set_hard_lock_seconds(
@@ -254,79 +284,152 @@ static void free_addition(gpointer data)
     struct addition *addition = data;
 
     g_clear_pointer(&addition->key, guardian_key_free);
-    g_free(addition->token_path);
+    g_free(addition->path);
     g_free(addition->state_path);
+    g_free(addition->instance);
+    if (addition->pin != NULL) {
+        explicit_bzero(addition->pin, strlen(addition->pin));
+        g_free(addition->pin);
+    }
     g_free(addition);
 }
 
-static void write_key(GTask *task, gpointer source, gpointer data,
-                      GCancellable *cancellable)
+static void register_key(GTask *task, gpointer source, gpointer data,
+                         GCancellable *cancellable)
 {
     const struct addition *addition = data;
+    enum guardian_security_result result = GUARDIAN_SECURITY_FAILED;
 
     (void)source;
     (void)cancellable;
-    g_task_return_boolean(task, guardian_token_enroll(addition->token_path,
-                                                      addition->state_path,
-                                                      KEY_BLOCKS));
+    if (addition->security) {
+        result = guardian_security_register(addition->path, addition->simulated,
+                                            addition->pin, addition->key);
+    } else if (guardian_token_enroll(addition->path, addition->state_path,
+                                     KEY_BLOCKS)) {
+        result = GUARDIAN_SECURITY_REGISTERED;
+    }
+    g_task_return_int(task, (gssize)result);
 }
 
-static void on_key_written(GObject *source, GAsyncResult *result, gpointer data)
+/* Records what became of a security device that was being registered. */
+static void release_device(struct service *service, const char *path,
+                           const char *instance, const char *key_id)
+{
+    struct guardian_security_device *device =
+        guardian_security_find(&service->monitor.devices, path);
+
+    /* Another device may have taken its place. */
+    if (device == NULL || device->state != GUARDIAN_SECURITY_BUSY
+        || strcmp(device->instance, instance) != 0) {
+        return;
+    }
+    service->monitor.devices.changed = true;
+    if (key_id != NULL) {
+        device->state = GUARDIAN_SECURITY_KNOWN;
+        g_strlcpy(device->key_id, key_id, sizeof device->key_id);
+    } else {
+        device->state = GUARDIAN_SECURITY_UNKNOWN;
+    }
+}
+
+static void on_registered(GObject *source, GAsyncResult *result, gpointer data)
 {
     struct addition *addition = data;
     struct service *service = addition->service;
-    const bool written = g_task_propagate_boolean(G_TASK(result), NULL);
+    struct guardian_monitor *monitor = &service->monitor;
+    const gssize outcome = g_task_propagate_int(G_TASK(result), NULL);
+    const bool registered = outcome == GUARDIAN_SECURITY_REGISTERED;
 
     (void)source;
     service->adding = false;
-    if (written && guardian_keys_add(&service->monitor.keys, addition->key)) {
-        addition->key = NULL; /* Now owned by the list. */
-        guardian_monitor_poll(&service->monitor);
-        finish(service, addition->invocation, true);
-        return;
-    }
-    if (written) {
-        unlink(addition->token_path);
+    const bool added = registered
+        && guardian_keys_add(addition->security ? &monitor->security_keys
+                                                : &monitor->memory_keys,
+                             addition->key);
+    if (addition->security) {
+        release_device(service, addition->path, addition->instance,
+                       added ? addition->key->id : NULL);
+    } else if (registered && !added) {
+        unlink(addition->path);
         unlink(addition->state_path);
     }
-    finish(service, addition->invocation, false);
+    if (added) {
+        addition->key = NULL; /* Now owned by the list. */
+    }
+    if (outcome == GUARDIAN_SECURITY_WRONG_PIN) {
+        return_error(addition->invocation, GUARDIAN_ERROR_WRONG_PIN);
+        return;
+    }
+    guardian_monitor_poll(monitor);
+    finish(service, addition->invocation, added);
 }
 
-/* Writing to a slow stick takes a while, and must not stop the service from
- * watching the other keys. */
+/* Prepares the registration of a key on the device with the given path. Returns
+ * NULL if there is no such device, or it or the name cannot be used. */
+static struct addition *prepare_addition(struct service *service,
+                                         const char *path, const char *name,
+                                         const char *pin)
+{
+    struct guardian_monitor *monitor = &service->monitor;
+    const struct guardian_volume *volume = monitor->volumes.list != NULL
+        ? guardian_volumes_find(&monitor->volumes, path) : NULL;
+    struct guardian_security_device *device =
+        guardian_security_find(&monitor->devices, path);
+    struct guardian_key *key = NULL;
+    struct addition *addition = NULL;
+
+    if (volume != NULL && is_suitable(monitor, volume)
+        && monitor->memory_keys.list->len < GUARDIAN_MAX_KEYS) {
+        key = guardian_key_new(name, volume->serial);
+    } else if (device != NULL && device->state == GUARDIAN_SECURITY_UNKNOWN
+               && monitor->security_keys.list->len < GUARDIAN_MAX_KEYS) {
+        key = guardian_key_new(name, device->detail);
+    }
+    if (key == NULL) {
+        return NULL;
+    }
+    addition = g_new0(struct addition, 1);
+    addition->service = service;
+    addition->key = key;
+    if (volume != NULL) {
+        char *file_name = guardian_key_file_name(key->id);
+        addition->path = g_build_filename(volume->path, file_name, NULL);
+        addition->state_path =
+            guardian_keys_state_path(&monitor->memory_keys, key->id);
+        g_free(file_name);
+    } else {
+        addition->security = true;
+        addition->simulated = monitor->devices.simulated != NULL;
+        addition->path = g_strdup(path);
+        addition->instance = g_strdup(device->instance);
+        addition->pin = pin[0] != '\0' ? g_strdup(pin) : NULL;
+        device->state = GUARDIAN_SECURITY_BUSY;
+    }
+    return addition;
+}
+
+/* Writing to a slow stick, or waiting for a touch, takes a while, and must not
+ * stop the service from watching the other keys. */
 static void add_key(struct service *service, GDBusMethodInvocation *invocation,
                     GVariant *arguments)
 {
-    const struct guardian_monitor *monitor = &service->monitor;
     const char *path = NULL;
     const char *name = NULL;
+    const char *pin = NULL;
 
-    g_variant_get(arguments, "(&s&s)", &path, &name);
-    const struct guardian_volume *volume = monitor->volumes.list != NULL
-        ? guardian_volumes_find(&monitor->volumes, path) : NULL;
-    struct guardian_key *key = NULL;
-    if (volume != NULL && is_suitable(monitor, volume) && !service->adding
-        && monitor->keys.list->len < GUARDIAN_MAX_KEYS) {
-        key = guardian_key_new(name, volume->serial);
-    }
-    if (key == NULL) {
+    g_variant_get(arguments, "(&s&s&s)", &path, &name, &pin);
+    struct addition *addition =
+        service->adding ? NULL : prepare_addition(service, path, name, pin);
+    if (addition == NULL) {
         return_error(invocation, GUARDIAN_ERROR_INVALID);
         return;
     }
-
-    struct addition *addition = g_new0(struct addition, 1);
-    char *file_name = guardian_key_file_name(key->id);
-    addition->service = service;
     addition->invocation = invocation;
-    addition->key = key;
-    addition->token_path = g_build_filename(volume->path, file_name, NULL);
-    addition->state_path = guardian_keys_state_path(&monitor->keys, key->id);
-    g_free(file_name);
-
     service->adding = true;
-    GTask *task = g_task_new(NULL, NULL, on_key_written, addition);
+    GTask *task = g_task_new(NULL, NULL, on_registered, addition);
     g_task_set_task_data(task, addition, free_addition);
-    g_task_run_in_thread(task, write_key);
+    g_task_run_in_thread(task, register_key);
     g_object_unref(task);
 }
 
@@ -337,13 +440,14 @@ static void rename_key(struct service *service,
     const char *name = NULL;
 
     g_variant_get(arguments, "(&s&s)", &id, &name);
-    struct guardian_key *key = guardian_keys_find(&service->monitor.keys, id);
+    struct guardian_keys *keys = NULL;
+    struct guardian_key *key =
+        guardian_monitor_find_key(&service->monitor, id, &keys);
     if (key == NULL || !guardian_key_set_name(key, name)) {
         return_error(invocation, GUARDIAN_ERROR_INVALID);
         return;
     }
-    finish(service, invocation,
-           guardian_keys_save(&service->monitor.keys, key));
+    finish(service, invocation, guardian_keys_save(keys, key));
 }
 
 static void remove_key(struct service *service,
@@ -352,13 +456,12 @@ static void remove_key(struct service *service,
     const char *id = NULL;
 
     g_variant_get(arguments, "(&s)", &id);
-    struct guardian_key *key = guardian_keys_find(&service->monitor.keys, id);
-    if (key == NULL) {
+    if (guardian_monitor_find_key(&service->monitor, id, NULL) == NULL) {
         return_error(invocation, GUARDIAN_ERROR_INVALID);
         return;
     }
     finish(service, invocation,
-           guardian_monitor_remove_key(&service->monitor, key));
+           guardian_monitor_remove_key(&service->monitor, id));
 }
 
 /* Carries out an authorized call. */
@@ -477,20 +580,27 @@ static gboolean on_poll(gpointer data)
 }
 
 static int run(bool session_bus, bool dry_run, const char *state_dir,
-               const char *simulated_drives)
+               const char *simulated_drives,
+               const char *simulated_security_keys)
 {
     struct service service = {.session_bus = session_bus};
     struct guardian_settings settings;
-    char *keys_path = g_build_filename(state_dir, "keys", NULL);
+    char *memory_path = g_build_filename(state_dir, "memory-keys", NULL);
+    char *security_path = g_build_filename(state_dir, "security-keys", NULL);
     int status = EXIT_FAILURE;
 
     service.settings_path = g_build_filename(state_dir, "settings.conf", NULL);
     service.monitor.volumes.simulated = simulated_drives;
+    service.monitor.devices.simulated = simulated_security_keys;
     service.monitor.all_sessions = !session_bus;
     service.monitor.dry_run = dry_run;
 
     if (guardian_settings_load(service.settings_path, &settings)
-        && guardian_keys_load(&service.monitor.keys, keys_path)) {
+        && guardian_keys_load(&service.monitor.memory_keys, GUARDIAN_MEMORY_KEY,
+                              memory_path)
+        && guardian_keys_load(&service.monitor.security_keys,
+                              GUARDIAN_SECURITY_KEY, security_path)) {
+        guardian_security_init();
         guardian_monitor_apply(&service.monitor, &settings);
         if (session_bus) {
             g_printerr("%s\n", _("Development mode: changes do not require a "
@@ -515,9 +625,12 @@ static int run(bool session_bus, bool dry_run, const char *state_dir,
                              "others. Stopping."));
     }
     g_free(service.settings_path);
-    guardian_keys_free(&service.monitor.keys);
+    guardian_keys_free(&service.monitor.memory_keys);
+    guardian_keys_free(&service.monitor.security_keys);
+    guardian_security_free(&service.monitor.devices);
     guardian_volumes_free(&service.monitor.volumes);
-    g_free(keys_path);
+    g_free(memory_path);
+    g_free(security_path);
     return status;
 }
 
@@ -528,6 +641,7 @@ int main(int argc, char **argv)
     static gboolean version = FALSE;
     static char *state_dir = NULL;
     static char *simulated_drives = NULL;
+    static char *simulated_security_keys = NULL;
     static const GOptionEntry options[] = {
         {"session-bus", 0, 0, G_OPTION_ARG_NONE, &session_bus,
          N_("Run as the current user, for development"), NULL},
@@ -535,6 +649,10 @@ int main(int argc, char **argv)
          N_("Directory for settings and key state"), N_("DIRECTORY")},
         {"simulate-drives", 0, 0, G_OPTION_ARG_FILENAME, &simulated_drives,
          N_("Treat each directory in DIRECTORY as a memory stick"),
+         N_("DIRECTORY")},
+        {"simulate-security-keys", 0, 0, G_OPTION_ARG_FILENAME,
+         &simulated_security_keys,
+         N_("Treat each file in DIRECTORY as a security key"),
          N_("DIRECTORY")},
         {"dry-run", 0, 0, G_OPTION_ARG_NONE, &dry_run,
          N_("Say when the screen would be locked, but do not lock it"), NULL},
@@ -564,7 +682,8 @@ int main(int argc, char **argv)
         g_error_free(error);
         return EXIT_FAILURE;
     }
-    if (argc > 1 || (simulated_drives != NULL && !session_bus)) {
+    if (argc > 1 || ((simulated_drives != NULL || simulated_security_keys != NULL)
+                     && !session_bus)) {
         g_printerr("%s", _("Unknown arguments. Try --help.\n"));
         return EXIT_FAILURE;
     }
@@ -574,5 +693,5 @@ int main(int argc, char **argv)
     }
     return run(session_bus, dry_run,
                state_dir != NULL ? state_dir : DEFAULT_STATE_DIR,
-               simulated_drives);
+               simulated_drives, simulated_security_keys);
 }

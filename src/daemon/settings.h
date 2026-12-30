@@ -12,8 +12,10 @@
 #define GUARDIAN_HARD_LOCK_MAX 60U
 
 struct guardian_settings {
-    /* Memory keys are one of several things that will cause hard locking. */
+    /* The kinds of keys in use. Keys are one of several things that will cause
+     * hard locking. */
     bool memory_keys;
+    bool security_keys;
     /* The time before hard locking, which happens almost at once when there is
      * good reason to believe that the user has left. */
     uint32_t hard_lock_seconds;
