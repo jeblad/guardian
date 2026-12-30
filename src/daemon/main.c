@@ -32,8 +32,6 @@
 
 static const char interface_xml[] =
     "<node><interface name='" GUARDIAN_BUS_INTERFACE "'>"
-    "<property name='MemoryKeys' type='b' access='read'/>"
-    "<property name='SecurityKeys' type='b' access='read'/>"
     "<property name='HardLockSeconds' type='u' access='read'/>"
     /* Whether new security keys get check bits for the PIN. Otherwise, the PIN
      * must be shorter than PasswordLength, which is 0 if it is not known. */
@@ -46,7 +44,7 @@ static const char interface_xml[] =
     "<property name='DryRun' type='b' access='read'/>"
     "<property name='Keys' type='" GUARDIAN_KEYS_TYPE "' access='read'/>"
     "<property name='Devices' type='" GUARDIAN_DEVICES_TYPE "' access='read'/>"
-    /* Takes the new values of the settings, which are the first five properties.
+    /* Takes the new values of the settings, which are the first three properties.
      * Values that are left out are kept. Either all values are changed, or none. */
     "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
     /* Takes the path of a device, a name for the key, and the PIN of the
@@ -177,12 +175,6 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     (void)sender;
     (void)path;
     (void)interface;
-    if (g_str_equal(name, "MemoryKeys")) {
-        return g_variant_new_boolean(monitor->settings.memory_keys);
-    }
-    if (g_str_equal(name, "SecurityKeys")) {
-        return g_variant_new_boolean(monitor->settings.security_keys);
-    }
     if (g_str_equal(name, "HardLockSeconds")) {
         return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
     }
@@ -218,8 +210,7 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
 static void announce_change(const struct service *service)
 {
     static const char *const names[] = {
-        "MemoryKeys", "SecurityKeys", "HardLockSeconds", "PinBits",
-        "PasswordLength", "RecoveryCreated", "KeyPresent", "Armed", "DryRun", "Keys", "Devices"
+        "HardLockSeconds", "PinBits", "PasswordLength", "RecoveryCreated", "KeyPresent", "Armed", "DryRun", "Keys", "Devices"
     };
     GVariantBuilder changed;
 
@@ -249,14 +240,8 @@ static bool read_changes(GVariant *arguments,
 
     g_variant_get(arguments, "(a{sv})", &changes);
     while (g_variant_iter_next(changes, "{&sv}", &name, &value)) {
-        if (g_str_equal(name, "MemoryKeys")
+        if (g_str_equal(name, "PinBits")
             && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
-            settings->memory_keys = g_variant_get_boolean(value);
-        } else if (g_str_equal(name, "SecurityKeys")
-                   && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
-            settings->security_keys = g_variant_get_boolean(value);
-        } else if (g_str_equal(name, "PinBits")
-                   && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
             settings->pin_bits = g_variant_get_boolean(value);
         } else if (g_str_equal(name, "PasswordLength")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {

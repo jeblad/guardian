@@ -125,6 +125,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 * **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice and countdown, and the machine locks if it fails.
 * The two have separate settings. The first implementation has hard locking only, with memory keys and security keys as the only triggers. More triggers will follow.
 * **Several keys:** A user can register several keys of both kinds, each with a name of the user's choice. The session is held open as long as at least one of them is connected. When a key is removed while another is still connected, the user is warned in the message center, since the machine will then not be locked when the user leaves.
+* **No switch:** Keys are in use when at least one is registered. There is no separate setting that could turn the protection off by mistake.
 * **Lost keys:** A registered key can be deleted. The machine then discards what it knows about the key, which is then worthless here. Nothing is changed on a security key.
 * **Raw partitions** are set up from the command line only, since repartitioning a stick is easy to get wrong. The settings application only creates keys in a regular file.
 

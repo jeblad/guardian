@@ -30,19 +30,16 @@
 
 struct app;
 
-/* A list of keys of one kind, with a switch, a plus sign and an editor. */
+/* A list of keys of one kind, with a plus sign and an editor. */
 struct key_group {
     struct app *app;
     const char *kind;     /* As in the lists from the service. */
-    const char *property; /* Whether this kind of keys is used. */
-    bool saved_on;        /* The property, as last seen. */
 
     /* What the editor is open for: a registered key, or a new one. */
     char *edited_id;
     char *new_device;
 
     GtkWidget *group;
-    GtkWidget *on;
     GtkListBox *list;
     GtkWidget *add_row;
     GtkWidget *menu;
@@ -152,21 +149,11 @@ static bool chosen_pin_bits(const struct app *app)
     return adw_combo_row_get_selected(app->pin_method) == PIN_HAS_BITS;
 }
 
-static bool is_on(const struct key_group *group)
-{
-    return gtk_switch_get_active(GTK_SWITCH(group->on));
-}
-
 static bool is_changed(const struct app *app)
 {
-    bool changed = chosen_seconds(app) != app->saved_seconds
+    return chosen_seconds(app) != app->saved_seconds
         || chosen_length(app) != app->saved_length
         || chosen_pin_bits(app) != app->saved_pin_bits;
-
-    for (int i = 0; i < KEY_GROUPS; i++) {
-        changed = changed || is_on(&app->groups[i]) != app->groups[i].saved_on;
-    }
-    return changed;
 }
 
 /* Finds the devices of the right kind. Returns how many there are, and fills in
@@ -242,9 +229,9 @@ static void show_status(struct app *app)
     } else if (!is_compatible(app)) {
         title = _("The Guardian service must be restarted.");
         subtitle = _("It is an older version than this application.");
-    } else if (!service_boolean(app, "MemoryKeys")
-               && !service_boolean(app, "SecurityKeys")) {
-        title = _("All keys are turned off.");
+    } else if (app->keys == NULL || g_variant_n_children(app->keys) == 0) {
+        title = _("No keys are registered.");
+        subtitle = _("The screen is not locked until you have added a key.");
     } else if (service_boolean(app, "KeyPresent")) {
         title = _("A key is connected.");
     } else if (service_boolean(app, "Armed")) {
@@ -411,20 +398,12 @@ static void refresh(struct app *app)
 
     if (seconds != NULL && length != NULL) {
         const bool edited = app->loaded && is_changed(app);
-        for (int i = 0; i < KEY_GROUPS; i++) {
-            app->groups[i].saved_on =
-                service_boolean(app, app->groups[i].property);
-        }
         app->saved_seconds = g_variant_get_uint32(seconds);
         app->saved_length = g_variant_get_uint32(length);
         app->saved_pin_bits = service_boolean(app, "PinBits");
         app->loaded = true;
         if (!edited) {
             app->updating = true;
-            for (int i = 0; i < KEY_GROUPS; i++) {
-                gtk_switch_set_active(GTK_SWITCH(app->groups[i].on),
-                                      app->groups[i].saved_on);
-            }
             adw_spin_row_set_value(app->seconds, app->saved_seconds);
             adw_spin_row_set_value(app->password_length,
                                    app->saved_length == 0
@@ -522,13 +501,6 @@ static void on_save(struct app *app)
     GVariantBuilder changes;
 
     g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    for (int i = 0; i < KEY_GROUPS; i++) {
-        const struct key_group *group = &app->groups[i];
-        if (is_on(group) != group->saved_on) {
-            g_variant_builder_add(&changes, "{sv}", group->property,
-                                  g_variant_new_boolean(is_on(group)));
-        }
-    }
     if (chosen_seconds(app) != app->saved_seconds) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
                               g_variant_new_uint32(chosen_seconds(app)));
@@ -812,7 +784,7 @@ static void build_device_menu(struct key_group *group)
 }
 
 struct key_texts {
-    const char *title, *description, *use, *add;
+    const char *title, *description, *add;
 };
 
 static GtkWidget *build_keys_group(struct key_group *group,
@@ -825,14 +797,6 @@ static GtkWidget *build_keys_group(struct key_group *group,
                                     texts->title);
     adw_preferences_group_set_description(
         ADW_PREFERENCES_GROUP(widget), texts->description);
-    group->on = gtk_switch_new();
-    gtk_widget_set_valign(group->on, GTK_ALIGN_CENTER);
-    gtk_widget_set_tooltip_text(group->on, texts->use);
-    g_signal_connect_swapped(group->on, "notify::active",
-                             G_CALLBACK(on_edited), group->app);
-    adw_preferences_group_set_header_suffix(ADW_PREFERENCES_GROUP(widget),
-                                            group->on);
-
     group->list = GTK_LIST_BOX(gtk_list_box_new());
     gtk_list_box_set_selection_mode(group->list, GTK_SELECTION_NONE);
     gtk_widget_add_css_class(GTK_WIDGET(group->list), "boxed-list");
@@ -910,18 +874,18 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
 {
     const struct key_texts memory = {
         _("Memory keys"), _("Memory sticks that you carry with you"),
-        _("Use memory keys"), _("Add a memory key")
+        _("Add a memory key")
     };
     const struct key_texts security = {
         _("Security keys"), _("FIDO2 and U2F keys that you carry with you"),
-        _("Use security keys"), _("Add a security key")
+        _("Add a security key")
     };
 
     app->groups[MEMORY_KEYS] = (struct key_group){
-        .app = app, .kind = GUARDIAN_KIND_MEMORY, .property = "MemoryKeys"
+        .app = app, .kind = GUARDIAN_KIND_MEMORY
     };
     app->groups[SECURITY_KEYS] = (struct key_group){
-        .app = app, .kind = GUARDIAN_KIND_SECURITY, .property = "SecurityKeys"
+        .app = app, .kind = GUARDIAN_KIND_SECURITY
     };
     adw_preferences_page_add(page, ADW_PREFERENCES_GROUP(build_keys_group(
         &app->groups[MEMORY_KEYS], &memory)));

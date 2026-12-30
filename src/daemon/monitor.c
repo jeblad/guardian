@@ -127,10 +127,8 @@ static bool any_connected(const struct guardian_keys *keys)
 
 bool guardian_monitor_has_key(const struct guardian_monitor *monitor)
 {
-    return (monitor->settings.memory_keys
-            && any_connected(&monitor->memory_keys))
-        || (monitor->settings.security_keys
-            && any_connected(&monitor->security_keys));
+    return any_connected(&monitor->memory_keys)
+        || any_connected(&monitor->security_keys);
 }
 
 struct guardian_key *guardian_monitor_find_key(struct guardian_monitor *monitor,
@@ -177,16 +175,8 @@ static void start_afresh(struct guardian_monitor *monitor)
 void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings)
 {
-    if (settings->memory_keys != monitor->settings.memory_keys
-        || settings->security_keys != monitor->settings.security_keys) {
-        start_afresh(monitor);
-    }
     monitor->settings = *settings;
     monitor->watch.grace_ms = (uint64_t)settings->hard_lock_seconds * 1000U;
-    /* Do not wait for the next poll: the key may be gone by then. */
-    if (guardian_monitor_has_key(monitor)) {
-        (void)guardian_key_watch_update(&monitor->watch, true, now_ms());
-    }
 }
 
 bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
@@ -219,9 +209,6 @@ bool guardian_monitor_poll(struct guardian_monitor *monitor)
     const bool memory_changed = update_memory_keys(monitor);
     const bool changed = update_security_keys(monitor) || memory_changed;
 
-    if (!monitor->settings.memory_keys && !monitor->settings.security_keys) {
-        return changed;
-    }
     if (guardian_key_watch_update(&monitor->watch,
                                   guardian_monitor_has_key(monitor),
                                   now_ms())) {

@@ -50,7 +50,7 @@ mkdir -m 700 "$state"
 mkdir "$usb" "$away" "$fido" "$usb/blue" "$usb/red"
 refused status
 start
-expect status "Waiting for a key."
+expect status "No keys are registered."
 expect devices "$usb/red"
 
 # Settings: invalid values are refused, and one of them refuses the whole call.
@@ -165,13 +165,6 @@ echo 1234 | $ctl --pin add "$fido/two" Pin
 expect status "Pin  SIM  Connected  Verification"
 grep -rq pin-salt "$state/security-keys" || fail "no check bits"
 
-# Kinds that are not used do not count.
-$ctl set security-keys no
-expect status "Waiting for a key."
-[ "$(locks)" = 1 ] || fail "locked when security keys were turned off"
-$ctl set security-keys yes
-expect status "A key is connected."
-
 # Another key in the same place is not accepted.
 mv "$fido/one" "$fido/two" "$away"
 expect_locks 2
@@ -182,17 +175,19 @@ rm "$fido/one"
 mv "$away/two" "$fido/two"
 expect status "A key is connected."
 
-$ctl set memory-keys no
-$ctl set security-keys no
-expect status "turned off"
-
 # Everything survives a restart.
 kill "$pid"
 wait "$pid" 2>/dev/null || :
 start
-expect status "turned off"
+expect status "A key is connected."
 expect status "hard locking: 1"
 expect status "Blue"
 expect status "Pin  SIM  Connected  Verification"
 expect status "There is a valid recovery code."
 expect status "recognized by check bits"
+
+# Without registered keys, there is nothing to lock for.
+for name in Blue Plain Pin; do $ctl remove "$(id_of $name)"; done
+expect status "No keys are registered."
+sleep 2
+[ "$(locks)" = 2 ] || fail "locked after the last key was removed from the list"

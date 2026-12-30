@@ -11,8 +11,6 @@
 void guardian_settings_defaults(struct guardian_settings *settings)
 {
     *settings = (struct guardian_settings){
-        .memory_keys = true,
-        .security_keys = true,
         .hard_lock_seconds = GUARDIAN_HARD_LOCK_DEFAULT,
         .password_length = guardian_password_length()
     };
@@ -85,9 +83,7 @@ bool guardian_settings_load(const char *path,
     if (file == NULL) {
         return missing;
     }
-    bool ok = load_boolean(file, "memory-keys", &settings->memory_keys)
-        && load_boolean(file, "security-keys", &settings->security_keys)
-        && load_boolean(file, "pin-bits", &settings->pin_bits)
+    bool ok = load_boolean(file, "pin-bits", &settings->pin_bits)
         && load_password_length(file, settings);
     const guint64 seconds =
         g_key_file_get_uint64(file, GROUP, "hard-lock-seconds", &error);
@@ -103,9 +99,6 @@ bool guardian_settings_save(const char *path,
 {
     GKeyFile *file = g_key_file_new();
 
-    g_key_file_set_boolean(file, GROUP, "memory-keys", settings->memory_keys);
-    g_key_file_set_boolean(file, GROUP, "security-keys",
-                           settings->security_keys);
     g_key_file_set_uint64(file, GROUP, "hard-lock-seconds",
                           settings->hard_lock_seconds);
     g_key_file_set_boolean(file, GROUP, "pin-bits", settings->pin_bits);

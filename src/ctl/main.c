@@ -112,7 +112,7 @@ static void show_keys(GVariant *values, const char *wanted)
 
 static int show_status(GDBusConnection *bus)
 {
-    gboolean memory = FALSE, security = FALSE, present = FALSE, armed = FALSE, dry_run = FALSE;
+    gboolean present = FALSE, armed = FALSE, dry_run = FALSE;
     guint32 seconds = 0;
     gint64 recovery = 0;
     guint32 password_length = 0;
@@ -122,8 +122,6 @@ static int show_status(GDBusConnection *bus)
     if (values == NULL) {
         return EXIT_FAILURE;
     }
-    g_variant_lookup(values, "MemoryKeys", "b", &memory);
-    g_variant_lookup(values, "SecurityKeys", "b", &security);
     g_variant_lookup(values, "KeyPresent", "b", &present);
     g_variant_lookup(values, "Armed", "b", &armed);
     g_variant_lookup(values, "DryRun", "b", &dry_run);
@@ -132,8 +130,13 @@ static int show_status(GDBusConnection *bus)
     g_variant_lookup(values, "PasswordLength", "u", &password_length);
     g_variant_lookup(values, "RecoveryCreated", "x", &recovery);
 
-    if (!memory && !security) {
-        g_print("%s\n", _("All keys are turned off."));
+    GVariant *keys =
+        g_variant_lookup_value(values, "Keys", G_VARIANT_TYPE_ARRAY);
+    const bool registered = keys != NULL && g_variant_n_children(keys) > 0;
+    g_clear_pointer(&keys, g_variant_unref);
+
+    if (!registered) {
+        g_print("%s\n", _("No keys are registered."));
     } else if (present) {
         g_print("%s\n", _("A key is connected."));
     } else if (armed) {
@@ -157,10 +160,9 @@ static int show_status(GDBusConnection *bus)
     }
     g_print("%s\n", recovery > 0 ? _("There is a valid recovery code.")
                                  : _("There is no recovery code."));
-    g_print("%s\n", memory ? _("Memory keys:") : _("Memory keys (not used):"));
+    g_print("%s\n", _("Memory keys:"));
     show_keys(values, GUARDIAN_KIND_MEMORY);
-    g_print("%s\n",
-            security ? _("Security keys:") : _("Security keys (not used):"));
+    g_print("%s\n", _("Security keys:"));
     show_keys(values, GUARDIAN_KIND_SECURITY);
     g_variant_unref(values);
     return EXIT_SUCCESS;
@@ -208,13 +210,6 @@ static GVariant *setting(const char *name, const char *text)
                                       NULL)) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
                               g_variant_new_uint32((guint32)number));
-    } else if ((g_str_equal(name, "memory-keys")
-                || g_str_equal(name, "security-keys"))
-               && (g_str_equal(text, "yes") || g_str_equal(text, "no"))) {
-        g_variant_builder_add(&changes, "{sv}",
-                              g_str_equal(name, "memory-keys")
-                                  ? "MemoryKeys" : "SecurityKeys",
-                              g_variant_new_boolean(g_str_equal(text, "yes")));
     } else {
         g_variant_builder_clear(&changes);
         return NULL;
@@ -373,8 +368,6 @@ int main(int argc, char **argv)
         "  rename ID NAME\n"
         "  remove ID\n"
         "  new-recovery-code\n"
-        "  set memory-keys yes|no\n"
-        "  set security-keys yes|no\n"
         "  set hard-lock-seconds SECONDS\n"
         "  set recognize-pin length|bits\n"
         "  set password-length LENGTH");

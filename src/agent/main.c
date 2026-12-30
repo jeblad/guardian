@@ -84,36 +84,21 @@ static void withdraw(struct agent *agent, enum message message)
     }
 }
 
-static bool is_on(GDBusProxy *service, const char *property)
-{
-    GVariant *value = g_dbus_proxy_get_cached_property(service, property);
-    const bool on = value != NULL
-        && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)
-        && g_variant_get_boolean(value);
-
-    g_clear_pointer(&value, g_variant_unref);
-    return on;
-}
-
-/* Counts the connected keys that are used, and gives a list of their names. */
+/* Counts the connected keys, and gives a list of their names. */
 static guint connected_keys(GDBusProxy *service, GString *names)
 {
-    const bool memory = is_on(service, "MemoryKeys");
-    const bool security = is_on(service, "SecurityKeys");
     GVariant *keys = g_dbus_proxy_get_cached_property(service, "Keys");
     GVariantIter iterator;
-    const char *kind = NULL, *name = NULL;
+    const char *name = NULL;
     gboolean connected = FALSE;
     guint count = 0;
 
     if (keys != NULL
         && g_variant_is_of_type(keys, G_VARIANT_TYPE(GUARDIAN_KEYS_TYPE))) {
         g_variant_iter_init(&iterator, keys);
-        while (g_variant_iter_next(&iterator, "(&s&s&s&sxbb)", &kind, NULL,
+        while (g_variant_iter_next(&iterator, "(&s&s&s&sxbb)", NULL, NULL,
                                    &name, NULL, NULL, &connected, NULL)) {
-            const bool used = g_str_equal(kind, GUARDIAN_KIND_MEMORY)
-                ? memory : security;
-            if (connected && used) {
+            if (connected) {
                 g_string_append_printf(names, "%s%s", count > 0 ? ", " : "",
                                        name);
                 count++;
