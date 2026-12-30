@@ -458,6 +458,20 @@ guardian_security_find(const struct guardian_security_devices *devices,
     return NULL;
 }
 
+void guardian_security_forget(struct guardian_security_devices *devices,
+                              const char *key_id)
+{
+    for (guint i = 0; devices->list != NULL && i < devices->list->len; i++) {
+        struct guardian_security_device *device =
+            g_ptr_array_index(devices->list, i);
+        if (device->state == GUARDIAN_SECURITY_KNOWN
+            && strcmp(device->key_id, key_id) == 0) {
+            device->state = GUARDIAN_SECURITY_UNKNOWN;
+            devices->changed = true;
+        }
+    }
+}
+
 bool guardian_security_is_connected(
     const struct guardian_security_devices *devices, const char *key_id)
 {

@@ -206,6 +206,7 @@ bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
     if (!guardian_keys_remove(keys, key)) {
         return false;
     }
+    guardian_security_forget(&monitor->devices, id);
     if (!guardian_monitor_has_key(monitor)) {
         start_afresh(monitor);
     }

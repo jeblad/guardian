@@ -6,6 +6,7 @@ pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 pkg_check_modules(ADWAITA REQUIRED IMPORTED_TARGET libadwaita-1>=1.7)
 pkg_check_modules(GCR REQUIRED IMPORTED_TARGET gcr-4)
+pkg_check_modules(PWQUALITY IMPORTED_TARGET pwquality)
 pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 pkg_check_modules(FIDO REQUIRED IMPORTED_TARGET libfido2)
 pkg_check_modules(POLKIT REQUIRED IMPORTED_TARGET polkit-gobject-1)
@@ -23,10 +24,18 @@ target_link_libraries(guardian_token
 
 # Separate from the service, so that it can be tested.
 add_library(guardian_settings STATIC
-  daemon/files.c daemon/keys.c daemon/settings.c)
+  daemon/files.c daemon/keys.c daemon/pin.c daemon/recovery.c daemon/settings.c)
 target_include_directories(guardian_settings PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(guardian_settings PRIVATE _GNU_SOURCE)
-target_link_libraries(guardian_settings PRIVATE guardian_hardening PkgConfig::GIO)
+target_link_libraries(guardian_settings
+  PUBLIC PkgConfig::GIO PkgConfig::SODIUM PRIVATE guardian_hardening)
+# Without this, the user has to enter the minimum password length.
+if(PWQUALITY_FOUND)
+  target_compile_definitions(guardian_settings PRIVATE
+    GUARDIAN_HAVE_PWQUALITY
+    GUARDIAN_ARCHITECTURE="${CMAKE_LIBRARY_ARCHITECTURE}")
+  target_link_libraries(guardian_settings PRIVATE PkgConfig::PWQUALITY)
+endif()
 
 add_executable(guardiand
   daemon/main.c daemon/monitor.c daemon/screen.c daemon/security.c
@@ -43,7 +52,7 @@ add_executable(guardian-agent agent/main.c)
 target_link_libraries(guardian-agent
   PRIVATE guardian_core guardian_hardening PkgConfig::GIO)
 
-add_executable(guardian-settings app/main.c)
+add_executable(guardian-settings app/main.c app/recovery.c)
 # Required by the headers of the library.
 target_compile_definitions(guardian-settings PRIVATE GCR_API_SUBJECT_TO_CHANGE)
 target_include_directories(guardian-settings PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

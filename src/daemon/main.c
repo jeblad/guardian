@@ -7,6 +7,7 @@
 #include "bus/names.h"
 #include "core/process.h"
 #include "daemon/monitor.h"
+#include "daemon/recovery.h"
 #include "daemon/settings.h"
 #include "token/token.h"
 
@@ -34,12 +35,18 @@ static const char interface_xml[] =
     "<property name='MemoryKeys' type='b' access='read'/>"
     "<property name='SecurityKeys' type='b' access='read'/>"
     "<property name='HardLockSeconds' type='u' access='read'/>"
+    /* Whether new security keys get check bits for the PIN. Otherwise, the PIN
+     * must be shorter than PasswordLength, which is 0 if it is not known. */
+    "<property name='PinBits' type='b' access='read'/>"
+    "<property name='PasswordLength' type='u' access='read'/>"
+    /* When the valid recovery code was made, or 0 if there is none. */
+    "<property name='RecoveryCreated' type='x' access='read'/>"
     "<property name='KeyPresent' type='b' access='read'/>"
     "<property name='Armed' type='b' access='read'/>"
     "<property name='DryRun' type='b' access='read'/>"
     "<property name='Keys' type='" GUARDIAN_KEYS_TYPE "' access='read'/>"
     "<property name='Devices' type='" GUARDIAN_DEVICES_TYPE "' access='read'/>"
-    /* Takes the new values of MemoryKeys, SecurityKeys and HardLockSeconds.
+    /* Takes the new values of the settings, which are the first five properties.
      * Values that are left out are kept. Either all values are changed, or none. */
     "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
     /* Takes the path of a device, a name for the key, and the PIN of the
@@ -51,11 +58,18 @@ static const char interface_xml[] =
     "<method name='RenameKey'><arg type='s' direction='in'/>"
     "<arg type='s' direction='in'/></method>"
     "<method name='RemoveKey'><arg type='s' direction='in'/></method>"
+    /* Returns a new recovery code. It becomes valid when the same program calls
+     * ConfirmRecoveryCode with it, after the user has stored it. */
+    "<method name='NewRecoveryCode'><arg type='s' direction='out'/></method>"
+    "<method name='ConfirmRecoveryCode'><arg type='s' direction='in'/></method>"
     "</interface></node>";
 
 struct service {
     struct guardian_monitor monitor;
     char *settings_path;
+    struct guardian_recovery recovery;
+    char *recovery_path;
+    char *recovery_owner; /* The program that asked for the pending code. */
     GDBusNodeInfo *node;
     GDBusConnection *bus;
     GMainLoop *loop;
@@ -81,6 +95,7 @@ struct addition {
     char *state_path; /* Memory keys only. */
     char *pin;        /* Security keys only, and optional. */
     char *instance;   /* Security keys only. */
+    bool pin_bits;    /* Make check bits for the PIN. */
 };
 
 static void add_keys(GVariantBuilder *list, const char *kind,
@@ -171,6 +186,15 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     if (g_str_equal(name, "HardLockSeconds")) {
         return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
     }
+    if (g_str_equal(name, "PinBits")) {
+        return g_variant_new_boolean(monitor->settings.pin_bits);
+    }
+    if (g_str_equal(name, "PasswordLength")) {
+        return g_variant_new_uint32(monitor->settings.password_length);
+    }
+    if (g_str_equal(name, "RecoveryCreated")) {
+        return g_variant_new_int64(service->recovery.created);
+    }
     if (g_str_equal(name, "Keys")) {
         return list_keys(monitor);
     }
@@ -194,8 +218,8 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
 static void announce_change(const struct service *service)
 {
     static const char *const names[] = {
-        "MemoryKeys", "SecurityKeys", "HardLockSeconds", "KeyPresent", "Armed",
-        "DryRun", "Keys", "Devices"
+        "MemoryKeys", "SecurityKeys", "HardLockSeconds", "PinBits",
+        "PasswordLength", "RecoveryCreated", "KeyPresent", "Armed", "DryRun", "Keys", "Devices"
     };
     GVariantBuilder changed;
 
@@ -231,6 +255,13 @@ static bool read_changes(GVariant *arguments,
         } else if (g_str_equal(name, "SecurityKeys")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
             settings->security_keys = g_variant_get_boolean(value);
+        } else if (g_str_equal(name, "PinBits")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
+            settings->pin_bits = g_variant_get_boolean(value);
+        } else if (g_str_equal(name, "PasswordLength")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
+            valid = guardian_settings_set_password_length(
+                        settings, g_variant_get_uint32(value)) && valid;
         } else if (g_str_equal(name, "HardLockSeconds")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
             valid = guardian_settings_set_hard_lock_seconds(
@@ -305,6 +336,13 @@ static void register_key(GTask *task, gpointer source, gpointer data,
     if (addition->security) {
         result = guardian_security_register(addition->path, addition->simulated,
                                             addition->pin, addition->key);
+        if (result == GUARDIAN_SECURITY_REGISTERED && addition->pin_bits) {
+            addition->key->has_pin_bits = guardian_pin_make_bits(
+                addition->pin, &addition->key->pin_bits);
+            if (!addition->key->has_pin_bits) {
+                result = GUARDIAN_SECURITY_FAILED;
+            }
+        }
     } else if (guardian_token_enroll(addition->path, addition->state_path,
                                      KEY_BLOCKS)) {
         result = GUARDIAN_SECURITY_REGISTERED;
@@ -404,9 +442,25 @@ static struct addition *prepare_addition(struct service *service,
         addition->path = g_strdup(path);
         addition->instance = g_strdup(device->instance);
         addition->pin = pin[0] != '\0' ? g_strdup(pin) : NULL;
+        addition->pin_bits =
+            addition->pin != NULL && monitor->settings.pin_bits;
         device->state = GUARDIAN_SECURITY_BUSY;
     }
     return addition;
+}
+
+/* Why the PIN could not be told from a password at the login, or NULL. */
+static const char *pin_problem(const struct guardian_settings *settings,
+                               const char *pin)
+{
+    if (pin[0] == '\0' || settings->pin_bits) {
+        return NULL;
+    }
+    if (settings->password_length == 0) {
+        return GUARDIAN_ERROR_UNKNOWN_LENGTH;
+    }
+    return guardian_pin_is_short(pin, settings->password_length)
+        ? NULL : GUARDIAN_ERROR_LONG_PIN;
 }
 
 /* Writing to a slow stick, or waiting for a touch, takes a while, and must not
@@ -419,6 +473,12 @@ static void add_key(struct service *service, GDBusMethodInvocation *invocation,
     const char *pin = NULL;
 
     g_variant_get(arguments, "(&s&s&s)", &path, &name, &pin);
+    const char *problem = pin_problem(&service->monitor.settings, pin);
+    if (problem != NULL) {
+        /* The PIN has not been sent to the key. */
+        return_error(invocation, problem);
+        return;
+    }
     struct addition *addition =
         service->adding ? NULL : prepare_addition(service, path, name, pin);
     if (addition == NULL) {
@@ -464,6 +524,39 @@ static void remove_key(struct service *service,
            guardian_monitor_remove_key(&service->monitor, id));
 }
 
+static void new_recovery_code(struct service *service,
+                              GDBusMethodInvocation *invocation)
+{
+    char code[GUARDIAN_RECOVERY_CODE_SIZE];
+
+    if (!guardian_recovery_renew(&service->recovery, code)) {
+        return_error(invocation, GUARDIAN_ERROR_FAILED);
+        return;
+    }
+    g_set_str(&service->recovery_owner,
+              g_dbus_method_invocation_get_sender(invocation));
+    g_dbus_method_invocation_return_value(invocation,
+                                          g_variant_new("(s)", code));
+    explicit_bzero(code, sizeof code);
+}
+
+static void confirm_recovery_code(struct service *service,
+                                  GDBusMethodInvocation *invocation,
+                                  GVariant *arguments)
+{
+    const char *code = NULL;
+
+    g_variant_get(arguments, "(&s)", &code);
+    if (g_strcmp0(service->recovery_owner,
+                  g_dbus_method_invocation_get_sender(invocation)) != 0
+        || !guardian_recovery_confirm(&service->recovery,
+                                      service->recovery_path, code)) {
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
+        return;
+    }
+    finish(service, invocation, true);
+}
+
 /* Carries out an authorized call. */
 static void perform(struct service *service, GDBusMethodInvocation *invocation)
 {
@@ -478,6 +571,8 @@ static void perform(struct service *service, GDBusMethodInvocation *invocation)
         rename_key(service, invocation, arguments);
     } else if (g_str_equal(method, "RemoveKey")) {
         remove_key(service, invocation, arguments);
+    } else if (g_str_equal(method, "NewRecoveryCode")) {
+        new_recovery_code(service, invocation);
     } else {
         return_error(invocation, GUARDIAN_ERROR_INVALID);
     }
@@ -513,8 +608,12 @@ static void on_method_call(GDBusConnection *bus, const char *sender,
     (void)bus;
     (void)path;
     (void)interface;
-    (void)method;
-    (void)arguments;
+    if (g_str_equal(method, "ConfirmRecoveryCode")) {
+        /* The second half of a change that was authorized when the code was
+         * made. Only the program that got the code can complete it. */
+        confirm_recovery_code(service, invocation, arguments);
+        return;
+    }
     if (service->session_bus) {
         /* Development only: everything runs as the same user. */
         perform(service, invocation);
@@ -590,12 +689,14 @@ static int run(bool session_bus, bool dry_run, const char *state_dir,
     int status = EXIT_FAILURE;
 
     service.settings_path = g_build_filename(state_dir, "settings.conf", NULL);
+    service.recovery_path = g_build_filename(state_dir, "recovery.conf", NULL);
     service.monitor.volumes.simulated = simulated_drives;
     service.monitor.devices.simulated = simulated_security_keys;
     service.monitor.all_sessions = !session_bus;
     service.monitor.dry_run = dry_run;
 
     if (guardian_settings_load(service.settings_path, &settings)
+        && guardian_recovery_load(service.recovery_path, &service.recovery)
         && guardian_keys_load(&service.monitor.memory_keys, GUARDIAN_MEMORY_KEY,
                               memory_path)
         && guardian_keys_load(&service.monitor.security_keys,
@@ -625,6 +726,8 @@ static int run(bool session_bus, bool dry_run, const char *state_dir,
                              "others. Stopping."));
     }
     g_free(service.settings_path);
+    g_free(service.recovery_path);
+    g_free(service.recovery_owner);
     guardian_keys_free(&service.monitor.memory_keys);
     guardian_keys_free(&service.monitor.security_keys);
     guardian_security_free(&service.monitor.devices);

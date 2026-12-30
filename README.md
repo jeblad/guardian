@@ -8,7 +8,7 @@ The design is described in the [specification](continuous_authentication_and_wor
 
 ## Building
 
-The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, libfido2, libudev, GLib, GTK 4, libadwaita, gcr 4, polkit and D-Bus.
+The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, libfido2, libudev, GLib, GTK 4, libadwaita, gcr 4, polkit and D-Bus. With libpwquality, Guardian can also suggest the minimum password length of the system.
 
 ```sh
 cmake --preset default
@@ -36,7 +36,13 @@ guardianctl devices
 guardianctl --pin add /dev/hidrawN "Blue key"
 ```
 
+The future login has one field for both PINs and passwords, so Guardian must be able to tell them apart. A PIN is therefore only accepted if it is shorter than the minimum password length, or if you choose check bits, which store four bits of a hash of the PIN.
+
 A wrong PIN uses up one of the attempts of the key, which blocks itself after eight wrong PINs in a row. Guardian refuses to send a PIN when fewer than four attempts remain.
+
+## Recovery code
+
+A recovery code is for logging in when your keys are lost. It is shown only once, and Guardian stores only a hash of it. It has no use yet, since Guardian does not handle the login.
 
 ## Trying it from a terminal
 

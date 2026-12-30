@@ -4,6 +4,7 @@
 /* The settings application. It needs no privileges and touches no files: the
  * service decides whether a change is allowed, and carries it out. */
 
+#include "app/recovery.h"
 #include "bus/names.h"
 
 #include <adwaita.h>
@@ -23,6 +24,9 @@
 /* For the controls only. The service has the final say. */
 #define SECONDS_MIN 1
 #define SECONDS_MAX 60
+#define LENGTH_MAX 64
+/* The value below the lowest valid one means that the length is not set. */
+#define LENGTH_NOT_SET 4
 
 struct app;
 
@@ -56,17 +60,22 @@ struct app {
 
     /* The settings of the service, as last seen. */
     guint32 saved_seconds;
+    guint32 saved_length; /* 0 if not set. */
+    bool saved_pin_bits;
     bool loaded;
     GVariant *keys;
     GVariant *devices;
 
     struct key_group groups[KEY_GROUPS];
+    struct guardian_recovery_row recovery;
 
     GtkWindow *window;
     AdwToastOverlay *toasts;
     AdwToast *touch; /* Asks the user to touch the key, while it waits. */
     AdwActionRow *status;
     AdwSpinRow *seconds;
+    AdwComboRow *pin_method;
+    AdwSpinRow *password_length;
     GtkWidget *lock_group;
     AdwBanner *unsaved; /* Shown while there are changes to save. */
 };
@@ -115,6 +124,21 @@ static guint32 chosen_seconds(const struct app *app)
     return (guint32)adw_spin_row_get_value(app->seconds);
 }
 
+static guint32 chosen_length(const struct app *app)
+{
+    const guint32 length =
+        (guint32)adw_spin_row_get_value(app->password_length);
+
+    return length == LENGTH_NOT_SET ? 0 : length;
+}
+
+enum { PIN_IS_SHORT, PIN_HAS_BITS };
+
+static bool chosen_pin_bits(const struct app *app)
+{
+    return adw_combo_row_get_selected(app->pin_method) == PIN_HAS_BITS;
+}
+
 static bool is_on(const struct key_group *group)
 {
     return gtk_switch_get_active(GTK_SWITCH(group->on));
@@ -122,7 +146,9 @@ static bool is_on(const struct key_group *group)
 
 static bool is_changed(const struct app *app)
 {
-    bool changed = chosen_seconds(app) != app->saved_seconds;
+    bool changed = chosen_seconds(app) != app->saved_seconds
+        || chosen_length(app) != app->saved_length
+        || chosen_pin_bits(app) != app->saved_pin_bits;
 
     for (int i = 0; i < KEY_GROUPS; i++) {
         changed = changed || is_on(&app->groups[i]) != app->groups[i].saved_on;
@@ -175,6 +201,8 @@ static void update_controls(struct app *app)
     const bool usable = is_running(app) && !app->busy;
 
     gtk_widget_set_sensitive(app->lock_group, usable);
+    gtk_widget_set_visible(GTK_WIDGET(app->password_length),
+                           !chosen_pin_bits(app));
     adw_banner_set_revealed(app->unsaved, is_running(app) && is_changed(app));
     gtk_widget_set_sensitive(GTK_WIDGET(app->unsaved), usable);
     for (int i = 0; i < KEY_GROUPS; i++) {
@@ -346,19 +374,32 @@ static bool keep_value(GVariant **kept, GVariant *value)
     return !same;
 }
 
+static void show_recovery(struct app *app)
+{
+    GVariant *created = service_value(app, "RecoveryCreated", "x");
+
+    guardian_recovery_update(&app->recovery,
+                             is_running(app) ? app->service : NULL,
+                             created != NULL ? g_variant_get_int64(created) : 0);
+    g_clear_pointer(&created, g_variant_unref);
+}
+
 /* Shows the state of the service. Changes that the user has not saved yet are
  * left alone. */
 static void refresh(struct app *app)
 {
     GVariant *seconds = service_value(app, "HardLockSeconds", "u");
+    GVariant *length = service_value(app, "PasswordLength", "u");
 
-    if (seconds != NULL) {
+    if (seconds != NULL && length != NULL) {
         const bool edited = app->loaded && is_changed(app);
         for (int i = 0; i < KEY_GROUPS; i++) {
             app->groups[i].saved_on =
                 service_boolean(app, app->groups[i].property);
         }
         app->saved_seconds = g_variant_get_uint32(seconds);
+        app->saved_length = g_variant_get_uint32(length);
+        app->saved_pin_bits = service_boolean(app, "PinBits");
         app->loaded = true;
         if (!edited) {
             app->updating = true;
@@ -367,10 +408,17 @@ static void refresh(struct app *app)
                                       app->groups[i].saved_on);
             }
             adw_spin_row_set_value(app->seconds, app->saved_seconds);
+            adw_spin_row_set_value(app->password_length,
+                                   app->saved_length == 0
+                                       ? LENGTH_NOT_SET : app->saved_length);
+            adw_combo_row_set_selected(app->pin_method,
+                                       app->saved_pin_bits ? PIN_HAS_BITS
+                                                           : PIN_IS_SHORT);
             app->updating = false;
         }
-        g_variant_unref(seconds);
     }
+    g_clear_pointer(&seconds, g_variant_unref);
+    g_clear_pointer(&length, g_variant_unref);
     const bool new_keys =
         keep_value(&app->keys, service_value(app, "Keys", GUARDIAN_KEYS_TYPE));
     const bool new_devices = keep_value(
@@ -389,6 +437,7 @@ static void refresh(struct app *app)
             close_editor(group);
         }
     }
+    show_recovery(app);
     show_status(app);
     update_controls(app);
 }
@@ -404,6 +453,12 @@ static void show_error(struct app *app, GError *error)
         text = _("The change was not authorized.");
     } else if (g_strcmp0(name, GUARDIAN_ERROR_WRONG_PIN) == 0) {
         text = _("The PIN is wrong.");
+    } else if (g_strcmp0(name, GUARDIAN_ERROR_LONG_PIN) == 0) {
+        text = _("The PIN is as long as a password. Choose check bits, or leave "
+                 "the PIN empty.");
+    } else if (g_strcmp0(name, GUARDIAN_ERROR_UNKNOWN_LENGTH) == 0) {
+        text = _("Set the minimum password length first, or leave the PIN "
+                 "empty.");
     }
     adw_toast_overlay_add_toast(app->toasts, adw_toast_new(text));
     g_free(name);
@@ -459,6 +514,14 @@ static void on_save(struct app *app)
     if (chosen_seconds(app) != app->saved_seconds) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
                               g_variant_new_uint32(chosen_seconds(app)));
+    }
+    if (chosen_length(app) != app->saved_length) {
+        g_variant_builder_add(&changes, "{sv}", "PasswordLength",
+                              g_variant_new_uint32(chosen_length(app)));
+    }
+    if (chosen_pin_bits(app) != app->saved_pin_bits) {
+        g_variant_builder_add(&changes, "{sv}", "PinBits",
+                              g_variant_new_boolean(chosen_pin_bits(app)));
     }
     call_service(app, "Change", g_variant_new("(a{sv})", &changes));
 }
@@ -777,6 +840,54 @@ static GtkWidget *build_keys_group(struct key_group *group,
     return widget;
 }
 
+static gboolean on_show_length(AdwSpinRow *row, gpointer data)
+{
+    (void)data;
+    if ((int)adw_spin_row_get_value(row) != LENGTH_NOT_SET) {
+        return FALSE;
+    }
+    gtk_editable_set_text(GTK_EDITABLE(row), "");
+    return TRUE;
+}
+
+/* How the login will tell a PIN from a password. */
+static void add_pin_settings(struct app *app, AdwPreferencesGroup *group)
+{
+    const char *const methods[] = {
+        [PIN_IS_SHORT] = _("Short length"),
+        [PIN_HAS_BITS] = _("Check bits"),
+        NULL
+    };
+    GtkStringList *list = gtk_string_list_new(methods);
+
+    app->pin_method = ADW_COMBO_ROW(adw_combo_row_new());
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(app->pin_method),
+                                  _("Recognize a PIN by"));
+    adw_action_row_set_subtitle(
+        ADW_ACTION_ROW(app->pin_method),
+        _("Check bits also work for long PINs, but reveal a little of the PIN. "
+          "Applies to new keys."));
+    adw_combo_row_set_model(app->pin_method, G_LIST_MODEL(list));
+    g_object_unref(list);
+    app->password_length = ADW_SPIN_ROW(
+        adw_spin_row_new_with_range(LENGTH_NOT_SET, LENGTH_MAX, 1));
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(app->password_length),
+                                  _("Minimum password length"));
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(app->password_length),
+                                _("A PIN must be shorter than this"));
+    g_signal_connect(app->password_length, "output",
+                     G_CALLBACK(on_show_length), NULL);
+    g_signal_connect_swapped(app->pin_method, "notify::selected",
+                             G_CALLBACK(on_edited), app);
+    g_signal_connect_swapped(app->password_length, "notify::value",
+                             G_CALLBACK(on_edited), app);
+    /* The rows end up above the list of keys. */
+    gtk_widget_set_margin_top(
+        gtk_widget_get_parent(GTK_WIDGET(app->groups[SECURITY_KEYS].list)), 12);
+    adw_preferences_group_add(group, GTK_WIDGET(app->pin_method));
+    adw_preferences_group_add(group, GTK_WIDGET(app->password_length));
+}
+
 static void add_key_groups(struct app *app, AdwPreferencesPage *page)
 {
     const struct key_texts memory = {
@@ -798,6 +909,8 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
         &app->groups[MEMORY_KEYS], &memory)));
     adw_preferences_page_add(page, ADW_PREFERENCES_GROUP(build_keys_group(
         &app->groups[SECURITY_KEYS], &security)));
+    add_pin_settings(
+        app, ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group));
 }
 
 static void build_window(struct app *app, GtkApplication *application)
@@ -822,6 +935,8 @@ static void build_window(struct app *app, GtkApplication *application)
     adw_preferences_page_add(groups,
                              ADW_PREFERENCES_GROUP(build_lock_group(app)));
     add_key_groups(app, groups);
+    adw_preferences_page_add(groups, ADW_PREFERENCES_GROUP(
+        guardian_recovery_build(&app->recovery, app->toasts)));
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),

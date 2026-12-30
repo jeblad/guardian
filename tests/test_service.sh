@@ -64,6 +64,18 @@ refused set hard-lock-seconds 61
     || fail "unknown setting accepted"
 expect status "hard locking: 1"
 
+# A recovery code is not valid until the user has confirmed that it is stored.
+expect status "There is no recovery code."
+! $ctl new-recovery-code </dev/null >/dev/null 2>&1 || fail "unconfirmed code"
+lacks status "valid recovery code"
+code=$(echo | $ctl new-recovery-code 2>/dev/null)
+expect status "There is a valid recovery code."
+! grep -rq "$code" "$state" "$dir/log" || fail "the recovery code was stored"
+! gdbus call --session --dest io.github.jeblad.Guardian \
+    --object-path /io/github/jeblad/Guardian \
+    --method io.github.jeblad.Guardian.ConfirmRecoveryCode "$code" \
+    >/dev/null 2>&1 || fail "another program confirmed a code"
+
 # Registration. Only listed drives can be used, and only once.
 refused add "$away" Somewhere
 refused add "$usb/blue" ""
@@ -123,6 +135,16 @@ grep "'Devices'" "$dir/signals" | grep -q "$fido/two" || fail "device not announ
 $ctl add "$fido/one" Plain
 expect status "Plain  SIM  Connected"
 expect status "Connected  Presence"
+
+# A PIN is refused if it could be taken for a password.
+$ctl set password-length 0
+expect status "until the minimum password length is set"
+! echo 1234 | $ctl --pin add "$fido/two" Pin 2>"$dir/error" || fail "no limit"
+grep -q "Set the minimum password length" "$dir/error" || fail "no limit reported"
+refused set password-length 4
+$ctl set password-length 5
+! echo 12345 | $ctl --pin add "$fido/two" Pin 2>"$dir/error" || fail "long PIN"
+grep -q "as long as a password" "$dir/error" || fail "long PIN not reported"
 ! echo 9999 | $ctl --pin add "$fido/two" Pin 2>"$dir/error" \
     || fail "wrong PIN accepted"
 grep -q "PIN is wrong" "$dir/error" || fail "wrong PIN not reported"
@@ -132,6 +154,16 @@ echo 1234 | $ctl --pin add "$fido/two" Pin
 expect status "Pin  SIM  Connected  Verification"
 expect status "A key is connected."
 ! grep -rq 1234 "$state" "$dir/log" || fail "the PIN was stored"
+
+# Check bits are only made when the user has chosen them.
+! grep -rq pin-salt "$state" || fail "unwanted check bits"
+$ctl remove "$(id_of Pin)"
+$ctl set recognize-pin bits
+expect status "recognized by check bits"
+expect devices "$fido/two"
+echo 1234 | $ctl --pin add "$fido/two" Pin
+expect status "Pin  SIM  Connected  Verification"
+grep -rq pin-salt "$state/security-keys" || fail "no check bits"
 
 # Kinds that are not used do not count.
 $ctl set security-keys no
@@ -162,3 +194,5 @@ expect status "turned off"
 expect status "hard locking: 1"
 expect status "Blue"
 expect status "Pin  SIM  Connected  Verification"
+expect status "There is a valid recovery code."
+expect status "recognized by check bits"

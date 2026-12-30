@@ -29,7 +29,19 @@ A session can only be started or unlocked with one of the following strong facto
 * **Security key without a PIN:** The key and a touch (user presence) + the password of the user's account.
 * **Memory key:** An enrolled USB memory stick (section 2.2) + the password of the user's account.
 * **Account password:** It is checked by the system (PAM). Guardian never stores the password or a hash of it, so a changed password takes effect at once. It is never sufficient without a key.
-* **Fallback:** PUK code (>20 characters with high entropy, stored using a memory-hard KDF such as Argon2id, and protected by strict rate limiting).
+* **Fallback:** PUK code, called *recovery code* in the user interface (25 characters with 125 bits of entropy, stored using a memory-hard KDF such as Argon2id, and protected by strict rate limiting).
+  * It is made by the service and shown once. A new code becomes valid when the user confirms that it is stored, and the old one is valid until then.
+
+The login uses the existing dialog with one text field. What the text means depends on what is connected, checked in this order:
+1. **It has the form of a recovery code:** It is tried as one, whatever is connected. This also helps a user with a blocked key or a forgotten PIN.
+2. **A security key registered with its PIN is connected, and the text is recognized as its PIN:** It is sent to the key.
+3. **Any other key is connected:** It is the account password. If a security key is used, it must also be touched.
+4. **Otherwise** the login is refused.
+
+A password must not be sent to a security key, since the key blocks itself after eight wrong PINs in a row. The prompt therefore says what is expected, and Guardian stops sending PINs while the user still has attempts left. In addition, the user chooses how a PIN is recognized. The choice is remembered for each key when it is registered:
+* **Short length** (default): The PIN is shorter than the minimum password length. A PIN that is too long is refused at registration. The minimum length is suggested from pwquality if its PAM module, which enforces it, is installed; otherwise the user must enter it. Passwords that are older than the limit, or set by root, may still be shorter.
+* **Check bits:** Four bits of a slow, salted hash of the PIN are stored. This also works for long PINs. About 1 of 16 other texts is mistaken for the PIN. A thief who can read the state can rule out 15 of 16 PINs, which matters for a short PIN and hardly for a long one.
+* **Delay after errors:** After three errors, the delay is doubled for each new one, from 2 seconds to 15 minutes. The count is stored, so that a restart does not reset it. Texts that are ruled out by the check bits count as errors. Correct recovery codes are not delayed.
 
 Neither a camera nor a key is required:
 

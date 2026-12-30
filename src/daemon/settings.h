@@ -19,6 +19,11 @@ struct guardian_settings {
     /* The time before hard locking, which happens almost at once when there is
      * good reason to believe that the user has left. */
     uint32_t hard_lock_seconds;
+    /* How to recognize the PIN of keys that are registered from now on: by check
+     * bits, or by being shorter than a password. */
+    bool pin_bits;
+    /* The minimum length of a password, or 0 if it is not known. */
+    uint32_t password_length;
 };
 
 void guardian_settings_defaults(struct guardian_settings *settings);
@@ -26,6 +31,9 @@ void guardian_settings_defaults(struct guardian_settings *settings);
 /* The value comes from outside the service, and is checked here. */
 bool guardian_settings_set_hard_lock_seconds(struct guardian_settings *settings,
                                              uint32_t seconds);
+
+bool guardian_settings_set_password_length(struct guardian_settings *settings,
+                                           uint32_t length);
 
 /* A missing file gives the defaults. Fails if the file is damaged, has invalid
  * values, or can be accessed by others. */

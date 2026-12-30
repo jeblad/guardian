@@ -4,6 +4,7 @@
 #include "daemon/settings.h"
 
 #include "daemon/files.h"
+#include "daemon/pin.h"
 
 #define GROUP "guardian"
 
@@ -12,7 +13,8 @@ void guardian_settings_defaults(struct guardian_settings *settings)
     *settings = (struct guardian_settings){
         .memory_keys = true,
         .security_keys = true,
-        .hard_lock_seconds = GUARDIAN_HARD_LOCK_DEFAULT
+        .hard_lock_seconds = GUARDIAN_HARD_LOCK_DEFAULT,
+        .password_length = guardian_password_length()
     };
 }
 
@@ -24,6 +26,35 @@ bool guardian_settings_set_hard_lock_seconds(struct guardian_settings *settings,
     }
     settings->hard_lock_seconds = seconds;
     return true;
+}
+
+bool guardian_settings_set_password_length(struct guardian_settings *settings,
+                                           uint32_t length)
+{
+    if (length != 0 && (length < GUARDIAN_PASSWORD_LENGTH_MIN
+                        || length > GUARDIAN_PASSWORD_LENGTH_MAX)) {
+        return false;
+    }
+    settings->password_length = length;
+    return true;
+}
+
+static bool load_password_length(GKeyFile *file,
+                                 struct guardian_settings *settings)
+{
+    GError *error = NULL;
+
+    if (!g_key_file_has_key(file, GROUP, "password-length", NULL)) {
+        return true;
+    }
+    const guint64 length =
+        g_key_file_get_uint64(file, GROUP, "password-length", &error);
+    if (error != NULL) {
+        g_error_free(error);
+        return false;
+    }
+    return length <= UINT32_MAX
+        && guardian_settings_set_password_length(settings, (uint32_t)length);
 }
 
 /* A missing value keeps the default, so that new settings can be added. */
@@ -55,7 +86,9 @@ bool guardian_settings_load(const char *path,
         return missing;
     }
     bool ok = load_boolean(file, "memory-keys", &settings->memory_keys)
-        && load_boolean(file, "security-keys", &settings->security_keys);
+        && load_boolean(file, "security-keys", &settings->security_keys)
+        && load_boolean(file, "pin-bits", &settings->pin_bits)
+        && load_password_length(file, settings);
     const guint64 seconds =
         g_key_file_get_uint64(file, GROUP, "hard-lock-seconds", &error);
     ok = ok && error == NULL && seconds <= UINT32_MAX
@@ -75,6 +108,9 @@ bool guardian_settings_save(const char *path,
                            settings->security_keys);
     g_key_file_set_uint64(file, GROUP, "hard-lock-seconds",
                           settings->hard_lock_seconds);
+    g_key_file_set_boolean(file, GROUP, "pin-bits", settings->pin_bits);
+    g_key_file_set_uint64(file, GROUP, "password-length",
+                          settings->password_length);
     const bool ok = guardian_save_private(path, file);
     g_key_file_free(file);
     return ok;

@@ -9,6 +9,8 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+#include "daemon/pin.h"
+
 #define GUARDIAN_KEY_ID_SIZE 17U /* 16 hexadecimal digits */
 #define GUARDIAN_KEY_NAME_SIZE 129U
 #define GUARDIAN_KEY_DETAIL_SIZE 97U
@@ -33,6 +35,9 @@ struct guardian_key {
     GBytes *credential;
     uint8_t public_key[GUARDIAN_PUBLIC_KEY_SIZE];
     bool pin; /* The PIN was used when the key was registered. */
+    /* How to recognize the PIN: by the check bits, or by being short. */
+    bool has_pin_bits;
+    struct guardian_pin_bits pin_bits;
 
     /* Not stored. */
     bool connected;

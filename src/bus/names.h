@@ -11,6 +11,11 @@
 
 #define GUARDIAN_ERROR_INVALID "io.github.jeblad.Guardian.Error.Invalid"
 #define GUARDIAN_ERROR_WRONG_PIN "io.github.jeblad.Guardian.Error.WrongPin"
+/* The PIN cannot be told from a password: it is too long, or the minimum length
+ * of a password is not known. */
+#define GUARDIAN_ERROR_LONG_PIN "io.github.jeblad.Guardian.Error.LongPin"
+#define GUARDIAN_ERROR_UNKNOWN_LENGTH \
+    "io.github.jeblad.Guardian.Error.UnknownLength"
 #define GUARDIAN_ERROR_NOT_AUTHORIZED \
     "io.github.jeblad.Guardian.Error.NotAuthorized"
 #define GUARDIAN_ERROR_FAILED "io.github.jeblad.Guardian.Error.Failed"

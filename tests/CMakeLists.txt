@@ -20,6 +20,16 @@ target_compile_definitions(test_settings PRIVATE _GNU_SOURCE)
 target_link_libraries(test_settings PRIVATE guardian_settings guardian_hardening)
 add_test(NAME settings COMMAND test_settings)
 
+add_executable(test_recovery test_recovery.c)
+target_compile_definitions(test_recovery PRIVATE _GNU_SOURCE)
+target_link_libraries(test_recovery PRIVATE guardian_settings guardian_hardening)
+add_test(NAME recovery COMMAND test_recovery)
+
+add_executable(test_pin test_pin.c)
+target_compile_definitions(test_pin PRIVATE _GNU_SOURCE)
+target_link_libraries(test_pin PRIVATE guardian_settings guardian_hardening)
+add_test(NAME pin COMMAND test_pin)
+
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
 add_test(NAME service COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
   sh "${CMAKE_CURRENT_SOURCE_DIR}/test_service.sh"

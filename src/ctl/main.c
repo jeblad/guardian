@@ -34,6 +34,12 @@ static void print_error(GError *error)
         g_printerr("%s\n", _("The service could not save the change."));
     } else if (g_strcmp0(name, GUARDIAN_ERROR_WRONG_PIN) == 0) {
         g_printerr("%s\n", _("The PIN is wrong."));
+    } else if (g_strcmp0(name, GUARDIAN_ERROR_LONG_PIN) == 0) {
+        g_printerr("%s\n", _("The PIN is as long as a password. Recognize PINs "
+                             "by check bits, or register without the PIN."));
+    } else if (g_strcmp0(name, GUARDIAN_ERROR_UNKNOWN_LENGTH) == 0) {
+        g_printerr("%s\n", _("Set the minimum password length first, or register "
+                             "without the PIN."));
     } else if (g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_SERVICE_UNKNOWN)
                || g_error_matches(error, G_DBUS_ERROR,
                                   G_DBUS_ERROR_NAME_HAS_NO_OWNER)) {
@@ -108,6 +114,9 @@ static int show_status(GDBusConnection *bus)
 {
     gboolean memory = FALSE, security = FALSE, present = FALSE, armed = FALSE, dry_run = FALSE;
     guint32 seconds = 0;
+    gint64 recovery = 0;
+    guint32 password_length = 0;
+    gboolean pin_bits = FALSE;
     GVariant *values = get_all(bus);
 
     if (values == NULL) {
@@ -119,6 +128,9 @@ static int show_status(GDBusConnection *bus)
     g_variant_lookup(values, "Armed", "b", &armed);
     g_variant_lookup(values, "DryRun", "b", &dry_run);
     g_variant_lookup(values, "HardLockSeconds", "u", &seconds);
+    g_variant_lookup(values, "PinBits", "b", &pin_bits);
+    g_variant_lookup(values, "PasswordLength", "u", &password_length);
+    g_variant_lookup(values, "RecoveryCreated", "x", &recovery);
 
     if (!memory && !security) {
         g_print("%s\n", _("All keys are turned off."));
@@ -134,6 +146,17 @@ static int show_status(GDBusConnection *bus)
         g_print("%s\n", _("This is a dry run. The screen is never locked."));
     }
     g_print(_("Seconds before hard locking: %u\n"), seconds);
+    if (pin_bits) {
+        g_print("%s\n", _("PINs are recognized by check bits."));
+    } else if (password_length > 0) {
+        g_print(_("PINs are recognized by being shorter than %u characters.\n"),
+                password_length);
+    } else {
+        g_print("%s\n", _("PINs cannot be used until the minimum password "
+                          "length is set."));
+    }
+    g_print("%s\n", recovery > 0 ? _("There is a valid recovery code.")
+                                 : _("There is no recovery code."));
     g_print("%s\n", memory ? _("Memory keys:") : _("Memory keys (not used):"));
     show_keys(values, GUARDIAN_KIND_MEMORY);
     g_print("%s\n",
@@ -171,7 +194,16 @@ static GVariant *setting(const char *name, const char *text)
     GVariantBuilder changes;
 
     g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    if (g_str_equal(name, "hard-lock-seconds")
+    if (g_str_equal(name, "password-length")
+        && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
+                                      NULL)) {
+        g_variant_builder_add(&changes, "{sv}", "PasswordLength",
+                              g_variant_new_uint32((guint32)number));
+    } else if (g_str_equal(name, "recognize-pin")
+               && (g_str_equal(text, "length") || g_str_equal(text, "bits"))) {
+        g_variant_builder_add(&changes, "{sv}", "PinBits",
+                              g_variant_new_boolean(g_str_equal(text, "bits")));
+    } else if (g_str_equal(name, "hard-lock-seconds")
         && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
                                       NULL)) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
@@ -249,6 +281,32 @@ static int add_key(GDBusConnection *bus, const char *path, const char *name,
     return status;
 }
 
+/* The code is shown only once, and becomes valid when the user has confirmed that
+ * it is stored. */
+static int renew_recovery_code(GDBusConnection *bus)
+{
+    char answer[8];
+    const char *code = NULL;
+    int status = EXIT_FAILURE;
+    GVariant *reply = call(bus, GUARDIAN_BUS_INTERFACE, "NewRecoveryCode", NULL,
+                           G_VARIANT_TYPE("(s)"));
+
+    if (reply == NULL) {
+        return EXIT_FAILURE;
+    }
+    g_variant_get(reply, "(&s)", &code);
+    g_print("%s\n", code);
+    g_printerr("%s", _("Store the code in a safe place, and press Return to "
+                       "make it valid. "));
+    if (fgets(answer, sizeof answer, stdin) != NULL) {
+        status = change(bus, "ConfirmRecoveryCode", g_variant_new("(s)", code));
+    } else {
+        g_printerr("%s\n", _("The new code is not valid."));
+    }
+    g_variant_unref(reply);
+    return status;
+}
+
 static bool valid_command(int count, char **words)
 {
     for (int i = 0; i < count; i++) {
@@ -257,7 +315,8 @@ static bool valid_command(int count, char **words)
         }
     }
     return (count == 1 && (g_str_equal(words[0], "status")
-                           || g_str_equal(words[0], "devices")))
+                           || g_str_equal(words[0], "devices")
+                           || g_str_equal(words[0], "new-recovery-code")))
         || (count == 2 && g_str_equal(words[0], "remove"))
         || (count == 3 && (g_str_equal(words[0], "set")
                            || g_str_equal(words[0], "add")
@@ -271,6 +330,9 @@ static int run(GDBusConnection *bus, char **words, bool use_pin)
     }
     if (g_str_equal(words[0], "devices")) {
         return show_devices(bus);
+    }
+    if (g_str_equal(words[0], "new-recovery-code")) {
+        return renew_recovery_code(bus);
     }
     if (g_str_equal(words[0], "set")) {
         return change(bus, "Change", setting(words[1], words[2]));
@@ -310,9 +372,12 @@ int main(int argc, char **argv)
         "  add DEVICE NAME\n"
         "  rename ID NAME\n"
         "  remove ID\n"
+        "  new-recovery-code\n"
         "  set memory-keys yes|no\n"
         "  set security-keys yes|no\n"
-        "  set hard-lock-seconds SECONDS");
+        "  set hard-lock-seconds SECONDS\n"
+        "  set recognize-pin length|bits\n"
+        "  set password-length LENGTH");
     g_option_context_add_main_entries(context, options, GUARDIAN_TEXT_DOMAIN);
     const bool parsed = g_option_context_parse(context, &argc, &argv, &error);
     g_option_context_free(context);

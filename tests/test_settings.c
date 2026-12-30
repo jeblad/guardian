@@ -59,6 +59,18 @@ int main(void)
     write_file("[guardian]\nmemory-keys=perhaps\nhard-lock-seconds=7\n");
     CHECK(!guardian_settings_load("settings", &loaded));
 
+    write_file("[guardian]\nhard-lock-seconds=7\npassword-length=4\n");
+    CHECK(!guardian_settings_load("settings", &loaded));
+
+    /* The limit for a PIN, where 0 means that it is not known. */
+    CHECK(!guardian_settings_set_password_length(&settings, 4));
+    CHECK(!guardian_settings_set_password_length(&settings, 65));
+    CHECK(guardian_settings_set_password_length(&settings, 0));
+    settings.pin_bits = true;
+    CHECK(unlink("settings") == 0 && guardian_settings_save("settings", &settings));
+    CHECK(guardian_settings_load("settings", &loaded));
+    CHECK(loaded.password_length == 0 && loaded.pin_bits);
+
     /* A file from before security keys existed. */
     write_file("[guardian]\nmemory-keys=false\nhard-lock-seconds=7\n");
     CHECK(guardian_settings_load("settings", &loaded));

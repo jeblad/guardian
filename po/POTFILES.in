@@ -1,5 +1,6 @@
 src/agent/main.c
 src/app/main.c
+src/app/recovery.c
 src/ctl/main.c
 src/daemon/main.c
 src/daemon/monitor.c

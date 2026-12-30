@@ -55,6 +55,10 @@ bool guardian_security_update(struct guardian_security_devices *devices,
                               const struct guardian_keys *keys);
 void guardian_security_free(struct guardian_security_devices *devices);
 
+/* The key is no longer registered, so its device can be registered again. */
+void guardian_security_forget(struct guardian_security_devices *devices,
+                              const char *key_id);
+
 struct guardian_security_device *
 guardian_security_find(const struct guardian_security_devices *devices,
                        const char *path);

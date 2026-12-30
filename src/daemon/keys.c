@@ -111,6 +111,41 @@ char *guardian_key_file_name(const char *id)
     return g_strdup_printf("guardian-%s.key", id);
 }
 
+static bool load_pin(GKeyFile *file, struct guardian_key *key)
+{
+    gsize size = 0;
+    bool ok = false;
+
+    key->pin = g_key_file_get_boolean(file, GROUP, "pin", NULL);
+    char *text = g_key_file_get_string(file, GROUP, "pin-salt", NULL);
+    if (text == NULL) {
+        return true;
+    }
+    guchar *salt = g_base64_decode(text, &size);
+    const guint64 bits = g_key_file_get_uint64(file, GROUP, "pin-bits", NULL);
+    if (size == sizeof key->pin_bits.salt && bits < 16) {
+        memcpy(key->pin_bits.salt, salt, size);
+        key->pin_bits.bits = (uint8_t)bits;
+        key->has_pin_bits = true;
+        ok = true;
+    }
+    g_free(salt);
+    g_free(text);
+    return ok;
+}
+
+static void save_pin(GKeyFile *file, const struct guardian_key *key)
+{
+    g_key_file_set_boolean(file, GROUP, "pin", key->pin);
+    if (key->has_pin_bits) {
+        char *salt =
+            g_base64_encode(key->pin_bits.salt, sizeof key->pin_bits.salt);
+        g_key_file_set_string(file, GROUP, "pin-salt", salt);
+        g_key_file_set_uint64(file, GROUP, "pin-bits", key->pin_bits.bits);
+        g_free(salt);
+    }
+}
+
 /* What is needed to recognize a security key. */
 static bool load_credential(GKeyFile *file, struct guardian_key *key)
 {
@@ -127,7 +162,7 @@ static bool load_credential(GKeyFile *file, struct guardian_key *key)
         if (ok) {
             key->credential = g_bytes_new(id_bytes, id_size);
             memcpy(key->public_key, public_bytes, public_size);
-            key->pin = g_key_file_get_boolean(file, GROUP, "pin", NULL);
+            ok = load_pin(file, key);
         }
         g_free(id_bytes);
         g_free(public_bytes);
@@ -147,7 +182,7 @@ static void save_credential(GKeyFile *file, const struct guardian_key *key)
 
     g_key_file_set_string(file, GROUP, "credential", id);
     g_key_file_set_string(file, GROUP, "public-key", public_key);
-    g_key_file_set_boolean(file, GROUP, "pin", key->pin);
+    save_pin(file, key);
     g_free(id);
     g_free(public_key);
 }
