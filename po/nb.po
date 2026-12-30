@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 03:47+0100\n"
+"POT-Creation-Date: 2026-12-30 03:57+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -29,7 +29,7 @@ msgstr ""
 msgid "A key is still connected"
 msgstr "En nøkkel er fortsatt tilkoblet"
 
-#: src/agent/main.c:166 src/app/main.c:969 src/ctl/main.c:355
+#: src/agent/main.c:166 src/app/main.c:990 src/ctl/main.c:355
 msgid "Use a service started with --session-bus"
 msgstr "Bruk en tjeneste som er startet med --session-bus"
 
@@ -37,97 +37,107 @@ msgstr "Bruk en tjeneste som er startet med --session-bus"
 msgid "Could not restrict the process. Stopping.\n"
 msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 
-#: src/app/main.c:226 src/ctl/main.c:46
+#: src/app/main.c:241 src/ctl/main.c:46
 msgid "The Guardian service is not running."
 msgstr "Guardian-tjenesten kjører ikke."
 
-#: src/app/main.c:229 src/ctl/main.c:136
+#: src/app/main.c:243
+msgid "The Guardian service must be restarted."
+msgstr "Guardian-tjenesten må startes på nytt."
+
+#: src/app/main.c:244
+msgid "It is an older version than this application."
+msgstr "Den er en eldre versjon enn dette programmet."
+
+#: src/app/main.c:247 src/ctl/main.c:136
 msgid "All keys are turned off."
 msgstr "Alle nøkler er slått av."
 
-#: src/app/main.c:231 src/ctl/main.c:138
+#: src/app/main.c:249 src/ctl/main.c:138
 msgid "A key is connected."
 msgstr "En nøkkel er tilkoblet."
 
-#: src/app/main.c:233 src/ctl/main.c:140
+#: src/app/main.c:251 src/ctl/main.c:140
 msgid "The key is gone. The screen is about to be locked."
 msgstr "Nøkkelen er borte. Skjermen låses snart."
 
-#: src/app/main.c:235
+#: src/app/main.c:253
 msgid "Waiting for a key."
 msgstr "Venter på en nøkkel."
 
-#: src/app/main.c:236
+#: src/app/main.c:254
 msgid "The screen is not locked until a key has been connected."
 msgstr "Skjermen låses ikke før en nøkkel har vært tilkoblet."
 
-#: src/app/main.c:239 src/ctl/main.c:146
+#: src/app/main.c:257 src/ctl/main.c:146
 msgid "This is a dry run. The screen is never locked."
 msgstr "Dette er en prøvekjøring. Skjermen låses aldri."
 
-#: src/app/main.c:259
+#: src/app/main.c:277
 msgid "Name of the key"
 msgstr "Navn på nøkkelen"
 
-#: src/app/main.c:259
+#: src/app/main.c:277
 msgid "Name of the new key"
 msgstr "Navn på den nye nøkkelen"
 
-#: src/app/main.c:287 src/ctl/main.c:101
+#: src/app/main.c:305 src/ctl/main.c:101
 msgid "Connected"
 msgstr "Tilkoblet"
 
-#: src/app/main.c:291
+#: src/app/main.c:309
 #, c-format
 msgid "Last used %s"
 msgstr "Sist brukt %s"
 
-#: src/app/main.c:338 src/ctl/main.c:103
+#: src/app/main.c:356 src/ctl/main.c:103
 msgid "Verification"
 msgstr "Verifisering"
 
-#: src/app/main.c:339 src/ctl/main.c:104
+#: src/app/main.c:357 src/ctl/main.c:104
 msgid "Presence"
 msgstr "Tilstedeværelse"
 
-#: src/app/main.c:448
+#: src/app/main.c:466
 msgid "The change could not be saved."
 msgstr "Endringen kunne ikke lagres."
 
-#: src/app/main.c:451 src/ctl/main.c:30 src/ctl/main.c:228
+#: src/app/main.c:469 src/ctl/main.c:30 src/ctl/main.c:228
 msgid "The value is not valid."
 msgstr "Verdien er ikke gyldig."
 
-#: src/app/main.c:453 src/app/recovery.c:143 src/ctl/main.c:32
+#: src/app/main.c:471 src/app/recovery.c:146 src/ctl/main.c:32
 msgid "The change was not authorized."
 msgstr "Endringen ble ikke godkjent."
 
-#: src/app/main.c:455 src/ctl/main.c:36
+#: src/app/main.c:473 src/ctl/main.c:36
 msgid "The PIN is wrong."
 msgstr "PIN-en er feil."
 
-#: src/app/main.c:457
+#: src/app/main.c:475
 msgid ""
 "The PIN is as long as a password. Choose check bits, or leave the PIN empty."
-msgstr "PIN-en er like lang som et passord. Velg kontrollbiter, eller la PIN-en stå tom."
+msgstr ""
+"PIN-en er like lang som et passord. Velg kontrollbiter, eller la PIN-en stå "
+"tom."
 
-#: src/app/main.c:460
+#: src/app/main.c:478
 msgid "Set the minimum password length first, or leave the PIN empty."
 msgstr "Sett minste passordlengde først, eller la PIN-en stå tom."
 
-#: src/app/main.c:481
+#: src/app/main.c:499
 msgid "Saved"
 msgstr "Lagret"
 
-#: src/app/main.c:532
+#: src/app/main.c:550
 msgid "Touch the security key when it blinks"
 msgstr "Berør sikkerhetsnøkkelen når den blinker"
 
-#: src/app/main.c:564
+#: src/app/main.c:582
 msgid "Could not ask for the PIN."
 msgstr "Kunne ikke spørre om PIN-en."
 
-#: src/app/main.c:611
+#: src/app/main.c:629
 #, c-format
 msgid ""
 "Enter the PIN of “%s”. Leave it empty to register the key with presence only."
@@ -135,97 +145,99 @@ msgstr ""
 "Skriv inn PIN-en til «%s». La feltet stå tomt for å registrere nøkkelen bare "
 "med tilstedeværelse."
 
-#: src/app/main.c:614
+#: src/app/main.c:632
 msgid "PIN of the security key"
 msgstr "PIN til sikkerhetsnøkkelen"
 
-#: src/app/main.c:616
+#: src/app/main.c:634
 msgid "Register"
 msgstr "Registrer"
 
-#: src/app/main.c:617 src/app/recovery.c:118
+#: src/app/main.c:635 src/app/recovery.c:121
 msgid "Cancel"
 msgstr "Avbryt"
 
-#: src/app/main.c:751
+#: src/app/main.c:769
 msgid "Screen lock"
 msgstr "Skjermlås"
 
-#: src/app/main.c:755
+#: src/app/main.c:773
 msgid "Seconds before hard locking"
 msgstr "Sekunder før hard låsing"
 
-#: src/app/main.c:758
+#: src/app/main.c:776
 msgid "Time to come back when Guardian believes that you have left"
 msgstr "Tid til å komme tilbake når Guardian tror at du har gått"
 
-#: src/app/main.c:772
+#: src/app/main.c:790
 msgid "Remove the key"
 msgstr "Fjern nøkkelen"
 
-#: src/app/main.c:857
+#: src/app/main.c:875
 msgid "Short length"
 msgstr "Kort lengde"
 
-#: src/app/main.c:858
+#: src/app/main.c:876
 msgid "Check bits"
 msgstr "Kontrollbiter"
 
-#: src/app/main.c:865
+#: src/app/main.c:883
 msgid "Recognize a PIN by"
 msgstr "Kjenn igjen en PIN på"
 
-#: src/app/main.c:868
+#: src/app/main.c:886
 msgid ""
 "Check bits also work for long PINs, but reveal a little of the PIN. Applies "
 "to new keys."
-msgstr "Kontrollbiter virker også for lange PIN-er, men røper litt av PIN-en. Gjelder nye nøkler."
+msgstr ""
+"Kontrollbiter virker også for lange PIN-er, men røper litt av PIN-en. "
+"Gjelder nye nøkler."
 
-#: src/app/main.c:875
+#: src/app/main.c:893
 msgid "Minimum password length"
 msgstr "Minste passordlengde"
 
-#: src/app/main.c:877
+#: src/app/main.c:895
 msgid "A PIN must be shorter than this"
 msgstr "En PIN må være kortere enn dette"
 
-#: src/app/main.c:891
+#: src/app/main.c:912
 msgid "Memory keys"
 msgstr "Minnenøkler"
 
-#: src/app/main.c:891
+#: src/app/main.c:912
 msgid "Memory sticks that you carry with you"
 msgstr "Minnepinner som du har med deg"
 
-#: src/app/main.c:892
+#: src/app/main.c:913
 msgid "Use memory keys"
 msgstr "Bruk minnenøkler"
 
-#: src/app/main.c:892
+#: src/app/main.c:913
 msgid "Add a memory key"
 msgstr "Legg til en minnenøkkel"
 
-#: src/app/main.c:895
+#: src/app/main.c:916
 msgid "Security keys"
 msgstr "Sikkerhetsnøkler"
 
-#: src/app/main.c:895
+#: src/app/main.c:916
 msgid "FIDO2 and U2F keys that you carry with you"
 msgstr "FIDO2- og U2F-nøkler som du har med deg"
 
-#: src/app/main.c:896
+#: src/app/main.c:917
 msgid "Use security keys"
 msgstr "Bruk sikkerhetsnøkler"
 
-#: src/app/main.c:896
+#: src/app/main.c:917
 msgid "Add a security key"
 msgstr "Legg til en sikkerhetsnøkkel"
 
-#: src/app/main.c:925
+#: src/app/main.c:946
 msgid "The settings have been changed and must be saved."
 msgstr "Innstillingene er endret og må lagres."
 
-#: src/app/main.c:926
+#: src/app/main.c:947
 msgid "_Save"
 msgstr "_Lagre"
 
@@ -246,39 +258,43 @@ msgstr "Den nye gjenopprettingskoden er gyldig."
 msgid "The new code is not valid. Make another one."
 msgstr "Den nye koden er ikke gyldig. Lag en ny."
 
-#: src/app/recovery.c:102
+#: src/app/recovery.c:105
 msgid "New Recovery Code"
 msgstr "Ny gjenopprettingskode"
 
-#: src/app/recovery.c:103
+#: src/app/recovery.c:106
 msgid ""
 "Write down the code, or copy it to a safe place away from this machine. It "
 "is only shown now."
-msgstr "Skriv ned koden, eller kopier den til et trygt sted utenfor denne maskinen. Den vises bare nå."
+msgstr ""
+"Skriv ned koden, eller kopier den til et trygt sted utenfor denne maskinen. "
+"Den vises bare nå."
 
-#: src/app/recovery.c:111
+#: src/app/recovery.c:114
 msgid "Copy the code"
 msgstr "Kopier koden"
 
-#: src/app/recovery.c:119
+#: src/app/recovery.c:122
 msgid "I Have Stored It"
 msgstr "Jeg har lagret den"
 
-#: src/app/recovery.c:144
+#: src/app/recovery.c:147
 msgid "Could not make a new recovery code."
 msgstr "Kunne ikke lage en ny gjenopprettingskode."
 
-#: src/app/recovery.c:166 src/app/recovery.c:172
+#: src/app/recovery.c:169 src/app/recovery.c:175
 msgid "Recovery code"
 msgstr "Gjenopprettingskode"
 
-#: src/app/recovery.c:169
+#: src/app/recovery.c:172
 msgid ""
 "For when your keys are lost. It cannot be used yet, since Guardian does not "
 "handle the login."
-msgstr "Til bruk når nøklene er borte. Den kan ikke brukes ennå, siden Guardian ikke styrer innloggingen."
+msgstr ""
+"Til bruk når nøklene er borte. Den kan ikke brukes ennå, siden Guardian ikke "
+"styrer innloggingen."
 
-#: src/app/recovery.c:173
+#: src/app/recovery.c:176
 msgid "Make a new code"
 msgstr "Lag en ny kode"
 
@@ -290,7 +306,9 @@ msgstr "Tjenesten kunne ikke lagre endringen."
 msgid ""
 "The PIN is as long as a password. Recognize PINs by check bits, or register "
 "without the PIN."
-msgstr "PIN-en er like lang som et passord. Kjenn igjen PIN-er på kontrollbiter, eller registrer uten PIN."
+msgstr ""
+"PIN-en er like lang som et passord. Kjenn igjen PIN-er på kontrollbiter, "
+"eller registrer uten PIN."
 
 #: src/ctl/main.c:41
 msgid "Set the minimum password length first, or register without the PIN."

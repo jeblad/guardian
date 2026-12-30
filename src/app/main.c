@@ -119,6 +119,19 @@ static bool service_boolean(const struct app *app, const char *name)
     return result;
 }
 
+/* After an upgrade, an older service may still be running. It does not have all
+ * the settings, so nothing can be changed until it has been restarted. */
+static bool is_compatible(const struct app *app)
+{
+    GVariant *length = service_value(app, "PasswordLength", "u");
+    GVariant *recovery = service_value(app, "RecoveryCreated", "x");
+    const bool compatible = length != NULL && recovery != NULL;
+
+    g_clear_pointer(&length, g_variant_unref);
+    g_clear_pointer(&recovery, g_variant_unref);
+    return compatible;
+}
+
 static guint32 chosen_seconds(const struct app *app)
 {
     return (guint32)adw_spin_row_get_value(app->seconds);
@@ -198,12 +211,14 @@ static void update_group(const struct key_group *group, bool usable)
 
 static void update_controls(struct app *app)
 {
-    const bool usable = is_running(app) && !app->busy;
+    const bool compatible = is_compatible(app);
+    const bool usable = compatible && !app->busy;
 
     gtk_widget_set_sensitive(app->lock_group, usable);
     gtk_widget_set_visible(GTK_WIDGET(app->password_length),
                            !chosen_pin_bits(app));
-    adw_banner_set_revealed(app->unsaved, is_running(app) && is_changed(app));
+    adw_banner_set_revealed(app->unsaved,
+                            compatible && app->loaded && is_changed(app));
     gtk_widget_set_sensitive(GTK_WIDGET(app->unsaved), usable);
     for (int i = 0; i < KEY_GROUPS; i++) {
         update_group(&app->groups[i], usable);
@@ -224,6 +239,9 @@ static void show_status(struct app *app)
 
     if (!is_running(app)) {
         title = _("The Guardian service is not running.");
+    } else if (!is_compatible(app)) {
+        title = _("The Guardian service must be restarted.");
+        subtitle = _("It is an older version than this application.");
     } else if (!service_boolean(app, "MemoryKeys")
                && !service_boolean(app, "SecurityKeys")) {
         title = _("All keys are turned off.");
@@ -235,7 +253,7 @@ static void show_status(struct app *app)
         title = _("Waiting for a key.");
         subtitle = _("The screen is not locked until a key has been connected.");
     }
-    if (service_boolean(app, "DryRun")) {
+    if (is_compatible(app) && service_boolean(app, "DryRun")) {
         subtitle = _("This is a dry run. The screen is never locked.");
     }
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(app->status), title);
@@ -379,7 +397,7 @@ static void show_recovery(struct app *app)
     GVariant *created = service_value(app, "RecoveryCreated", "x");
 
     guardian_recovery_update(&app->recovery,
-                             is_running(app) ? app->service : NULL,
+                             is_compatible(app) ? app->service : NULL,
                              created != NULL ? g_variant_get_int64(created) : 0);
     g_clear_pointer(&created, g_variant_unref);
 }
