@@ -9,6 +9,10 @@ add_executable(test_key_watch test_key_watch.c)
 target_link_libraries(test_key_watch PRIVATE guardian_core guardian_hardening)
 add_test(NAME key-watch COMMAND test_key_watch)
 
+add_executable(test_question test_question.c)
+target_link_libraries(test_question PRIVATE guardian_core guardian_hardening)
+add_test(NAME question COMMAND test_question)
+
 add_executable(test_token test_token.c)
 target_compile_definitions(test_token PRIVATE _GNU_SOURCE)
 target_link_libraries(test_token PRIVATE guardian_token guardian_hardening)

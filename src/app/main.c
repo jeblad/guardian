@@ -25,6 +25,10 @@
 #define SECONDS_MIN 1
 #define SECONDS_MAX 60
 #define LENGTH_MAX 64
+#define ASK_MIN 1
+#define ASK_MAX 60
+#define ANSWER_MIN 5
+#define ANSWER_MAX 120
 /* The value below the lowest valid one means that the length is not set. */
 #define LENGTH_NOT_SET 4
 
@@ -57,6 +61,8 @@ struct app {
 
     /* The settings of the service, as last seen. */
     guint32 saved_seconds;
+    guint32 saved_ask;
+    guint32 saved_answer;
     guint32 saved_length; /* 0 if not set. */
     bool saved_pin_bits;
     bool loaded;
@@ -71,6 +77,9 @@ struct app {
     AdwToast *touch; /* Asks the user to touch the key, while it waits. */
     AdwActionRow *status;
     AdwSpinRow *seconds;
+    AdwSpinRow *ask;    /* Minutes. */
+    AdwSpinRow *answer; /* Seconds. */
+    GtkWidget *try_asking;
     AdwComboRow *pin_method;
     AdwSpinRow *password_length;
     GtkWidget *lock_group;
@@ -121,17 +130,22 @@ static bool service_boolean(const struct app *app, const char *name)
 static bool is_compatible(const struct app *app)
 {
     GVariant *length = service_value(app, "PasswordLength", "u");
-    GVariant *recovery = service_value(app, "RecoveryCreated", "x");
-    const bool compatible = length != NULL && recovery != NULL;
+    GVariant *question = service_value(app, "Question", GUARDIAN_QUESTION_TYPE);
+    const bool compatible = length != NULL && question != NULL;
 
     g_clear_pointer(&length, g_variant_unref);
-    g_clear_pointer(&recovery, g_variant_unref);
+    g_clear_pointer(&question, g_variant_unref);
     return compatible;
 }
 
 static guint32 chosen_seconds(const struct app *app)
 {
     return (guint32)adw_spin_row_get_value(app->seconds);
+}
+
+static guint32 chosen_number(AdwSpinRow *row)
+{
+    return (guint32)adw_spin_row_get_value(row);
 }
 
 static guint32 chosen_length(const struct app *app)
@@ -152,6 +166,8 @@ static bool chosen_pin_bits(const struct app *app)
 static bool is_changed(const struct app *app)
 {
     return chosen_seconds(app) != app->saved_seconds
+        || chosen_number(app->ask) != app->saved_ask
+        || chosen_number(app->answer) != app->saved_answer
         || chosen_length(app) != app->saved_length
         || chosen_pin_bits(app) != app->saved_pin_bits;
 }
@@ -202,6 +218,8 @@ static void update_controls(struct app *app)
     const bool usable = compatible && !app->busy;
 
     gtk_widget_set_sensitive(app->lock_group, usable);
+    /* The test uses the saved settings. */
+    gtk_widget_set_sensitive(app->try_asking, usable && !is_changed(app));
     gtk_widget_set_visible(GTK_WIDGET(app->password_length),
                            !chosen_pin_bits(app));
     adw_banner_set_revealed(app->unsaved,
@@ -395,16 +413,22 @@ static void refresh(struct app *app)
 {
     GVariant *seconds = service_value(app, "HardLockSeconds", "u");
     GVariant *length = service_value(app, "PasswordLength", "u");
+    GVariant *ask = service_value(app, "AskMinutes", "u");
+    GVariant *answer = service_value(app, "AnswerSeconds", "u");
 
-    if (seconds != NULL && length != NULL) {
+    if (seconds != NULL && length != NULL && ask != NULL && answer != NULL) {
         const bool edited = app->loaded && is_changed(app);
         app->saved_seconds = g_variant_get_uint32(seconds);
+        app->saved_ask = g_variant_get_uint32(ask);
+        app->saved_answer = g_variant_get_uint32(answer);
         app->saved_length = g_variant_get_uint32(length);
         app->saved_pin_bits = service_boolean(app, "PinBits");
         app->loaded = true;
         if (!edited) {
             app->updating = true;
             adw_spin_row_set_value(app->seconds, app->saved_seconds);
+            adw_spin_row_set_value(app->ask, app->saved_ask);
+            adw_spin_row_set_value(app->answer, app->saved_answer);
             adw_spin_row_set_value(app->password_length,
                                    app->saved_length == 0
                                        ? LENGTH_NOT_SET : app->saved_length);
@@ -415,6 +439,8 @@ static void refresh(struct app *app)
         }
     }
     g_clear_pointer(&seconds, g_variant_unref);
+    g_clear_pointer(&ask, g_variant_unref);
+    g_clear_pointer(&answer, g_variant_unref);
     g_clear_pointer(&length, g_variant_unref);
     const bool new_keys =
         keep_value(&app->keys, service_value(app, "Keys", GUARDIAN_KEYS_TYPE));
@@ -504,6 +530,14 @@ static void on_save(struct app *app)
     if (chosen_seconds(app) != app->saved_seconds) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
                               g_variant_new_uint32(chosen_seconds(app)));
+    }
+    if (chosen_number(app->ask) != app->saved_ask) {
+        g_variant_builder_add(&changes, "{sv}", "AskMinutes",
+                              g_variant_new_uint32(chosen_number(app->ask)));
+    }
+    if (chosen_number(app->answer) != app->saved_answer) {
+        g_variant_builder_add(&changes, "{sv}", "AnswerSeconds",
+                              g_variant_new_uint32(chosen_number(app->answer)));
     }
     if (chosen_length(app) != app->saved_length) {
         g_variant_builder_add(&changes, "{sv}", "PasswordLength",
@@ -732,24 +766,73 @@ static GtkWidget *build_status(struct app *app)
     return group;
 }
 
+static void on_asked(GObject *source, GAsyncResult *result, gpointer data)
+{
+    struct app *app = data;
+    GError *error = NULL;
+    GVariant *reply =
+        g_dbus_proxy_call_finish(G_DBUS_PROXY(source), result, &error);
+
+    if (reply == NULL) {
+        show_error(app, error);
+        g_error_free(error);
+    }
+    g_clear_pointer(&reply, g_variant_unref);
+}
+
+static void on_try_asking(struct app *app)
+{
+    g_dbus_proxy_call(app->service, "Ask", NULL,
+                      G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL,
+                      on_asked, app);
+}
+
+static AdwSpinRow *add_number(struct app *app, GtkWidget *group,
+                              const char *title, const char *subtitle, int min,
+                              int max)
+{
+    GtkWidget *row = adw_spin_row_new_with_range(min, max, 1);
+
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(row), subtitle);
+    g_signal_connect_swapped(row, "notify::value", G_CALLBACK(on_edited), app);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), row);
+    return ADW_SPIN_ROW(row);
+}
+
 static GtkWidget *build_lock_group(struct app *app)
 {
     GtkWidget *group = adw_preferences_group_new();
+    GtkWidget *test = adw_action_row_new();
 
     app->lock_group = group;
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
                                     _("Screen lock"));
-    app->seconds = ADW_SPIN_ROW(
-        adw_spin_row_new_with_range(SECONDS_MIN, SECONDS_MAX, 1));
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(app->seconds),
-                                  _("Seconds before hard locking"));
+    app->seconds = add_number(
+        app, group, _("Seconds before hard locking"),
+        _("Time to come back when Guardian believes that you have left"),
+        SECONDS_MIN, SECONDS_MAX);
+    app->ask = add_number(
+        app, group, _("Minutes before asking"),
+        _("Time without a sign of life before you are asked for a response. Not "
+          "in use yet."), ASK_MIN, ASK_MAX);
+    app->answer = add_number(
+        app, group, _("Seconds to answer"),
+        _("Time to respond before the screen is locked"), ANSWER_MIN,
+        ANSWER_MAX);
+
+    app->try_asking = gtk_button_new_with_label(_("Ask Now"));
+    gtk_widget_set_valign(app->try_asking, GTK_ALIGN_CENTER);
+    g_signal_connect_swapped(app->try_asking, "clicked",
+                             G_CALLBACK(on_try_asking), app);
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(test),
+                                  _("Test soft locking"));
     adw_action_row_set_subtitle(
-        ADW_ACTION_ROW(app->seconds),
-        _("Time to come back when Guardian believes that you have left"));
-    g_signal_connect_swapped(app->seconds, "notify::value",
-                             G_CALLBACK(on_edited), app);
-    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group),
-                              GTK_WIDGET(app->seconds));
+        ADW_ACTION_ROW(test),
+        _("The question is shown by guardian-agent. The screen is locked if you "
+          "do not respond."));
+    adw_action_row_add_suffix(ADW_ACTION_ROW(test), app->try_asking);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), test);
     return group;
 }
 
@@ -841,6 +924,7 @@ static void add_pin_settings(struct app *app, AdwPreferencesGroup *group)
         NULL
     };
     GtkStringList *list = gtk_string_list_new(methods);
+    GtkWidget *rows = gtk_list_box_new();
 
     app->pin_method = ADW_COMBO_ROW(adw_combo_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(app->pin_method),
@@ -863,11 +947,14 @@ static void add_pin_settings(struct app *app, AdwPreferencesGroup *group)
                              G_CALLBACK(on_edited), app);
     g_signal_connect_swapped(app->password_length, "notify::value",
                              G_CALLBACK(on_edited), app);
-    /* The rows end up above the list of keys. */
-    gtk_widget_set_margin_top(
-        gtk_widget_get_parent(GTK_WIDGET(app->groups[SECURITY_KEYS].list)), 12);
-    adw_preferences_group_add(group, GTK_WIDGET(app->pin_method));
-    adw_preferences_group_add(group, GTK_WIDGET(app->password_length));
+    /* A list of its own, since the group would place single rows above the
+     * keys. */
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(rows), GTK_SELECTION_NONE);
+    gtk_widget_add_css_class(rows, "boxed-list");
+    gtk_widget_set_margin_top(rows, 12);
+    gtk_list_box_append(GTK_LIST_BOX(rows), GTK_WIDGET(app->pin_method));
+    gtk_list_box_append(GTK_LIST_BOX(rows), GTK_WIDGET(app->password_length));
+    adw_preferences_group_add(group, rows);
 }
 
 /* A box around each group shows what belongs together when the pointer is over
@@ -941,9 +1028,9 @@ static void build_window(struct app *app, GtkApplication *application)
                              G_CALLBACK(on_save), app);
 
     add_group(groups, build_status(app));
-    add_group(groups, build_lock_group(app));
     add_key_groups(app, groups);
     add_group(groups, guardian_recovery_build(&app->recovery, app->toasts));
+    add_group(groups, build_lock_group(app));
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),

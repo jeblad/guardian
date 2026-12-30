@@ -56,7 +56,7 @@ int main(void)
     write_file("[guardian]\npin-bits=perhaps\nhard-lock-seconds=7\n");
     CHECK(!guardian_settings_load("settings", &loaded));
 
-    write_file("[guardian]\nhard-lock-seconds=7\npassword-length=4\n");
+    write_file("[guardian]\nhard-lock-seconds=7\nanswer-seconds=4\n");
     CHECK(!guardian_settings_load("settings", &loaded));
 
     /* The limit for a PIN, where 0 means that it is not known. */

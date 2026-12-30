@@ -10,11 +10,21 @@
 #define GUARDIAN_HARD_LOCK_DEFAULT 7U
 #define GUARDIAN_HARD_LOCK_MIN 1U
 #define GUARDIAN_HARD_LOCK_MAX 60U
+#define GUARDIAN_ASK_DEFAULT 5U
+#define GUARDIAN_ASK_MIN 1U
+#define GUARDIAN_ASK_MAX 60U
+#define GUARDIAN_ANSWER_DEFAULT 45U
+#define GUARDIAN_ANSWER_MIN 5U
+#define GUARDIAN_ANSWER_MAX 120U
 
 struct guardian_settings {
     /* The time before hard locking, which happens almost at once when there is
      * good reason to believe that the user has left. */
     uint32_t hard_lock_seconds;
+    /* Soft locking: the time without a sign of life before the user is asked for
+     * a response, and the time to respond. The first is not in use yet. */
+    uint32_t ask_minutes;
+    uint32_t answer_seconds;
     /* How to recognize the PIN of keys that are registered from now on: by check
      * bits, or by being shorter than a password. */
     bool pin_bits;
@@ -28,6 +38,10 @@ void guardian_settings_defaults(struct guardian_settings *settings);
 bool guardian_settings_set_hard_lock_seconds(struct guardian_settings *settings,
                                              uint32_t seconds);
 
+bool guardian_settings_set_ask_minutes(struct guardian_settings *settings,
+                                       uint32_t minutes);
+bool guardian_settings_set_answer_seconds(struct guardian_settings *settings,
+                                          uint32_t seconds);
 bool guardian_settings_set_password_length(struct guardian_settings *settings,
                                            uint32_t length);
 

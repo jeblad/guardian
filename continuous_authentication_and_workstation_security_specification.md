@@ -122,8 +122,8 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 
 ### 2.5 Hard and soft locking
 * **Hard locking:** The system has good reason to believe that the user has left, e.g. the key and the face are both absent. The machine locks almost at once, after `presence_grace_time`, without a warning. If another face appears while the user's face is absent, there is no delay at all.
-* **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice and countdown, and the machine locks if it fails.
-* The two have separate settings. The first implementation has hard locking only, with memory keys and security keys as the only triggers. More triggers will follow.
+* **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice, and the machine locks if it fails.
+* The two have separate settings. Hard locking has memory keys and security keys as its first triggers. More will follow. Soft locking has a preliminary implementation, where the question is only asked by a test button. The service holds the deadline and locks even if the notice cannot be shown.
 * **Several keys:** A user can register several keys of both kinds, each with a name of the user's choice. The session is held open as long as at least one of them is connected. When a key is removed while another is still connected, the user is warned in the message center, since the machine will then not be locked when the user leaves.
 * **No switch:** Keys are in use when at least one is registered. There is no separate setting that could turn the protection off by mistake.
 * **Lost keys:** A registered key can be deleted. The machine then discards what it knows about the key, which is then worthless here. Nothing is changed on a security key.
@@ -168,16 +168,16 @@ Input activity holds the session open **only** in camera-less mode. An attacker 
   3. **Safety valve (drift check):** An optional, low-frequency embedding check (e.g. every 2–5 minutes) to catch a silent substitution (*slow drift*).
 * **Lost face:** If the face disappears completely, the presence rules in section 2.4 apply.
 
-### 3.2 Stale face escalation (humorous notice + spinner)
-When the face is being tracked but appears static/passive beyond a defined threshold (or the key-hold timer or the camera-less inactivity timer has expired), a two-stage escalation is run:
+### 3.2 Stale face escalation (humorous notice)
+When the face is being tracked but appears static/passive beyond a defined threshold (or the key-hold timer or the camera-less inactivity timer has expired), the user is asked for a response:
 
-1. **Phase 1 (0–12 seconds) – humorous notice only:**
-   * A short, light-hearted text message is shown at the edge of the field of view (with varying placement to counteract *banner blindness*).
+1. **Humorous notice:**
+   * A short, light-hearted text message is shown as a notification in the message center of the desktop. It does not take the focus, so the user can keep working. The text varies to counteract *banner blindness*.
    * *Face mode:* If the system detects an involuntary gaze shift (a saccade towards the message), a micro-expression/smile (e.g. AU6/AU12) or a natural liveness response, the message quietly fades out and the timer is reset.
-   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.9) also dismisses it, but a single key press does not. The varying placement matters for security too: a jiggler only sends input and cannot see the screen, so it does not know where the notice is. Finding it would require a program running on the machine, which an attacker cannot install while the machine is locked. Wayland also makes it difficult for ordinary programs to find the windows of others. Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
-2. **Phase 2 (after 10–12 seconds) – countdown spinner (30–60 seconds):**
-   * An animated spinner with a countdown appears in the message to attract attention in peripheral vision.
-   * The user has 30–60 seconds to give a clear response signal (gaze towards the spinner / liveness in face mode, or a click on the notice or a sufficient typing score in camera-less mode) before the machine locks.
+   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.9) also dismisses it, but a single key press does not. A jiggler only sends input and cannot see the screen, so it does not know when there is a notice to click. The desktop decides the placement, however, which is the same every time. A jiggler that clicks blindly at that place could therefore dismiss the notice (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
+2. **Time to answer:**
+   * The notice is shown once and has no countdown. Updating a notification makes it flicker in GNOME, both with an image and with text only.
+   * The user has the time to answer (default 45 seconds in all) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice or a sufficient typing score in camera-less mode) before the machine locks.
 
 ---
 
@@ -250,13 +250,13 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (User's face lost & key out)                         --> [PRESENCE_LOST]
   |-- (Suspect tracking)                                   --> [REVERIFY_FACE]
   |-- (>= 2 faces detected)                                --> [PRIVACY_DIMMED]
-  |-- (Face static > stale_threshold)                      --> [LIVENESS_PHASE_1]
+  |-- (Face static > stale_threshold)                      --> [LIVENESS_NOTICE]
 
 [KEY_HOLD] (Face absent, key inserted; key_hold_timer is reset only by [ACTIVE_FACE])
   |-- (Another face appears)                               --> [LOCKED]
   |-- (Key removed)                                        --> [PRESENCE_LOST]
   |-- (Face returns)                                       --> [REVERIFY_FACE]
-  |-- (key_hold_timer expired)                             --> [LIVENESS_PHASE_1]
+  |-- (key_hold_timer expired)                             --> [LIVENESS_NOTICE]
 
 [PRESENCE_LOST] (Face absent, key out; input blocked; presence_grace_time, default 7s)
   |-- (Another face appears)                               --> [LOCKED]
@@ -270,19 +270,12 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Face lost again & key inserted)                     --> [KEY_HOLD]
   |-- (Face lost again & key out)                          --> [PRESENCE_LOST] (grace timer not reset)
 
-[LIVENESS_PHASE_1] (Humorous notice, 0-12s)
+[LIVENESS_NOTICE] (Humorous notice; time to answer, default 45s)
   |-- (Another face present & user's face absent)          --> [LOCKED]
-  |-- (Neither face nor key present)                       --> [PRESENCE_LOST] (liveness timers keep running)
+  |-- (Neither face nor key present)                       --> [PRESENCE_LOST] (time to answer keeps running)
   |-- (>= 2 faces, including the user's)                   --> [PRIVACY_DIMMED]
   |-- (Gaze shift / liveness of enrolled user)             --> [ACTIVE_FACE]
-  |-- (10-12s timer expired)                               --> [LIVENESS_PHASE_2]
-
-[LIVENESS_PHASE_2] (Humorous notice + spinner, 30-60s)
-  |-- (Another face present & user's face absent)          --> [LOCKED]
-  |-- (Neither face nor key present)                       --> [PRESENCE_LOST] (liveness timers keep running)
-  |-- (>= 2 faces, including the user's)                   --> [PRIVACY_DIMMED]
-  |-- (Clear gaze towards spinner / liveness)              --> [ACTIVE_FACE]
-  |-- (Timer expired)                                      --> [LOCKED]
+  |-- (Time to answer expired)                             --> [LOCKED]
 
 [PRIVACY_DIMMED] (Dark overlay; mouse buffer 1-2s, keyboard buffer 10-12s)
   |-- (User's face lost)                                   --> [LOCKED] (cut input immediately)
@@ -303,7 +296,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Key inserted and verified)                          --> [ACTIVE_NO_CAMERA] (inactivity timer not reset)
   |-- (presence_grace_time expired)                        --> [LOCKED]
 
-[NO_CAMERA_NOTICE] (Humorous notice + spinner)
+[NO_CAMERA_NOTICE] (Humorous notice; time to answer, default 45s)
   |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT]
   |-- (Click on notice, or typing score reached)           --> [ACTIVE_NO_CAMERA]
   |-- (Timer expired)                                      --> [LOCKED]
@@ -323,6 +316,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
+9. **Placement of the notice:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
 
 ## 9. Ideas
 

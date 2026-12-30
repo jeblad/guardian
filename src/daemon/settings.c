@@ -12,6 +12,8 @@ void guardian_settings_defaults(struct guardian_settings *settings)
 {
     *settings = (struct guardian_settings){
         .hard_lock_seconds = GUARDIAN_HARD_LOCK_DEFAULT,
+        .ask_minutes = GUARDIAN_ASK_DEFAULT,
+        .answer_seconds = GUARDIAN_ANSWER_DEFAULT,
         .password_length = guardian_password_length()
     };
 }
@@ -37,22 +39,43 @@ bool guardian_settings_set_password_length(struct guardian_settings *settings,
     return true;
 }
 
-static bool load_password_length(GKeyFile *file,
-                                 struct guardian_settings *settings)
+bool guardian_settings_set_ask_minutes(struct guardian_settings *settings,
+                                       uint32_t minutes)
+{
+    if (minutes < GUARDIAN_ASK_MIN || minutes > GUARDIAN_ASK_MAX) {
+        return false;
+    }
+    settings->ask_minutes = minutes;
+    return true;
+}
+
+bool guardian_settings_set_answer_seconds(struct guardian_settings *settings,
+                                          uint32_t seconds)
+{
+    if (seconds < GUARDIAN_ANSWER_MIN || seconds > GUARDIAN_ANSWER_MAX) {
+        return false;
+    }
+    settings->answer_seconds = seconds;
+    return true;
+}
+
+/* Loads a number through the function that checks it. Like the other values, a
+ * missing one keeps the default. */
+static bool load_number(GKeyFile *file, const char *name,
+                        struct guardian_settings *settings,
+                        bool (*set)(struct guardian_settings *, uint32_t))
 {
     GError *error = NULL;
 
-    if (!g_key_file_has_key(file, GROUP, "password-length", NULL)) {
+    if (!g_key_file_has_key(file, GROUP, name, NULL)) {
         return true;
     }
-    const guint64 length =
-        g_key_file_get_uint64(file, GROUP, "password-length", &error);
+    const guint64 number = g_key_file_get_uint64(file, GROUP, name, &error);
     if (error != NULL) {
         g_error_free(error);
         return false;
     }
-    return length <= UINT32_MAX
-        && guardian_settings_set_password_length(settings, (uint32_t)length);
+    return number <= UINT32_MAX && set(settings, (uint32_t)number);
 }
 
 /* A missing value keeps the default, so that new settings can be added. */
@@ -84,7 +107,12 @@ bool guardian_settings_load(const char *path,
         return missing;
     }
     bool ok = load_boolean(file, "pin-bits", &settings->pin_bits)
-        && load_password_length(file, settings);
+        && load_number(file, "password-length", settings,
+                       guardian_settings_set_password_length)
+        && load_number(file, "ask-minutes", settings,
+                       guardian_settings_set_ask_minutes)
+        && load_number(file, "answer-seconds", settings,
+                       guardian_settings_set_answer_seconds);
     const guint64 seconds =
         g_key_file_get_uint64(file, GROUP, "hard-lock-seconds", &error);
     ok = ok && error == NULL && seconds <= UINT32_MAX
@@ -102,6 +130,9 @@ bool guardian_settings_save(const char *path,
     g_key_file_set_uint64(file, GROUP, "hard-lock-seconds",
                           settings->hard_lock_seconds);
     g_key_file_set_boolean(file, GROUP, "pin-bits", settings->pin_bits);
+    g_key_file_set_uint64(file, GROUP, "ask-minutes", settings->ask_minutes);
+    g_key_file_set_uint64(file, GROUP, "answer-seconds",
+                          settings->answer_seconds);
     g_key_file_set_uint64(file, GROUP, "password-length",
                           settings->password_length);
     const bool ok = guardian_save_private(path, file);

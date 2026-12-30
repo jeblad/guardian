@@ -33,10 +33,13 @@
 static const char interface_xml[] =
     "<node><interface name='" GUARDIAN_BUS_INTERFACE "'>"
     "<property name='HardLockSeconds' type='u' access='read'/>"
+    "<property name='AskMinutes' type='u' access='read'/>"
+    "<property name='AnswerSeconds' type='u' access='read'/>"
     /* Whether new security keys get check bits for the PIN. Otherwise, the PIN
      * must be shorter than PasswordLength, which is 0 if it is not known. */
     "<property name='PinBits' type='b' access='read'/>"
     "<property name='PasswordLength' type='u' access='read'/>"
+    "<property name='Question' type='" GUARDIAN_QUESTION_TYPE "' access='read'/>"
     /* When the valid recovery code was made, or 0 if there is none. */
     "<property name='RecoveryCreated' type='x' access='read'/>"
     "<property name='KeyPresent' type='b' access='read'/>"
@@ -44,7 +47,7 @@ static const char interface_xml[] =
     "<property name='DryRun' type='b' access='read'/>"
     "<property name='Keys' type='" GUARDIAN_KEYS_TYPE "' access='read'/>"
     "<property name='Devices' type='" GUARDIAN_DEVICES_TYPE "' access='read'/>"
-    /* Takes the new values of the settings, which are the first three properties.
+    /* Takes the new values of the settings, which are the first five properties.
      * Values that are left out are kept. Either all values are changed, or none. */
     "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
     /* Takes the path of a device, a name for the key, and the PIN of the
@@ -60,6 +63,10 @@ static const char interface_xml[] =
      * ConfirmRecoveryCode with it, after the user has stored it. */
     "<method name='NewRecoveryCode'><arg type='s' direction='out'/></method>"
     "<method name='ConfirmRecoveryCode'><arg type='s' direction='in'/></method>"
+    /* For testing: asks the user for a response, as in soft locking. */
+    "<method name='Ask'/>"
+    /* The user responded to the question. */
+    "<method name='Answer'/>"
     "</interface></node>";
 
 struct service {
@@ -178,6 +185,16 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     if (g_str_equal(name, "HardLockSeconds")) {
         return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
     }
+    if (g_str_equal(name, "AskMinutes")) {
+        return g_variant_new_uint32(monitor->settings.ask_minutes);
+    }
+    if (g_str_equal(name, "AnswerSeconds")) {
+        return g_variant_new_uint32(monitor->settings.answer_seconds);
+    }
+    if (g_str_equal(name, "Question")) {
+        return g_variant_new(GUARDIAN_QUESTION_TYPE, monitor->question.asked_ms,
+                             monitor->question.deadline_ms);
+    }
     if (g_str_equal(name, "PinBits")) {
         return g_variant_new_boolean(monitor->settings.pin_bits);
     }
@@ -210,7 +227,8 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
 static void announce_change(const struct service *service)
 {
     static const char *const names[] = {
-        "HardLockSeconds", "PinBits", "PasswordLength", "RecoveryCreated", "KeyPresent", "Armed", "DryRun", "Keys", "Devices"
+        "HardLockSeconds", "AskMinutes", "AnswerSeconds", "Question", "PinBits",
+        "PasswordLength", "RecoveryCreated", "KeyPresent", "Armed", "DryRun", "Keys", "Devices"
     };
     GVariantBuilder changed;
 
@@ -243,6 +261,14 @@ static bool read_changes(GVariant *arguments,
         if (g_str_equal(name, "PinBits")
             && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
             settings->pin_bits = g_variant_get_boolean(value);
+        } else if (g_str_equal(name, "AskMinutes")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
+            valid = guardian_settings_set_ask_minutes(
+                        settings, g_variant_get_uint32(value)) && valid;
+        } else if (g_str_equal(name, "AnswerSeconds")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
+            valid = guardian_settings_set_answer_seconds(
+                        settings, g_variant_get_uint32(value)) && valid;
         } else if (g_str_equal(name, "PasswordLength")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
             valid = guardian_settings_set_password_length(
@@ -558,6 +584,9 @@ static void perform(struct service *service, GDBusMethodInvocation *invocation)
         remove_key(service, invocation, arguments);
     } else if (g_str_equal(method, "NewRecoveryCode")) {
         new_recovery_code(service, invocation);
+    } else if (g_str_equal(method, "Ask")) {
+        guardian_monitor_ask(&service->monitor);
+        finish(service, invocation, true);
     } else {
         return_error(invocation, GUARDIAN_ERROR_INVALID);
     }
@@ -593,6 +622,15 @@ static void on_method_call(GDBusConnection *bus, const char *sender,
     (void)bus;
     (void)path;
     (void)interface;
+    if (g_str_equal(method, "Answer")) {
+        /* This changes nothing. It shows that the user is there. */
+        if (guardian_monitor_answer(&service->monitor)) {
+            finish(service, invocation, true);
+        } else {
+            return_error(invocation, GUARDIAN_ERROR_INVALID);
+        }
+        return;
+    }
     if (g_str_equal(method, "ConfirmRecoveryCode")) {
         /* The second half of a change that was authorized when the code was
          * made. Only the program that got the code can complete it. */

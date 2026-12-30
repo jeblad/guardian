@@ -11,7 +11,7 @@ pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 pkg_check_modules(FIDO REQUIRED IMPORTED_TARGET libfido2)
 pkg_check_modules(POLKIT REQUIRED IMPORTED_TARGET polkit-gobject-1)
 
-add_library(guardian_core STATIC core/key_watch.c core/process.c core/state.c)
+add_library(guardian_core STATIC core/key_watch.c core/process.c core/question.c core/state.c)
 target_include_directories(guardian_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(guardian_core PRIVATE _GNU_SOURCE)
 target_link_libraries(guardian_core PRIVATE guardian_hardening)

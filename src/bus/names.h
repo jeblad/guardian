@@ -31,6 +31,11 @@
  * kind, path, label, details, whether it has a PIN. */
 #define GUARDIAN_DEVICES_TYPE "a(ssssb)"
 
+/* The type of the property Question: when the user was asked for a response, and
+ * when the screen will be locked. Milliseconds of CLOCK_BOOTTIME, or 0 if there
+ * is no question. */
+#define GUARDIAN_QUESTION_TYPE "(tt)"
+
 /* The application ID of the settings application, and its desktop file. */
 #define GUARDIAN_SETTINGS_ID "io.github.jeblad.Guardian.Settings"
 

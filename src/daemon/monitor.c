@@ -203,9 +203,21 @@ bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
     return true;
 }
 
+void guardian_monitor_ask(struct guardian_monitor *monitor)
+{
+    guardian_question_ask(&monitor->question, monitor->settings.answer_seconds,
+                          now_ms());
+}
+
+bool guardian_monitor_answer(struct guardian_monitor *monitor)
+{
+    return guardian_question_answer(&monitor->question, now_ms());
+}
+
 bool guardian_monitor_poll(struct guardian_monitor *monitor)
 {
     const bool was_armed = monitor->watch.armed;
+    const bool was_asking = monitor->question.open;
     const bool memory_changed = update_memory_keys(monitor);
     const bool changed = update_security_keys(monitor) || memory_changed;
 
@@ -213,9 +225,15 @@ bool guardian_monitor_poll(struct guardian_monitor *monitor)
                                   guardian_monitor_has_key(monitor),
                                   now_ms())) {
         monitor->lock_attempts_left = LOCK_ATTEMPTS;
+        /* There is nothing left to ask about. */
+        monitor->question = (struct guardian_question){0};
+    }
+    if (guardian_question_expired(&monitor->question, now_ms())) {
+        monitor->lock_attempts_left = LOCK_ATTEMPTS;
     }
     if (monitor->lock_attempts_left > 0) {
         lock_screen(monitor);
     }
-    return changed || monitor->watch.armed != was_armed;
+    return changed || monitor->watch.armed != was_armed
+        || monitor->question.open != was_asking;
 }

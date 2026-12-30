@@ -1,9 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 John Erling Blad
  * SPDX-License-Identifier: GPL-3.0-only */
 
-/* Shows messages from Guardian in the message center of the desktop. It runs in
- * the session of the user, without privileges, since the service cannot show
- * anything itself. */
+/* Shows messages from Guardian in the message center of the desktop, and asks
+ * the user for a response before soft locking. It runs in the session of the
+ * user, without privileges, since the service cannot show anything itself. */
 
 #include "bus/names.h"
 #include "core/process.h"
@@ -21,14 +21,24 @@
 #define NOTIFICATIONS_PATH "/org/freedesktop/Notifications"
 #define TIMEOUT_MS 2000
 
+/* Values from the specification of desktop notifications. */
+#define URGENCY_NORMAL 1
+#define URGENCY_CRITICAL 2 /* Stays on the screen until it is dismissed. */
+#define DISMISSED_BY_USER 2
+#define DEFAULT_ACTION "default" /* A click on the message itself. */
+
 /* Each kind of message is shown at most once at a time. */
 enum message {
     MESSAGE_KEY_STILL_CONNECTED,
+    MESSAGE_QUESTION,
     MESSAGE_COUNT
 };
 
 struct agent {
     GDBusConnection *session;
+    GDBusProxy *service;
+    guint64 deadline_ms;          /* Of the question, 0 if there is none. */
+    const char *question_text;    /* As last shown. */
     guint32 shown[MESSAGE_COUNT]; /* Notification IDs, 0 if not shown. */
     guint connected;              /* Keys connected last time. */
 };
@@ -53,17 +63,24 @@ static GVariant *notify(struct agent *agent, const char *method,
 static void show(struct agent *agent, enum message message, const char *title,
                  const char *body)
 {
+    const bool question = message == MESSAGE_QUESTION;
+    const char *const actions[] = {DEFAULT_ACTION, _("Keep unlocked"), NULL};
     GVariantBuilder hints;
 
     g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
     g_variant_builder_add(&hints, "{sv}", "desktop-entry",
                           g_variant_new_string(GUARDIAN_SETTINGS_ID));
+    g_variant_builder_add(
+        &hints, "{sv}", "urgency",
+        g_variant_new_byte(question ? URGENCY_CRITICAL : URGENCY_NORMAL));
     /* The body may be interpreted as markup, and contains names from outside. */
     char *safe_body = g_markup_escape_text(body, -1);
     GVariant *reply = notify(
         agent, "Notify",
-        g_variant_new("(susssasa{sv}i)", "Guardian", agent->shown[message],
-                      "security-high", title, safe_body, NULL, &hints, -1),
+        g_variant_new("(susss^asa{sv}i)", "Guardian", agent->shown[message],
+                      "security-high", title, safe_body,
+                      question ? actions : actions + 2, &hints,
+                      question ? 0 : -1),
         G_VARIANT_TYPE("(u)"));
     if (reply != NULL) {
         g_variant_get(reply, "(u)", &agent->shown[message]);
@@ -109,10 +126,89 @@ static guint connected_keys(GDBusProxy *service, GString *names)
     return count;
 }
 
+/* Gives a text at random, but not the previous one again. */
+static const char *pick_text(const char *previous)
+{
+    const char *const texts[] = {
+        _("Is this chair still taken?"),
+        _("Did the coffee machine win?"),
+        _("I am starting to talk to myself here."),
+        _("Are we thinking, or are we sleeping?"),
+        _("It has gone awfully quiet.")
+    };
+
+    const guint count = G_N_ELEMENTS(texts);
+    const guint chosen = (guint)g_random_int_range(0, (gint32)count);
+
+    return texts[chosen] == previous ? texts[(chosen + 1) % count]
+                                     : texts[chosen];
+}
+
+static void update_question(GDBusProxy *service, struct agent *agent)
+{
+    GVariant *question = g_dbus_proxy_get_cached_property(service, "Question");
+    guint64 deadline = 0;
+
+    if (question != NULL
+        && g_variant_is_of_type(question,
+                                G_VARIANT_TYPE(GUARDIAN_QUESTION_TYPE))) {
+        g_variant_get(question, GUARDIAN_QUESTION_TYPE, NULL, &deadline);
+    }
+    g_clear_pointer(&question, g_variant_unref);
+    if (deadline == agent->deadline_ms) {
+        return;
+    }
+    withdraw(agent, MESSAGE_QUESTION);
+    agent->deadline_ms = deadline;
+    if (deadline != 0) {
+        /* Shown once and not updated, since that makes the message flicker. */
+        agent->question_text = pick_text(agent->question_text);
+        show(agent, MESSAGE_QUESTION, agent->question_text,
+             _("Click here to keep the screen unlocked."));
+    }
+}
+
+/* The user clicked on a message, or dismissed it. Both show that the user is
+ * there. A message that disappears in another way is not an answer. */
+static void on_notification_signal(GDBusConnection *session, const char *sender,
+                                   const char *path, const char *interface,
+                                   const char *signal, GVariant *arguments,
+                                   gpointer data)
+{
+    struct agent *agent = data;
+    const char *action = NULL;
+    guint32 id = 0, reason = 0;
+    bool answered = false;
+
+    (void)session;
+    (void)sender;
+    (void)path;
+    (void)interface;
+    if (g_str_equal(signal, "ActionInvoked")
+        && g_variant_is_of_type(arguments, G_VARIANT_TYPE("(us)"))) {
+        g_variant_get(arguments, "(u&s)", &id, &action);
+        answered = g_str_equal(action, DEFAULT_ACTION);
+    } else if (g_str_equal(signal, "NotificationClosed")
+               && g_variant_is_of_type(arguments, G_VARIANT_TYPE("(uu)"))) {
+        g_variant_get(arguments, "(uu)", &id, &reason);
+        answered = reason == DISMISSED_BY_USER;
+    }
+    if (!answered || id == 0 || id != agent->shown[MESSAGE_QUESTION]) {
+        return;
+    }
+    /* The service withdraws the question if it accepts the answer. */
+    withdraw(agent, MESSAGE_QUESTION);
+    g_dbus_proxy_call(agent->service, "Answer", NULL,
+                      G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL, NULL,
+                      NULL);
+}
+
 static void on_change(GDBusProxy *service, struct agent *agent)
 {
     GString *names = g_string_new(NULL);
     const guint connected = connected_keys(service, names);
+
+    update_question(service, agent);
 
     if (connected > 0 && connected < agent->connected) {
         char *body = g_strdup_printf(
@@ -185,6 +281,12 @@ int main(int argc, char **argv)
         g_clear_object(&agent.session);
         return EXIT_FAILURE;
     }
+
+    agent.service = service;
+    g_dbus_connection_signal_subscribe(
+        agent.session, NOTIFICATIONS_NAME, NOTIFICATIONS_NAME, NULL,
+        NOTIFICATIONS_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE,
+        on_notification_signal, &agent, NULL);
 
     GMainLoop *loop = g_main_loop_new(NULL, FALSE);
     on_change(service, &agent);

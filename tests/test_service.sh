@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Runs the service on a private bus, as a dry run, with directories in place of
-# memory sticks and files in place of security keys. The screen is never locked. Must be started by
-# dbus-run-session.
+# memory sticks and files in place of security keys. The screen is never locked.
+# Must be started by dbus-run-session.
 set -eu
 guardiand=$1 ctl="$2 --session-bus"
 export LC_ALL=C.UTF-8
@@ -191,3 +191,25 @@ for name in Blue Plain Pin; do $ctl remove "$(id_of $name)"; done
 expect status "No keys are registered."
 sleep 2
 [ "$(locks)" = 2 ] || fail "locked after the last key was removed from the list"
+
+# Soft locking: an answer in time prevents the lock, and none leads to it.
+answer() {
+    gdbus call --session --dest io.github.jeblad.Guardian \
+        --object-path /io/github/jeblad/Guardian \
+        --method io.github.jeblad.Guardian.Answer >/dev/null 2>&1
+}
+refused set answer-seconds 4
+$ctl set answer-seconds 5
+! answer || fail "answered without a question"
+$ctl ask
+expect status "asked for a response"
+answer || fail "the answer was refused"
+lacks status "asked for a response"
+$ctl ask
+sleep 4
+[ "$(locks)" = 2 ] || fail "locked before the time was up"
+expect_locks 3
+sleep 1
+[ "$(locks)" = 3 ] || fail "locked more than once"
+lacks status "asked for a response"
+! answer || fail "answered too late"

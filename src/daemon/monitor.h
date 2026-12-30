@@ -7,6 +7,7 @@
 #include "core/key_watch.h"
 #include "daemon/keys.h"
 #include "daemon/security.h"
+#include "core/question.h"
 #include "daemon/settings.h"
 #include "daemon/volumes.h"
 
@@ -23,11 +24,10 @@ struct guardian_monitor {
     struct guardian_keys security_keys;
     struct guardian_security_devices devices;
     struct guardian_key_watch watch;
+    struct guardian_question question;
     unsigned lock_attempts_left;
 };
 
-/* Applies new settings. If a kind of keys is turned on or off, the monitor
- * starts afresh and does not lock until a key has been seen. */
 void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings);
 
@@ -41,6 +41,12 @@ bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
                                  const char *id);
 
 bool guardian_monitor_has_key(const struct guardian_monitor *monitor);
+
+/* Asks the user for a response. The screen is locked if there is none in time,
+ * whether or not anything was able to show the question. */
+void guardian_monitor_ask(struct guardian_monitor *monitor);
+/* Returns false if there was no question, or the response was too late. */
+bool guardian_monitor_answer(struct guardian_monitor *monitor);
 
 /* Must be called regularly. Returns true if the visible status changed. */
 bool guardian_monitor_poll(struct guardian_monitor *monitor);
