@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 04:04+0100\n"
+"POT-Creation-Date: 2026-12-30 04:08+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -29,7 +29,7 @@ msgstr ""
 msgid "A key is still connected"
 msgstr "En nøkkel er fortsatt tilkoblet"
 
-#: src/agent/main.c:151 src/app/main.c:954 src/ctl/main.c:350
+#: src/agent/main.c:151 src/app/main.c:979 src/ctl/main.c:350
 msgid "Use a service started with --session-bus"
 msgstr "Bruk en tjeneste som er startet med --session-bus"
 
@@ -205,35 +205,35 @@ msgstr "Minste passordlengde"
 msgid "A PIN must be shorter than this"
 msgstr "En PIN må være kortere enn dette"
 
-#: src/app/main.c:876
+#: src/app/main.c:904
 msgid "Memory keys"
 msgstr "Minnenøkler"
 
-#: src/app/main.c:876
+#: src/app/main.c:904
 msgid "Memory sticks that you carry with you"
 msgstr "Minnepinner som du har med deg"
 
-#: src/app/main.c:877
+#: src/app/main.c:905
 msgid "Add a memory key"
 msgstr "Legg til en minnenøkkel"
 
-#: src/app/main.c:880
+#: src/app/main.c:908
 msgid "Security keys"
 msgstr "Sikkerhetsnøkler"
 
-#: src/app/main.c:880
+#: src/app/main.c:908
 msgid "FIDO2 and U2F keys that you carry with you"
 msgstr "FIDO2- og U2F-nøkler som du har med deg"
 
-#: src/app/main.c:881
+#: src/app/main.c:909
 msgid "Add a security key"
 msgstr "Legg til en sikkerhetsnøkkel"
 
-#: src/app/main.c:910
+#: src/app/main.c:937
 msgid "The settings have been changed and must be saved."
 msgstr "Innstillingene er endret og må lagres."
 
-#: src/app/main.c:911
+#: src/app/main.c:938
 msgid "_Save"
 msgstr "_Lagre"
 

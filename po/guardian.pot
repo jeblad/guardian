@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 04:04+0100\n"
+"POT-Creation-Date: 2026-12-30 04:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -28,7 +28,7 @@ msgstr ""
 msgid "A key is still connected"
 msgstr ""
 
-#: src/agent/main.c:151 src/app/main.c:954 src/ctl/main.c:350
+#: src/agent/main.c:151 src/app/main.c:979 src/ctl/main.c:350
 msgid "Use a service started with --session-bus"
 msgstr ""
 
@@ -198,35 +198,35 @@ msgstr ""
 msgid "A PIN must be shorter than this"
 msgstr ""
 
-#: src/app/main.c:876
+#: src/app/main.c:904
 msgid "Memory keys"
 msgstr ""
 
-#: src/app/main.c:876
+#: src/app/main.c:904
 msgid "Memory sticks that you carry with you"
 msgstr ""
 
-#: src/app/main.c:877
+#: src/app/main.c:905
 msgid "Add a memory key"
 msgstr ""
 
-#: src/app/main.c:880
+#: src/app/main.c:908
 msgid "Security keys"
 msgstr ""
 
-#: src/app/main.c:880
+#: src/app/main.c:908
 msgid "FIDO2 and U2F keys that you carry with you"
 msgstr ""
 
-#: src/app/main.c:881
+#: src/app/main.c:909
 msgid "Add a security key"
 msgstr ""
 
-#: src/app/main.c:910
+#: src/app/main.c:937
 msgid "The settings have been changed and must be saved."
 msgstr ""
 
-#: src/app/main.c:911
+#: src/app/main.c:938
 msgid "_Save"
 msgstr ""
 

@@ -870,6 +870,34 @@ static void add_pin_settings(struct app *app, AdwPreferencesGroup *group)
     adw_preferences_group_add(group, GTK_WIDGET(app->password_length));
 }
 
+/* A box around each group shows what belongs together when the pointer is over
+ * it. The negative margin keeps the contents where they would be without it. */
+static const char group_style[] =
+    ".guardian-group {"
+    "  padding: 9px; margin: -9px; border-radius: 18px;"
+    "  transition: background-color 200ms ease-out;"
+    "}"
+    ".guardian-group:hover {"
+    "  background-color: alpha(currentColor, 0.07);"
+    "}";
+
+static void load_style(void)
+{
+    GtkCssProvider *provider = gtk_css_provider_new();
+
+    gtk_css_provider_load_from_string(provider, group_style);
+    gtk_style_context_add_provider_for_display(
+        gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
+}
+
+static void add_group(AdwPreferencesPage *page, GtkWidget *group)
+{
+    gtk_widget_add_css_class(group, "guardian-group");
+    adw_preferences_page_add(page, ADW_PREFERENCES_GROUP(group));
+}
+
 static void add_key_groups(struct app *app, AdwPreferencesPage *page)
 {
     const struct key_texts memory = {
@@ -887,10 +915,8 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
     app->groups[SECURITY_KEYS] = (struct key_group){
         .app = app, .kind = GUARDIAN_KIND_SECURITY
     };
-    adw_preferences_page_add(page, ADW_PREFERENCES_GROUP(build_keys_group(
-        &app->groups[MEMORY_KEYS], &memory)));
-    adw_preferences_page_add(page, ADW_PREFERENCES_GROUP(build_keys_group(
-        &app->groups[SECURITY_KEYS], &security)));
+    add_group(page, build_keys_group(&app->groups[MEMORY_KEYS], &memory));
+    add_group(page, build_keys_group(&app->groups[SECURITY_KEYS], &security));
     add_pin_settings(
         app, ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group));
 }
@@ -904,6 +930,7 @@ static void build_window(struct app *app, GtkApplication *application)
     GtkWidget *toasts = adw_toast_overlay_new();
     AdwPreferencesPage *groups = ADW_PREFERENCES_PAGE(page);
 
+    load_style();
     app->window = GTK_WINDOW(window);
     app->toasts = ADW_TOAST_OVERLAY(toasts);
     app->unsaved = ADW_BANNER(adw_banner_new(
@@ -913,12 +940,10 @@ static void build_window(struct app *app, GtkApplication *application)
     g_signal_connect_swapped(app->unsaved, "button-clicked",
                              G_CALLBACK(on_save), app);
 
-    adw_preferences_page_add(groups, ADW_PREFERENCES_GROUP(build_status(app)));
-    adw_preferences_page_add(groups,
-                             ADW_PREFERENCES_GROUP(build_lock_group(app)));
+    add_group(groups, build_status(app));
+    add_group(groups, build_lock_group(app));
     add_key_groups(app, groups);
-    adw_preferences_page_add(groups, ADW_PREFERENCES_GROUP(
-        guardian_recovery_build(&app->recovery, app->toasts)));
+    add_group(groups, guardian_recovery_build(&app->recovery, app->toasts));
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
