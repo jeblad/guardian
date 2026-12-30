@@ -20,7 +20,10 @@ const BUS_PATH = '/io/github/jeblad/Guardian/Notice';
 /* Show: the parts of the text, each with its kind, "text" or "source", and a
  * hint about what to do, where the user looks as parts of the width and height of the
  * screen (negative if not known), and the time in milliseconds, both until the
- * ring appears and in all. A new message replaces the previous one.
+ * ring appears and in all. A new message replaces the previous one. A message
+ * that can be browsed has two arrows instead of the ring. The last two arguments
+ * tell which of them can be used. Browsed tells which one was clicked, and the
+ * message stays until it is replaced.
  * Closed: the reason is "clicked", "expired" or "cancelled". */
 const INTERFACE = `<node><interface name="${BUS_NAME}">
   <method name="Show">
@@ -30,9 +33,16 @@ const INTERFACE = `<node><interface name="${BUS_NAME}">
     <arg name="y" type="d" direction="in"/>
     <arg name="quiet" type="u" direction="in"/>
     <arg name="total" type="u" direction="in"/>
+    <arg name="browse" type="b" direction="in"/>
+    <arg name="previous" type="b" direction="in"/>
+    <arg name="next" type="b" direction="in"/>
     <arg name="id" type="u" direction="out"/>
   </method>
   <method name="Cancel"><arg name="id" type="u" direction="in"/></method>
+  <signal name="Browsed">
+    <arg name="id" type="u"/>
+    <arg name="forward" type="b"/>
+  </signal>
   <signal name="Closed">
     <arg name="id" type="u"/>
     <arg name="reason" type="s"/>
@@ -47,7 +57,9 @@ const RING_WIDTH = 5;
 const now = () => GLib.get_monotonic_time() / 1000;
 
 class Notice {
-    constructor(parts, hint, x, y, quiet, total, onClosed) {
+    /* The arrows are null if it is a message that cannot be browsed. The anchor
+     * is that of the message it replaces, or null for a new place. */
+    constructor(parts, hint, x, y, quiet, total, arrows, anchor, onClosed) {
         this._start = now();
         this._quiet = Math.min(quiet, total);
         this._total = total;
@@ -56,7 +68,8 @@ class Notice {
         /* Reactive, so that it takes the clicks on itself. It never takes the
          * keyboard focus, so the user can keep typing. */
         this._actor = new St.BoxLayout({
-            style_class: 'guardian-notice',
+            style_class: arrows
+                ? 'guardian-notice guardian-notice-browse' : 'guardian-notice',
             reactive: true,
             track_hover: true,
         });
@@ -75,17 +88,17 @@ class Notice {
             label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
             texts.add_child(label);
         }
-        /* The ring has its place from the start, so that nothing moves. */
-        this._ring = new St.DrawingArea({
-            style_class: 'guardian-notice-ring',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._ring.connect('repaint', () => this._drawRing());
         this._actor.add_child(texts);
-        this._actor.add_child(this._ring);
+        if (arrows)
+            this._addArrows(arrows);
+        else
+            this._addRing();
 
         for (const signal of ['button-release-event', 'touch-event']) {
             this._actor.connect(signal, (_actor, event) => {
+                /* The arrows handle their own clicks. */
+                if (this._arrows?.contains(global.stage.get_event_actor(event)))
+                    return Clutter.EVENT_PROPAGATE;
                 if (event.type() === Clutter.EventType.BUTTON_RELEASE ||
                     event.type() === Clutter.EventType.TOUCH_END)
                     this.close('clicked');
@@ -94,7 +107,10 @@ class Notice {
         }
 
         Main.layoutManager.addTopChrome(this._actor);
-        this._place(x, y);
+        if (anchor)
+            this._placeAt(anchor);
+        else
+            this._place(x, y);
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRAME_MS, () => {
             const time = now() - this._start;
             if (time >= this._total) {
@@ -103,9 +119,67 @@ class Notice {
                 return GLib.SOURCE_REMOVE;
             }
             if (time >= this._quiet)
-                this._ring.queue_repaint();
+                this._ring?.queue_repaint();
             return GLib.SOURCE_CONTINUE;
         });
+    }
+
+    _addRing() {
+        /* It has its place from the start, so that nothing moves. */
+        this._ring = new St.DrawingArea({
+            style_class: 'guardian-notice-ring',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._ring.connect('repaint', () => this._drawRing());
+        this._actor.add_child(this._ring);
+    }
+
+    _addArrows({previous, next, onBrowsed}) {
+        /* Reactive, so that a click on an arrow that cannot be used does not
+         * reach the message and close it. */
+        this._arrows = new St.BoxLayout({
+            style_class: 'guardian-notice-arrows',
+            reactive: true,
+            y_expand: true,
+        });
+        for (const [icon, usable, forward] of [
+            ['go-previous-symbolic', previous, false],
+            ['go-next-symbolic', next, true],
+        ]) {
+            const button = new St.Button({
+                style_class: 'guardian-notice-arrow',
+                child: new St.Icon({icon_name: icon, icon_size: 16}),
+                reactive: usable,
+                opacity: usable ? 255 : 80,
+                can_focus: false,
+            });
+            button.connect('clicked', () => onBrowsed(forward));
+            this._arrows.add_child(button);
+        }
+        this._actor.add_child(this._arrows);
+    }
+
+    /* The corner of the message that is nearest to a corner of the screen. The
+     * messages that replace it grow from there, so that the arrows stay where
+     * they are while the user browses. */
+    get anchor() {
+        return this._arrows ? this._anchor : null;
+    }
+
+    _placeAt(anchor) {
+        const [, width] = this._actor.get_preferred_width(-1);
+        const [, height] = this._actor.get_preferred_height(width);
+        const {x, y, right, bottom} = anchor;
+
+        /* Otherwise there is no room for the lines that are wrapped. */
+        this._actor.set_size(width, height);
+        this._actor.set_position(
+            right ? x - width : x, bottom ? y - height : y);
+        if (this._arrows) {
+            this._arrows.y_align =
+                bottom ? Clutter.ActorAlign.END : Clutter.ActorAlign.START;
+        }
+        this._anchor = anchor;
     }
 
     /* In the corner that is farthest from where the user looks. As long as that
@@ -122,17 +196,19 @@ class Notice {
         }
         const [, width] = this._actor.get_preferred_width(-1);
         const [, height] = this._actor.get_preferred_height(width);
-        /* Otherwise there is no room for the lines that are wrapped. */
-        this._actor.set_size(width, height);
-        const position = (look, start, size, own) => {
+        const edge = (look, start, size, own) => {
             const room = Math.max(size - own, 0);
             const inset = Math.min(
                 MARGIN + Math.random() * VARIATION, room / 2);
-            return Math.round(start + (look < 0.5 ? room - inset : inset));
+            return Math.round(
+                look < 0.5 ? start + size - inset : start + inset);
         };
-        this._actor.set_position(
-            position(x, area.x, area.width, width),
-            position(y, area.y, area.height, height));
+        this._placeAt({
+            x: edge(x, area.x, area.width, width),
+            y: edge(y, area.y, area.height, height),
+            right: x < 0.5,
+            bottom: y < 0.5,
+        });
     }
 
     _drawRing() {
@@ -183,7 +259,8 @@ export default class GuardianExtension extends Extension {
         this._object = null;
     }
 
-    Show(parts, hint, x, y, quiet, total) {
+    Show(parts, hint, x, y, quiet, total, browse, previous, next) {
+        const anchor = browse ? this._notice?.anchor : null;
         this._notice?.close('cancelled');
         const id = ++this._id;
         const onClosed = reason => {
@@ -191,8 +268,11 @@ export default class GuardianExtension extends Extension {
             this._object.emit_signal('Closed',
                 new GLib.Variant('(us)', [id, reason]));
         };
+        const onBrowsed = forward => this._object.emit_signal('Browsed',
+            new GLib.Variant('(ub)', [id, forward]));
         this._notice = new Notice(
-            parts, hint, x, y, quiet, total, onClosed);
+            parts, hint, x, y, quiet, total,
+            browse ? {previous, next, onBrowsed} : null, anchor, onClosed);
         return id;
     }
 

@@ -81,8 +81,7 @@ struct app {
     AdwSpinRow *answer; /* Seconds. */
     GtkWidget *try_asking;
     GDBusProxy *agent; /* Shows earlier messages again. */
-    GtkWidget *previous;
-    GtkWidget *next;
+    GtkWidget *show_last;
     AdwComboRow *pin_method;
     AdwSpinRow *password_length;
     GtkWidget *lock_group;
@@ -806,7 +805,6 @@ static AdwSpinRow *add_number(struct app *app, GtkWidget *group,
 static GtkWidget *build_lock_group(struct app *app)
 {
     GtkWidget *group = adw_preferences_group_new();
-    GtkWidget *test = adw_action_row_new();
 
     app->lock_group = group;
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
@@ -823,19 +821,6 @@ static GtkWidget *build_lock_group(struct app *app)
         app, group, _("Seconds to answer"),
         _("Time to respond before the screen is locked"), ANSWER_MIN,
         ANSWER_MAX);
-
-    app->try_asking = gtk_button_new_with_label(_("Ask Now"));
-    gtk_widget_set_valign(app->try_asking, GTK_ALIGN_CENTER);
-    g_signal_connect_swapped(app->try_asking, "clicked",
-                             G_CALLBACK(on_try_asking), app);
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(test),
-                                  _("Test soft locking"));
-    adw_action_row_set_subtitle(
-        ADW_ACTION_ROW(test),
-        _("The question is shown by guardian-agent. The screen is locked if you "
-          "do not respond."));
-    adw_action_row_add_suffix(ADW_ACTION_ROW(test), app->try_asking);
-    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), test);
     return group;
 }
 
@@ -1011,22 +996,16 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
         app, ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group));
 }
 
-static bool agent_has(const struct app *app, const char *name)
-{
-    GVariant *value = app->agent != NULL
-        ? g_dbus_proxy_get_cached_property(app->agent, name) : NULL;
-    const bool has = value != NULL
-        && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)
-        && g_variant_get_boolean(value);
-
-    g_clear_pointer(&value, g_variant_unref);
-    return has;
-}
-
 static void update_messages(struct app *app)
 {
-    gtk_widget_set_sensitive(app->previous, agent_has(app, "HasPrevious"));
-    gtk_widget_set_sensitive(app->next, agent_has(app, "HasNext"));
+    GVariant *value = app->agent != NULL
+        ? g_dbus_proxy_get_cached_property(app->agent, "HasMessages") : NULL;
+
+    gtk_widget_set_sensitive(
+        app->show_last,
+        value != NULL && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)
+            && g_variant_get_boolean(value));
+    g_clear_pointer(&value, g_variant_unref);
 }
 
 static void on_agent_connected(GObject *source, GAsyncResult *result,
@@ -1035,7 +1014,7 @@ static void on_agent_connected(GObject *source, GAsyncResult *result,
     struct app *app = data;
 
     (void)source;
-    /* Without the agent, the buttons stay insensitive. */
+    /* Without the agent, the button stays insensitive. */
     app->agent = g_dbus_proxy_new_for_bus_finish(result, NULL);
     if (app->agent != NULL) {
         g_signal_connect_swapped(app->agent, "g-properties-changed",
@@ -1046,36 +1025,49 @@ static void on_agent_connected(GObject *source, GAsyncResult *result,
     }
 }
 
-static void on_browse(GtkButton *button, struct app *app)
+static void on_show_last(struct app *app)
 {
-    g_dbus_proxy_call(
-        app->agent,
-        GTK_WIDGET(button) == app->previous ? "ShowPrevious" : "ShowNext", NULL,
-        G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL, on_asked, app);
+    g_dbus_proxy_call(app->agent, "ShowLast", NULL,
+                      G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL,
+                      on_asked, app);
 }
 
-static GtkWidget *add_browse_button(struct app *app, GtkWidget *box,
-                                    const char *icon, const char *tooltip)
+static GtkWidget *build_messages_group(struct app *app)
 {
-    GtkWidget *button = gtk_button_new_from_icon_name(icon);
+    GtkWidget *group = adw_preferences_group_new();
+    GtkWidget *last = adw_action_row_new();
+    GtkWidget *test = adw_action_row_new();
 
-    gtk_widget_set_tooltip_text(button, tooltip);
-    gtk_widget_set_sensitive(button, FALSE);
-    g_signal_connect(button, "clicked", G_CALLBACK(on_browse), app);
-    gtk_box_append(GTK_BOX(box), button);
-    return button;
-}
+    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
+                                    _("Messages"));
 
-static GtkWidget *build_browse_buttons(struct app *app)
-{
-    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    app->show_last = gtk_button_new_with_label(_("Show"));
+    gtk_widget_set_valign(app->show_last, GTK_ALIGN_CENTER);
+    gtk_widget_set_sensitive(app->show_last, FALSE);
+    g_signal_connect_swapped(app->show_last, "clicked",
+                             G_CALLBACK(on_show_last), app);
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(last), _("Last message"));
+    adw_action_row_set_subtitle(
+        ADW_ACTION_ROW(last),
+        _("Show it again if you did not finish reading, and browse the earlier "
+          "ones"));
+    adw_action_row_add_suffix(ADW_ACTION_ROW(last), app->show_last);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), last);
 
-    gtk_widget_add_css_class(box, "linked");
-    app->previous = add_browse_button(app, box, "go-previous-symbolic",
-                                      _("Previous message"));
-    app->next = add_browse_button(app, box, "go-next-symbolic",
-                                  _("Next message"));
-    return box;
+    /* Only for development, until the question is asked by itself. */
+    app->try_asking = gtk_button_new_with_label(_("Ask Now"));
+    gtk_widget_set_valign(app->try_asking, GTK_ALIGN_CENTER);
+    g_signal_connect_swapped(app->try_asking, "clicked",
+                             G_CALLBACK(on_try_asking), app);
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(test),
+                                  _("Test soft locking"));
+    adw_action_row_set_subtitle(
+        ADW_ACTION_ROW(test),
+        _("The question is shown by guardian-agent. The screen is locked if you "
+          "do not respond."));
+    adw_action_row_add_suffix(ADW_ACTION_ROW(test), app->try_asking);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), test);
+    return group;
 }
 
 static void build_window(struct app *app, GtkApplication *application)
@@ -1100,10 +1092,9 @@ static void build_window(struct app *app, GtkApplication *application)
     add_group(groups, build_status(app));
     add_key_groups(app, groups);
     add_group(groups, guardian_recovery_build(&app->recovery, app->toasts));
+    add_group(groups, build_messages_group(app));
     add_group(groups, build_lock_group(app));
     adw_toast_overlay_set_child(app->toasts, page);
-    adw_header_bar_pack_start(ADW_HEADER_BAR(header),
-                              build_browse_buttons(app));
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
                                  GTK_WIDGET(app->unsaved));

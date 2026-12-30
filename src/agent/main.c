@@ -49,10 +49,8 @@
  * extension. */
 static const char INTERFACE[] =
     "<node><interface name='" GUARDIAN_AGENT_NAME "'>"
-    "<property name='HasPrevious' type='b' access='read'/>"
-    "<property name='HasNext' type='b' access='read'/>"
-    "<method name='ShowPrevious'/>"
-    "<method name='ShowNext'/>"
+    "<property name='HasMessages' type='b' access='read'/>"
+    "<method name='ShowLast'/>"
     "</interface></node>";
 
 /* Each kind of message is shown at most once at a time. Keep the texts short: the
@@ -70,8 +68,8 @@ struct agent {
     GDBusNodeInfo *node;
     struct guardian_history history;
     bool has_extension;
-    bool has_previous; /* As last announced. */
-    bool has_next;
+    bool has_messages;     /* As last announced. */
+    guint32 earlier; /* The earlier message in the extension, or 0. */
     guint32 notice; /* The question in the extension, 0 if not shown there. */
     guint64 deadline_ms;          /* Of the question, 0 if there is none. */
     const char *question_text;    /* As last shown. */
@@ -259,7 +257,8 @@ static char *read_fortune(void)
 
 /* Returns the ID of the message, or 0 if the extension is not running. */
 static guint32 show_in_extension(const struct agent *agent, const char *text,
-                                 const char *hint, guint32 quiet, guint32 total)
+                                 const char *hint, guint32 quiet, guint32 total,
+                                 bool browse)
 {
     /* TRANSLATORS: The dash that is usual in your language before the source of a
      * quotation, and before the replies in a dialog. */
@@ -267,8 +266,10 @@ static guint32 show_in_extension(const struct agent *agent, const char *text,
     GVariant *reply = g_dbus_connection_call_sync(
         agent->session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_PATH,
         GUARDIAN_NOTICE_NAME, "Show",
-        g_variant_new("(@a(ss)sdduu)", parts, hint, LOOK_UNKNOWN, LOOK_UNKNOWN,
-                      quiet, total),
+        g_variant_new("(@a(ss)sdduubbb)", parts, hint, LOOK_UNKNOWN,
+                      LOOK_UNKNOWN, quiet, total, browse,
+                      browse && guardian_history_has_previous(&agent->history),
+                      browse && guardian_history_has_next(&agent->history)),
         G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS,
         NULL, NULL);
     guint32 id = 0;
@@ -297,7 +298,7 @@ static bool ask_in_extension(struct agent *agent)
     }
     agent->notice = show_in_extension(
         agent, text, _("Click here to keep the screen unlocked."),
-        (guint32)(total * QUIET_PART), total);
+        (guint32)(total * QUIET_PART), total, false);
     if (agent->notice != 0) {
         guardian_history_add(&agent->history, text);
     }
@@ -310,59 +311,79 @@ static bool can_browse(const struct agent *agent)
     return agent->has_extension && agent->deadline_ms == 0;
 }
 
-/* Tells the settings application which way it is possible to browse. */
+/* Tells the settings application whether there is something to show. */
 static void announce_history(struct agent *agent)
 {
-    const bool browse = can_browse(agent);
-    const bool previous =
-        browse && guardian_history_has_previous(&agent->history);
-    const bool next = browse && guardian_history_has_next(&agent->history);
+    const bool has_messages = can_browse(agent) && agent->history.count > 0;
     GVariantBuilder changed;
 
-    if (previous == agent->has_previous && next == agent->has_next) {
+    if (has_messages == agent->has_messages) {
         return;
     }
-    agent->has_previous = previous;
-    agent->has_next = next;
+    agent->has_messages = has_messages;
     g_variant_builder_init(&changed, G_VARIANT_TYPE("a{sv}"));
-    g_variant_builder_add(&changed, "{sv}", "HasPrevious",
-                          g_variant_new_boolean(previous));
-    g_variant_builder_add(&changed, "{sv}", "HasNext",
-                          g_variant_new_boolean(next));
+    g_variant_builder_add(&changed, "{sv}", "HasMessages",
+                          g_variant_new_boolean(has_messages));
     g_dbus_connection_emit_signal(
         agent->session, NULL, GUARDIAN_AGENT_PATH,
         "org.freedesktop.DBus.Properties", "PropertiesChanged",
         g_variant_new("(sa{sv}as)", GUARDIAN_AGENT_NAME, &changed, NULL), NULL);
 }
 
+static bool show_earlier(struct agent *agent, const char *text)
+{
+    agent->earlier = text != NULL
+        ? show_in_extension(agent, text, _("Click here to close."), AGAIN_MS,
+                            AGAIN_MS, true) : 0;
+    return agent->earlier != 0;
+}
+
+/* The only method is ShowLast. */
 static void on_method_call(GDBusConnection *session, const char *sender,
                            const char *path, const char *interface,
                            const char *method, GVariant *arguments,
                            GDBusMethodInvocation *invocation, gpointer data)
 {
     struct agent *agent = data;
-    const char *text = NULL;
 
     (void)session;
     (void)sender;
     (void)path;
     (void)interface;
+    (void)method;
     (void)arguments;
     /* An earlier message must not take the place of a question. */
-    if (can_browse(agent)) {
-        text = g_str_equal(method, "ShowPrevious")
-            ? guardian_history_previous(&agent->history)
-            : guardian_history_next(&agent->history);
-    }
-    if (text != NULL
-        && show_in_extension(agent, text, _("Click here to close."), AGAIN_MS,
-                             AGAIN_MS) != 0) {
+    if (can_browse(agent)
+        && show_earlier(agent, guardian_history_last(&agent->history))) {
         g_dbus_method_invocation_return_value(invocation, NULL);
     } else {
         g_dbus_method_invocation_return_dbus_error(
             invocation, GUARDIAN_ERROR_FAILED, "There is no message to show");
     }
-    announce_history(agent);
+}
+
+/* The user clicked on one of the arrows in an earlier message. */
+static void on_browsed(GDBusConnection *session, const char *sender,
+                       const char *path, const char *interface,
+                       const char *signal, GVariant *arguments, gpointer data)
+{
+    struct agent *agent = data;
+    guint32 id = 0;
+    gboolean forward = FALSE;
+
+    (void)session;
+    (void)sender;
+    (void)path;
+    (void)interface;
+    (void)signal;
+    if (!g_variant_is_of_type(arguments, G_VARIANT_TYPE("(ub)"))) {
+        return;
+    }
+    g_variant_get(arguments, "(ub)", &id, &forward);
+    if (id != 0 && id == agent->earlier && can_browse(agent)) {
+        show_earlier(agent, forward ? guardian_history_next(&agent->history)
+                                    : guardian_history_previous(&agent->history));
+    }
 }
 
 static GVariant *on_get_property(GDBusConnection *session, const char *sender,
@@ -376,9 +397,9 @@ static GVariant *on_get_property(GDBusConnection *session, const char *sender,
     (void)sender;
     (void)path;
     (void)interface;
+    (void)name;
     (void)error;
-    return g_variant_new_boolean(g_str_equal(name, "HasPrevious")
-                                     ? agent->has_previous : agent->has_next);
+    return g_variant_new_boolean(agent->has_messages);
 }
 
 /* Lets the settings application browse the messages. The agent has its other
@@ -636,6 +657,10 @@ int main(int argc, char **argv)
         agent.session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_NAME, "Closed",
         GUARDIAN_NOTICE_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_notice_closed,
         &agent, NULL);
+    g_dbus_connection_signal_subscribe(
+        agent.session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_NAME, "Browsed",
+        GUARDIAN_NOTICE_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_browsed, &agent,
+        NULL);
     g_bus_watch_name_on_connection(
         agent.session, GUARDIAN_NOTICE_NAME, G_BUS_NAME_WATCHER_FLAGS_NONE,
         on_extension_appeared, on_extension_vanished, &agent, NULL);
