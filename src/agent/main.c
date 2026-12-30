@@ -27,7 +27,8 @@
 #define DISMISSED_BY_USER 2
 #define DEFAULT_ACTION "default" /* A click on the message itself. */
 
-/* Each kind of message is shown at most once at a time. */
+/* Each kind of message is shown at most once at a time. Keep the texts short: the
+ * message center shows only one line of each. */
 enum message {
     MESSAGE_KEY_STILL_CONNECTED,
     MESSAGE_QUESTION,
@@ -212,10 +213,9 @@ static void on_change(GDBusProxy *service, struct agent *agent)
 
     if (connected > 0 && connected < agent->connected) {
         char *body = g_strdup_printf(
-            _("Still connected: %s. The screen will not be locked when you "
-              "leave. Remove all keys to be safe."), names->str);
+            _("Still connected: %s"), names->str);
         show(agent, MESSAGE_KEY_STILL_CONNECTED,
-             _("A key is still connected"), body);
+             _("The screen will not be locked"), body);
         g_free(body);
     } else if (connected != agent->connected) {
         withdraw(agent, MESSAGE_KEY_STILL_CONNECTED);

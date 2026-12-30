@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 04:35+0100\n"
+"POT-Creation-Date: 2026-12-30 04:39+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,46 +16,42 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/agent/main.c:67
+#: src/agent/main.c:68
 msgid "Keep unlocked"
 msgstr "Hold åpen"
 
-#: src/agent/main.c:133
+#: src/agent/main.c:134
 msgid "Is this chair still taken?"
 msgstr "Er denne stolen fortsatt opptatt?"
 
-#: src/agent/main.c:134
+#: src/agent/main.c:135
 msgid "Did the coffee machine win?"
 msgstr "Vant kaffemaskinen?"
 
-#: src/agent/main.c:135
+#: src/agent/main.c:136
 msgid "I am starting to talk to myself here."
 msgstr "Nå begynner jeg å snakke med meg selv her."
 
-#: src/agent/main.c:136
+#: src/agent/main.c:137
 msgid "Are we thinking, or are we sleeping?"
 msgstr "Tenker vi, eller sover vi?"
 
-#: src/agent/main.c:137
+#: src/agent/main.c:138
 msgid "It has gone awfully quiet."
 msgstr "Det er blitt veldig stille her."
 
-#: src/agent/main.c:167
+#: src/agent/main.c:168
 msgid "Click here to keep the screen unlocked."
 msgstr "Klikk her for å holde skjermen åpen."
 
-#: src/agent/main.c:215
+#: src/agent/main.c:216
 #, c-format
-msgid ""
-"Still connected: %s. The screen will not be locked when you leave. Remove "
-"all keys to be safe."
-msgstr ""
-"Fortsatt tilkoblet: %s. Skjermen låses ikke når du går. Ta ut alle nøklene "
-"for å være trygg."
+msgid "Still connected: %s"
+msgstr "Fortsatt tilkoblet: %s"
 
 #: src/agent/main.c:218
-msgid "A key is still connected"
-msgstr "En nøkkel er fortsatt tilkoblet"
+msgid "The screen will not be locked"
+msgstr "Skjermen blir ikke låst"
 
 #: src/agent/main.c:247 src/app/main.c:1066 src/ctl/main.c:374
 msgid "Use a service started with --session-bus"
@@ -535,6 +531,17 @@ msgstr "Nøkkelen kunne ikke registreres. Ingen av filene kan finnes fra før.\n
 #: src/tool/token.c:68
 msgid "Usage: guardian-token enroll|verify|rotate KEY-FILE STATE-FILE\n"
 msgstr "Bruk: guardian-token enroll|verify|rotate NØKKELFIL TILSTANDSFIL\n"
+
+#, c-format
+#~ msgid ""
+#~ "Still connected: %s. The screen will not be locked when you leave. Remove "
+#~ "all keys to be safe."
+#~ msgstr ""
+#~ "Fortsatt tilkoblet: %s. Skjermen låses ikke når du går. Ta ut alle "
+#~ "nøklene for å være trygg."
+
+#~ msgid "A key is still connected"
+#~ msgstr "En nøkkel er fortsatt tilkoblet"
 
 #~ msgid "There is no display. Questions are not shown."
 #~ msgstr "Det finnes ingen skjerm. Spørsmål vises ikke."

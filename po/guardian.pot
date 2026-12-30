@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 04:35+0100\n"
+"POT-Creation-Date: 2026-12-30 04:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,43 +17,41 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/agent/main.c:67
+#: src/agent/main.c:68
 msgid "Keep unlocked"
 msgstr ""
 
-#: src/agent/main.c:133
+#: src/agent/main.c:134
 msgid "Is this chair still taken?"
 msgstr ""
 
-#: src/agent/main.c:134
+#: src/agent/main.c:135
 msgid "Did the coffee machine win?"
 msgstr ""
 
-#: src/agent/main.c:135
+#: src/agent/main.c:136
 msgid "I am starting to talk to myself here."
 msgstr ""
 
-#: src/agent/main.c:136
+#: src/agent/main.c:137
 msgid "Are we thinking, or are we sleeping?"
 msgstr ""
 
-#: src/agent/main.c:137
+#: src/agent/main.c:138
 msgid "It has gone awfully quiet."
 msgstr ""
 
-#: src/agent/main.c:167
+#: src/agent/main.c:168
 msgid "Click here to keep the screen unlocked."
 msgstr ""
 
-#: src/agent/main.c:215
+#: src/agent/main.c:216
 #, c-format
-msgid ""
-"Still connected: %s. The screen will not be locked when you leave. Remove "
-"all keys to be safe."
+msgid "Still connected: %s"
 msgstr ""
 
 #: src/agent/main.c:218
-msgid "A key is still connected"
+msgid "The screen will not be locked"
 msgstr ""
 
 #: src/agent/main.c:247 src/app/main.c:1066 src/ctl/main.c:374
