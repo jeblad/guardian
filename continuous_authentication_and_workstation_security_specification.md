@@ -172,11 +172,15 @@ Input activity holds the session open **only** in camera-less mode. An attacker 
 When the face is being tracked but appears static/passive beyond a defined threshold (or the key-hold timer or the camera-less inactivity timer has expired), the user is asked for a response:
 
 1. **Humorous notice:**
-   * A short, light-hearted text message is shown as a notification in the message center of the desktop. It does not take the focus, so the user can keep working. The text varies to counteract *banner blindness*.
+   * A short, light-hearted text message is shown by an extension for GNOME Shell. It does not take the keyboard focus, so the user can keep working. The text varies to counteract *banner blindness*.
+   * The texts come from a file of our own if there is one in the language of the user, and otherwise from the program `fortune` if it is installed. Our own files are for languages that have no package for `fortune`, and need a few hundred texts each. If there is neither, and in the message center, which has room for one line only, a few short texts of our own are used.
+   * The message appears in the corner that is farthest from where the user looks, moved by a random distance, so that a reaction to it is a clear sign of life. Until there is eye tracking, the position of the pointer is used instead.
+   * If the extension is not running, the message is shown as a notification in the message center. It then always appears at the same place, and a click is the only possible response.
+   * The extension only shows what it is told to over D-Bus, and reports whether the message was clicked, expired or was cancelled. The service holds the deadline, and locks even if the extension fails.
    * *Face mode:* If the system detects an involuntary gaze shift (a saccade towards the message), a micro-expression/smile (e.g. AU6/AU12) or a natural liveness response, the message quietly fades out and the timer is reset.
-   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.9) also dismisses it, but a single key press does not. A jiggler only sends input and cannot see the screen, so it does not know when there is a notice to click. The desktop decides the placement, however, which is the same every time. A jiggler that clicks blindly at that place could therefore dismiss the notice (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
+   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.9) also dismisses it, but a single key press does not. A jiggler only sends input and cannot see the screen, so it does not know where the message is. This does not hold in the message center, where a jiggler that clicks blindly at the right place could dismiss the message (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
 2. **Time to answer:**
-   * The notice is shown once and has no countdown. Updating a notification makes it flicker in GNOME, both with an image and with text only.
+   * When 20 % of the time has passed, a ring appears in the message. It empties in one round, and then the machine locks. The message center has no ring, since updating a notification makes it flicker.
    * The user has the time to answer (default 45 seconds in all) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice or a sufficient typing score in camera-less mode) before the machine locks.
 
 ---
@@ -316,7 +320,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
-9. **Placement of the notice:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
+9. **Message center:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
 
 ## 9. Ideas
 

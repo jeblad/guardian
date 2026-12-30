@@ -19,6 +19,8 @@ include(cmake/Hardening.cmake)
 
 add_subdirectory(src)
 add_subdirectory(data)
+add_subdirectory(extension)
+add_subdirectory(messages)
 add_subdirectory(po)
 if(BUILD_TESTING)
   add_subdirectory(tests)

@@ -1,0 +1,7 @@
+{
+  "uuid": "guardian@jeblad.github.io",
+  "name": "Guardian",
+  "description": "Shows the messages that Guardian uses to find out if you are still there.",
+  "shell-version": ["51"],
+  "url": "https://github.com/jeblad/guardian"
+}

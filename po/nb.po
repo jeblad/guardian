@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 04:39+0100\n"
+"POT-Creation-Date: 2026-12-30 13:47+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,48 +16,57 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/agent/main.c:68
+#: src/agent/main.c:83
 msgid "Keep unlocked"
 msgstr "Hold åpen"
 
-#: src/agent/main.c:134
+#: src/agent/main.c:149
 msgid "Is this chair still taken?"
 msgstr "Er denne stolen fortsatt opptatt?"
 
-#: src/agent/main.c:135
+#: src/agent/main.c:150
 msgid "Did the coffee machine win?"
 msgstr "Vant kaffemaskinen?"
 
-#: src/agent/main.c:136
+#: src/agent/main.c:151
 msgid "I am starting to talk to myself here."
 msgstr "Nå begynner jeg å snakke med meg selv her."
 
-#: src/agent/main.c:137
+#: src/agent/main.c:152
 msgid "Are we thinking, or are we sleeping?"
 msgstr "Tenker vi, eller sover vi?"
 
-#: src/agent/main.c:138
+#: src/agent/main.c:153
 msgid "It has gone awfully quiet."
 msgstr "Det er blitt veldig stille her."
 
-#: src/agent/main.c:168
+#: src/agent/main.c:258 src/agent/main.c:279
 msgid "Click here to keep the screen unlocked."
 msgstr "Klikk her for å holde skjermen åpen."
 
-#: src/agent/main.c:216
+#: src/agent/main.c:409
 #, c-format
 msgid "Still connected: %s"
 msgstr "Fortsatt tilkoblet: %s"
 
-#: src/agent/main.c:218
+#: src/agent/main.c:411
 msgid "The screen will not be locked"
 msgstr "Skjermen blir ikke låst"
 
-#: src/agent/main.c:247 src/app/main.c:1066 src/ctl/main.c:374
+#: src/agent/main.c:441 src/app/main.c:1066 src/ctl/main.c:374
 msgid "Use a service started with --session-bus"
 msgstr "Bruk en tjeneste som er startet med --session-bus"
 
-#: src/agent/main.c:260 src/daemon/main.c:799 src/tool/token.c:50
+#: src/agent/main.c:443
+msgid "Directory with texts for the questions"
+msgstr "Katalog med tekster til spørsmålene"
+
+#: src/agent/main.c:443 src/daemon/main.c:775 src/daemon/main.c:778
+#: src/daemon/main.c:782
+msgid "DIRECTORY"
+msgstr "KATALOG"
+
+#: src/agent/main.c:456 src/daemon/main.c:799 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 
@@ -461,10 +470,6 @@ msgstr "Kjør som den innloggede brukeren, for utvikling"
 #: src/daemon/main.c:775
 msgid "Directory for settings and key state"
 msgstr "Katalog for innstillinger og nøkkeltilstand"
-
-#: src/daemon/main.c:775 src/daemon/main.c:778 src/daemon/main.c:782
-msgid "DIRECTORY"
-msgstr "KATALOG"
 
 #: src/daemon/main.c:777
 msgid "Treat each directory in DIRECTORY as a memory stick"

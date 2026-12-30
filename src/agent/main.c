@@ -3,7 +3,10 @@
 
 /* Shows messages from Guardian in the message center of the desktop, and asks
  * the user for a response before soft locking. It runs in the session of the
- * user, without privileges, since the service cannot show anything itself. */
+ * user, without privileges, since the service cannot show anything itself.
+ *
+ * The question is shown by the extension for GNOME Shell if it is running, and
+ * otherwise in the message center. */
 
 #include "bus/names.h"
 #include "core/process.h"
@@ -13,6 +16,8 @@
 #include <locale.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
+#include <time.h>
 
 #define _(text) gettext(text)
 #define N_(text) (text)
@@ -27,6 +32,14 @@
 #define DISMISSED_BY_USER 2
 #define DEFAULT_ACTION "default" /* A click on the message itself. */
 
+/* The extension shows a ring when this part of the time has passed. */
+#define QUIET_PART 0.2
+#define LOOK_UNKNOWN (-1.0) /* Until there is eye tracking. */
+
+/* Gives a text of at most 240 characters. */
+#define FORTUNE_COMMAND "fortune -s -n 240"
+#define TEXT_MAX_BYTES 1024
+
 /* Each kind of message is shown at most once at a time. Keep the texts short: the
  * message center shows only one line of each. */
 enum message {
@@ -38,6 +51,8 @@ enum message {
 struct agent {
     GDBusConnection *session;
     GDBusProxy *service;
+    const char *messages_dir;
+    guint32 notice; /* The question in the extension, 0 if not shown there. */
     guint64 deadline_ms;          /* Of the question, 0 if there is none. */
     const char *question_text;    /* As last shown. */
     guint32 shown[MESSAGE_COUNT]; /* Notification IDs, 0 if not shown. */
@@ -145,6 +160,139 @@ static const char *pick_text(const char *previous)
                                      : texts[chosen];
 }
 
+static guint64 now_ms(void)
+{
+    struct timespec now;
+
+    if (clock_gettime(CLOCK_BOOTTIME, &now) != 0) {
+        return 0;
+    }
+    return (guint64)now.tv_sec * 1000U + (guint64)now.tv_nsec / 1000000U;
+}
+
+/* Gives a text from our own file in the language of the user, or NULL if there is
+ * none. The file has the same format as those of fortune. */
+static char *read_message(const char *directory)
+{
+    const char *const *languages = g_get_language_names();
+    char *contents = NULL;
+
+    /* Only the preferred language, in its variants from specific to general.
+     * Another language in the list may have a package for fortune. */
+    const size_t prefix = strcspn(*languages, "_.@");
+    const char *const preferred = *languages;
+    for (; contents == NULL && *languages != NULL
+           && strcspn(*languages, "_.@") == prefix
+           && strncmp(*languages, preferred, prefix) == 0; languages++) {
+        char *name = g_strconcat(*languages, ".txt", NULL);
+        char *path = g_build_filename(directory, name, NULL);
+        if (!g_file_get_contents(path, &contents, NULL, NULL)) {
+            contents = NULL;
+        }
+        g_free(path);
+        g_free(name);
+    }
+    if (contents == NULL) {
+        return NULL;
+    }
+    char **texts = g_strsplit(contents, "\n%\n", -1);
+    const guint count = g_strv_length(texts);
+    char *text =
+        count > 0 ? g_strdup(texts[g_random_int_range(0, (gint32)count)]) : NULL;
+    g_strfreev(texts);
+    g_free(contents);
+    return text;
+}
+
+/* Returns the text if it can be shown, and otherwise frees it and returns NULL. */
+static char *check_text(char *text)
+{
+    if (text == NULL) {
+        return NULL;
+    }
+    const size_t length = strlen(g_strstrip(text));
+    if (length == 0 || length > TEXT_MAX_BYTES
+        || !g_utf8_validate(text, -1, NULL)) {
+        g_free(text);
+        return NULL;
+    }
+    /* Tabs have no fixed width in the message. */
+    return g_strdelimit(text, "\t", ' ');
+}
+
+/* Gives a text from the program fortune, or NULL if it is not installed. The
+ * packages with texts in other languages are used by fortune itself. */
+static char *read_fortune(void)
+{
+    char *text = NULL;
+    int status = 0;
+
+    if (!g_spawn_command_line_sync(FORTUNE_COMMAND, &text, NULL, &status,
+                                   NULL)) {
+        return NULL;
+    }
+    if (!g_spawn_check_wait_status(status, NULL)) {
+        g_free(text);
+        return NULL;
+    }
+    return text;
+}
+
+/* Returns false if the extension is not running. */
+static bool show_in_extension(struct agent *agent)
+{
+    const guint64 now = now_ms();
+    const guint32 total =
+        now < agent->deadline_ms
+            ? (guint32)MIN(agent->deadline_ms - now, G_MAXUINT32) : 0;
+    char *text = check_text(read_message(agent->messages_dir));
+
+    if (text == NULL) {
+        text = check_text(read_fortune());
+    }
+    GVariant *reply = g_dbus_connection_call_sync(
+        agent->session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_PATH,
+        GUARDIAN_NOTICE_NAME, "Show",
+        g_variant_new("(ssdduu)",
+                      text != NULL ? text : agent->question_text,
+                      _("Click here to keep the screen unlocked."),
+                      LOOK_UNKNOWN, LOOK_UNKNOWN,
+                      (guint32)(total * QUIET_PART), total),
+        G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS,
+        NULL, NULL);
+
+    g_free(text);
+    if (reply == NULL) {
+        return false;
+    }
+    g_variant_get(reply, "(u)", &agent->notice);
+    g_variant_unref(reply);
+    return true;
+}
+
+static void show_question(struct agent *agent)
+{
+    if (!show_in_extension(agent)) {
+        /* Shown once and not updated, since that makes the message flicker.
+         * Fortunes are too long for the message center. */
+        show(agent, MESSAGE_QUESTION, agent->question_text,
+             _("Click here to keep the screen unlocked."));
+    }
+}
+
+static void withdraw_question(struct agent *agent)
+{
+    withdraw(agent, MESSAGE_QUESTION);
+    if (agent->notice != 0) {
+        g_dbus_connection_call(
+            agent->session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_PATH,
+            GUARDIAN_NOTICE_NAME, "Cancel", g_variant_new("(u)", agent->notice),
+            NULL, G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL, NULL,
+            NULL);
+        agent->notice = 0;
+    }
+}
+
 static void update_question(GDBusProxy *service, struct agent *agent)
 {
     GVariant *question = g_dbus_proxy_get_cached_property(service, "Question");
@@ -159,13 +307,62 @@ static void update_question(GDBusProxy *service, struct agent *agent)
     if (deadline == agent->deadline_ms) {
         return;
     }
-    withdraw(agent, MESSAGE_QUESTION);
+    withdraw_question(agent);
     agent->deadline_ms = deadline;
     if (deadline != 0) {
-        /* Shown once and not updated, since that makes the message flicker. */
         agent->question_text = pick_text(agent->question_text);
-        show(agent, MESSAGE_QUESTION, agent->question_text,
-             _("Click here to keep the screen unlocked."));
+        show_question(agent);
+    }
+}
+
+static void answer(struct agent *agent)
+{
+    /* The service withdraws the question if it accepts the answer. */
+    withdraw_question(agent);
+    g_dbus_proxy_call(agent->service, "Answer", NULL,
+                      G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL, NULL,
+                      NULL);
+}
+
+/* The message in the extension was closed. Only a click is an answer. */
+static void on_notice_closed(GDBusConnection *session, const char *sender,
+                             const char *path, const char *interface,
+                             const char *signal, GVariant *arguments,
+                             gpointer data)
+{
+    struct agent *agent = data;
+    const char *reason = NULL;
+    guint32 id = 0;
+
+    (void)session;
+    (void)sender;
+    (void)path;
+    (void)interface;
+    (void)signal;
+    if (!g_variant_is_of_type(arguments, G_VARIANT_TYPE("(us)"))) {
+        return;
+    }
+    g_variant_get(arguments, "(u&s)", &id, &reason);
+    if (id == 0 || id != agent->notice) {
+        return;
+    }
+    agent->notice = 0;
+    if (g_str_equal(reason, "clicked")) {
+        answer(agent);
+    }
+}
+
+/* The extension was turned off while it showed the question. */
+static void on_extension_vanished(GDBusConnection *session, const char *name,
+                                  gpointer data)
+{
+    struct agent *agent = data;
+
+    (void)session;
+    (void)name;
+    agent->notice = 0;
+    if (agent->deadline_ms != 0 && agent->shown[MESSAGE_QUESTION] == 0) {
+        show_question(agent);
     }
 }
 
@@ -197,11 +394,7 @@ static void on_notification_signal(GDBusConnection *session, const char *sender,
     if (!answered || id == 0 || id != agent->shown[MESSAGE_QUESTION]) {
         return;
     }
-    /* The service withdraws the question if it accepts the answer. */
-    withdraw(agent, MESSAGE_QUESTION);
-    g_dbus_proxy_call(agent->service, "Answer", NULL,
-                      G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL, NULL,
-                      NULL);
+    answer(agent);
 }
 
 static void on_change(GDBusProxy *service, struct agent *agent)
@@ -242,9 +435,12 @@ static void on_owner_changed(GObject *service, GParamSpec *property,
 int main(int argc, char **argv)
 {
     static gboolean session_bus = FALSE;
+    static char *messages_dir = NULL;
     static const GOptionEntry options[] = {
         {"session-bus", 0, 0, G_OPTION_ARG_NONE, &session_bus,
          N_("Use a service started with --session-bus"), NULL},
+        {"messages-dir", 0, 0, G_OPTION_ARG_FILENAME, &messages_dir,
+         N_("Directory with texts for the questions"), N_("DIRECTORY")},
         {NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL}
     };
     const bool ready = guardian_process_restrict();
@@ -283,10 +479,20 @@ int main(int argc, char **argv)
     }
 
     agent.service = service;
+    agent.messages_dir =
+        messages_dir != NULL ? messages_dir : GUARDIAN_MESSAGES_DIR;
     g_dbus_connection_signal_subscribe(
         agent.session, NOTIFICATIONS_NAME, NOTIFICATIONS_NAME, NULL,
         NOTIFICATIONS_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE,
         on_notification_signal, &agent, NULL);
+
+    g_dbus_connection_signal_subscribe(
+        agent.session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_NAME, "Closed",
+        GUARDIAN_NOTICE_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_notice_closed,
+        &agent, NULL);
+    g_bus_watch_name_on_connection(
+        agent.session, GUARDIAN_NOTICE_NAME, G_BUS_NAME_WATCHER_FLAGS_NONE,
+        NULL, on_extension_vanished, &agent, NULL);
 
     GMainLoop *loop = g_main_loop_new(NULL, FALSE);
     on_change(service, &agent);

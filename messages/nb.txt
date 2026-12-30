@@ -1,0 +1,522 @@
+Er denne stolen fortsatt opptatt?
+%
+Vant kaffemaskinen?
+%
+Nå begynner jeg å snakke med meg selv her.
+%
+Tenker vi, eller sover vi?
+%
+Det er blitt veldig stille her.
+%
+Skjermspareren spurte om den kunne overta. Jeg sa at jeg skulle høre med deg.
+%
+Jeg har telt pikslene mens jeg ventet. Alle er her fortsatt.
+%
+Kaffe er en væske som gjør om møter til beslutninger.
+%
+En kopp kaffe til er ikke en plan, men den ligner.
+%
+Den beste ideen kommer alltid rett etter at du har reist deg.
+%
+Alle feil er grunne hvis du står på bunnen.
+%
+Det finnes to slags sikkerhetskopier: den du har, og den du skulle ha tatt.
+%
+Ingenting er så varig som en midlertidig løsning.
+%
+Dokumentasjonen er som brannslukkeren. Ingen ser på den før det brenner.
+%
+Det virket på min maskin. Derfor sender vi nå ut maskinen min.
+%
+En kommentar i koden er et brev til en som er like trøtt som deg.
+%
+Hvis alt går etter planen, har du sett på feil plan.
+%
+Tastaturet savner deg. Særlig mellomromstasten.
+%
+En låst skjerm forteller ingen hemmeligheter.
+%
+Den nysgjerrige kollegaen heter alltid noe helt vanlig.
+%
+Tålmodighet er å vente på en framdriftslinje som står på 99 prosent.
+%
+Siste prosent tar like lang tid som de andre 99.
+%
+Mandag er bare fredag med veldig dårlig tidsberegning.
+%
+Fredag etter lunsj er ingen god tid for store endringer.
+%
+Den som endrer noe fredag klokka fire, lærer mye om lørdagen.
+%
+En god stol er halve jobben. Den andre halvparten er å sitte i den.
+%
+Musa har ikke rørt seg på en stund. Er det katten som har vakt?
+%
+Katten på tastaturet skriver bedre passord enn de fleste.
+%
+Katter leser ikke bruksanvisninger. De ligger på dem.
+%
+En hund ser på deg som om du kan alt. En katt vet bedre.
+%
+Hvis en katt legger seg på papirene, var de ferdig behandlet.
+%
+Regn er bare vær som har bestemt seg.
+%
+Det finnes ikke dårlig vær, bare dårlig isolerte vinduer.
+%
+Nordmenn snakker om været for å slippe å snakke om resten.
+%
+Sola skinner alltid. Det er bare skyene som er i veien.
+%
+Vinteren varer til noen legger bort skiene.
+%
+Den som sier at det blir en kort tur, har kartet opp ned.
+%
+Snarveien er den lengste veien mellom to punkter du ikke kjenner.
+%
+En tur er ikke ferdig før noen har sagt at det var bak neste topp.
+%
+Bak neste topp ligger det alltid en topp til.
+%
+Appelsinen smaker best på det stedet du ikke skulle sitte.
+%
+Matpakke er en sandwich uten ambisjoner.
+%
+Brunost er et svar som ingen utenfor landet har spurt etter.
+%
+Vaffelen er et argument med fem hjerter.
+%
+Det er alltid noen som har tatt den siste vaffelen. Det var du.
+%
+En kake på jobben er et møte som folk faktisk kommer til.
+%
+Et møte uten kake er en e-post med stoler.
+%
+Møtet kunne ha vært en e-post. E-posten kunne ha vært en tanke.
+%
+Den som inviterer til møte, har sjelden lest referatet fra forrige.
+%
+Et kort møte er et møte der noen skal rekke bussen.
+%
+Bussen kommer alltid når du har gitt den opp.
+%
+Bussen er punktlig de dagene du er sen.
+%
+Toget er i rute. Det er ruten som er forsinket.
+%
+En forsinkelse er bare framtiden som tar seg god tid.
+%
+Framtiden kommer uansett. Du kan like gjerne lagre først.
+%
+Lagre ofte. Angre sjelden.
+%
+Den som lagrer, sover.
+%
+Angreknappen er den beste oppfinnelsen siden viskelæret.
+%
+Et viskelær er en blyant med selvinnsikt.
+%
+Blyanten har aldri bedt om å få starte på nytt.
+%
+En notisblokk krever ingen oppdatering.
+%
+Oppdateringen er ferdig. Alt er flyttet litt til venstre.
+%
+Alle nye versjoner er bedre, bortsett fra der du skal trykke.
+%
+Knappen er der den alltid har vært, på et nytt sted.
+%
+En ny funksjon er en feil som har fått seg jobb.
+%
+En feil som ikke kan gjentas, har bare lært seg å gjemme seg.
+%
+Feilen lå i linjen over. Den gjør alltid det.
+%
+Halve feilsøkingen er å finne ut at du ser på feil fil.
+%
+Den andre halvparten er å finne ut at du ikke hadde lagret den.
+%
+Når koden kompilerer på første forsøk, er det på tide å bli bekymret.
+%
+Enkel kode er vanskelig. Vanskelig kode er enkelt.
+%
+Den raskeste koden er den du ikke skrev.
+%
+Den sikreste koden er også den du ikke skrev.
+%
+En programmerer på tur har med seg to kart, i tilfelle ett må testes.
+%
+Det er bare to vanskelige ting i databehandling, og jeg har glemt begge.
+%
+Tell alltid fra null. Da har du alt en å gå på.
+%
+Et program er aldri ferdig. Det er bare forlatt av mennesker som skal hjem.
+%
+Skriv kode som om du skal lese den selv. Det er straff nok.
+%
+Et godt navn på en variabel tar lengre tid enn resten av programmet.
+%
+«Midlertidig» er det eldste ordet i koden.
+%
+Alle systemer har en gammel fil som ingen tør å slette.
+%
+Ingen vet hva den serveren gjør. Derfor er den viktig.
+%
+Skyen er bare maskinen til noen andre, med bedre utsikt.
+%
+Skyer på himmelen har aldri mistet filene dine.
+%
+En robot tar ikke kaffepause. Derfor vil den aldri forstå oss.
+%
+Datamaskinen gjør nøyaktig det du sier. Det er hele problemet.
+%
+Maskiner gjør færre feil enn mennesker, men de gjør dem mye fortere.
+%
+En kalkulator tar aldri feil. Den svarer bare på feil spørsmål.
+%
+Et passord bør være lett å huske for deg og vanskelig å gjette for alle andre.
+%
+Et passord på en gul lapp er ikke tofaktor.
+%
+Den gule lappen under tastaturet er det første stedet alle ser.
+%
+Nøkler er små ting som finnes i den andre lomma.
+%
+Du finner alltid nøkkelen på det siste stedet du leter. Etterpå slutter du å lete.
+%
+Den som leter, finner. Som regel noe annet.
+%
+Ting som er lagt på et trygt sted, er trygge også for deg.
+%
+Et rotete skrivebord viser at noen har vært her.
+%
+Et ryddig skrivebord viser at skuffene er fulle.
+%
+Orden er rot som har fått merkelapper.
+%
+Bunken til høyre er viktig. Bunken til venstre var viktig.
+%
+Papirløst kontor er like sannsynlig som papirløst bad.
+%
+Skriveren lukter frykt.
+%
+Skriveren har papir, blekk og strøm. Den mangler bare viljen.
+%
+En skriver virker alltid, bortsett fra når noe skal skrives ut.
+%
+Hvis du hører skriveren le, er det for sent.
+%
+Telefonen ringer aldri når du sitter ved siden av den.
+%
+Den som svarer «snart», har ikke begynt.
+%
+«Fem minutter» er et sted mellom ti minutter og torsdag.
+%
+I morgen er den travleste dagen i uka.
+%
+Utsett ikke til i morgen det du kan glemme i dag.
+%
+Den som begynner tidlig, blir tidlig lei.
+%
+Morgenstund har gull i munn, men kaffen er bedre.
+%
+B-mennesker er A-mennesker med bedre tid.
+%
+Å stå opp tidlig er lett. Det er å være våken som er vanskelig.
+%
+En lur på ti minutter varer alltid i enten to minutter eller to timer.
+%
+Lukkede øyne er ikke det samme som dyp konsentrasjon, men det ligner.
+%
+Hvis du hviler øynene nå, er det helt greit. Bare klikk først.
+%
+Se ut av vinduet et øyeblikk. Det er bedre oppløsning der ute.
+%
+Strekk på ryggen. Den har båret deg helt hit.
+%
+Skuldrene dine er ikke øredobber. Senk dem litt.
+%
+Drikk litt vann. Kaffe er vann med meninger.
+%
+Te er kaffe for dem som har tid.
+%
+Kald kaffe er et bevis på god konsentrasjon.
+%
+Koppen din har stått der så lenge at den snart har stemmerett.
+%
+Kjøleskapet på jobben er et museum med fri adgang.
+%
+Matboksen i kjøleskapet har vært der lenger enn sjefen.
+%
+Oppvasken tar seg ikke av seg selv, men alle er villige til å vente og se.
+%
+Oppvaskmaskinen er full av rene ting og stille bebreidelser.
+%
+Den som rydder ut av oppvaskmaskinen, burde få en statue.
+%
+Alle statuer har god holdning og lite å gjøre.
+%
+Et kompromiss er en løsning som alle kan være litt misfornøyde med.
+%
+Den som roper høyest, har sjelden mikrofonen på.
+%
+«Du er på mute» er vår tids «god dag».
+%
+Kameraet er av, men vi vet at du spiser.
+%
+En taus forsamling betyr enten enighet eller lunsj.
+%
+Et godt spørsmål er verdt mer enn ti raske svar.
+%
+Det finnes ingen dumme spørsmål, bare trøtte svar.
+%
+Den som vet alt, har sluttet å høre etter.
+%
+Erfaring er det du får når du ventet noe annet.
+%
+En ekspert har gjort alle feilene. En nybegynner er i gang.
+%
+Alle har vært nybegynnere. Noen har bare bedre hukommelse.
+%
+Hukommelsen er som en skuff: Full av ting, og ingen av dem er saksa.
+%
+Saksa er borte. Den er alltid borte.
+%
+Teipen begynner et sted. Ingen vet hvor.
+%
+Et kvarter med bruksanvisningen sparer deg for to timer med stolthet.
+%
+Når alt annet svikter, les bruksanvisningen. Når den svikter, spør et barn.
+%
+Barn spør hvorfor. Voksne spør hvor mye.
+%
+En møbelpakke inneholder alltid en skrue for mye og en tålmodighet for lite.
+%
+En skrue til overs er en gåte for framtiden.
+%
+Mål to ganger, kapp en gang, kjør til byggevaren tre ganger.
+%
+Hammeren er det eneste verktøyet som aldri trenger oppdatering.
+%
+Gaffateip er tro, håp og litt lim.
+%
+Hvis det rister og ikke skal riste, bruk teip. Hvis det sitter fast, bruk olje.
+%
+Alt går i stykker til slutt. Kunsten er å være på lunsj da.
+%
+Tiden leger alle sår, men ikke harddisker.
+%
+En harddisk sier fra før den dør. Den sier det bare veldig lavt.
+%
+Stillhet fra maskinrommet er ikke nødvendigvis gode nyheter.
+%
+Når alle lampene lyser grønt, er det sikkert lampene det er noe galt med.
+%
+En rød lampe er bare en grønn lampe som bryr seg.
+%
+Alarmen virker. Det var det vi var redde for.
+%
+Den viktigste loggen er den som ble slettet i går.
+%
+Loggen vet alt, men svarer bare på tiltale.
+%
+Tilfeldige tall er for viktige til å overlates til tilfeldighetene.
+%
+Sannsynligheten for noe usannsynlig er større enn du tror.
+%
+Statistikk viser at ni av ti er flertallet.
+%
+Gjennomsnittet drukner i en elv som er en halv meter dyp.
+%
+Halvparten av alle er under medianen. Det burde noen se på.
+%
+Matematikk er språket der alle er enige og ingen forstår hverandre.
+%
+Pi er et tall som ikke vet når det skal slutte.
+%
+Uendelig er veldig langt, særlig mot slutten.
+%
+Universet utvider seg. Det gjør innboksen også.
+%
+Lyset er raskest i verden, men mørket er alltid framme først.
+%
+Månen har ingen dekning og klarer seg fint.
+%
+En teori er en gjetning som har tatt på seg slips.
+%
+Fysikken virker også når du ikke forstår den.
+%
+Tyngdekraften er lov, men ingen har stemt over den.
+%
+Et brødskiveforsøk er ferdig når syltetøyet treffer gulvet.
+%
+Filosofen spør om stolen finnes. Alle andre setter seg.
+%
+Jeg tenker, altså er jeg snart ferdig.
+%
+Hvis et tre faller i skogen og ingen er der, har det sikkert hatt planer om det lenge.
+%
+Et tre har aldri hastverk og blir likevel høyere enn deg.
+%
+Fjellet har god tid. Det kan du også ha.
+%
+Havet svarer aldri på e-post.
+%
+En fjord er havet på besøk.
+%
+En elg har alltid forkjørsrett.
+%
+Måker er duer med dårlige bordskikker.
+%
+En ugle på dagtid ser ut som deg på mandag.
+%
+Sauer tar beslutninger i plenum.
+%
+Biene har møter hver dag og får likevel laget honning.
+%
+Mauren har ingen ferie, men den har heller ingen innboks.
+%
+Snegler kommer aldri for sent. De har bare gått tidlig.
+%
+Fisken biter best der du sto i går.
+%
+En god fiskehistorie vokser fortere enn fisken.
+%
+Den som venter på noe godt, står som regel i feil kø.
+%
+Den andre køen går alltid raskere, til du bytter.
+%
+En kø er et samfunn med et felles mål og ingen samtale.
+%
+Heisen kommer ikke fortere om du trykker to ganger, men den vet at du er der.
+%
+Trappen er en heis som aldri er i ustand.
+%
+Trening er å bære tunge ting tilbake der du fant dem.
+%
+Gode vaner tar tre uker. Dårlige klarer det på en ettermiddag.
+%
+Planen var god. Virkeligheten hadde ikke lest den.
+%
+Ingen plan overlever mandag morgen.
+%
+En huskeliste er en samling ting du snart har glemt at du skrev ned.
+%
+Det beste med en huskeliste er å føre opp noe du alt har gjort.
+%
+Sett strek over noe i dag. Det gjør godt, uansett hva det er.
+%
+Det haster sjelden så mye som avsenderen tror.
+%
+«Haster!» betyr at noen andre ventet for lenge.
+%
+Et ærlig «vet ikke» sparer alle for en time.
+%
+En god unnskyldning er kort. En dårlig har vedlegg.
+%
+Vedlegget mangler. Det gjør det alltid i den første e-posten.
+%
+«Svar alle» er en knapp med stor makt og lite ansvar.
+%
+Den som skriver «kort oppsummert», har mye igjen.
+%
+Kort sagt er sjelden det.
+%
+Et komma, kan endre alt.
+%
+Orddeling er en kunst. Orddelings feil er en folkesport.
+%
+Ordboken har alle ordene, bare ikke i riktig rekkefølge.
+%
+En bok du ikke har lest, vet noe du ikke vet.
+%
+Bokmerket er det optimistiske stedet i boken.
+%
+Musikk er stillhet som ikke klarte å holde seg.
+%
+Den sangen du har på hjernen, har du nå igjen.
+%
+En sang uten refreng er en tur uten kvikklunsj.
+%
+Humor er alvor som har tatt av seg skoene.
+%
+Smil. Da lurer de andre på hva du vet.
+%
+Et smil virker også på kameraer.
+%
+Latter er den eneste smitten vi ønsker velkommen.
+%
+Ikke ta livet for alvorlig. Det står ikke noe om det i avtalen.
+%
+Alle er rare. Noen er bare flinkere til å gjemme det i arbeidstiden.
+%
+Det er lov å gjøre én ting om gangen. Det er faktisk raskere.
+%
+Det du leter etter, ligger under det du nettopp la fra deg.
+%
+Du har gjort mer i dag enn du husker. Se i loggen.
+%
+Den som aldri går hjem, kommer aldri uthvilt på jobb.
+%
+Dagen er ikke bortkastet hvis du lærte hva som ikke virker.
+%
+Nå har du lest helt hit. Da er du nok våken.
+%
+Jeg spør bare fordi jeg bryr meg. Og fordi jeg er programmert til det.
+%
+Dette er ikke en test. Eller, det er jo egentlig det.
+%
+Vinker du nå, ser jeg det ikke. Et klikk holder.
+%
+Jeg låser ikke for å være slem. Jeg låser fordi du er verdt det.
+%
+Hvis du er en kollega som bare skulle se litt: Hei! Eieren kommer snart.
+%
+Ploteslig tilbake?
+%
+Dette sitatet er sensurert.
+    -- Humorrådet
+%
+«Tundra» er et samisk ord som tok veien om russisk og endte i alle verdens atlas.
+%
+«Pulk» kommer fra samisk. Du har altså snakket samisk siden du ble dratt på skitur.
+%
+«Giitu» betyr takk på nordsamisk. Giitu for at du fortsatt er her.
+%
+«Muohta» betyr snø på nordsamisk. Det finnes mange flere ord, for de som må ut i den.
+%
+«Buorre beaivi» betyr god dag på nordsamisk. Det er lov å svare med et klikk.
+%
+«Robot» kommer fra tsjekkisk «robota», som betyr pliktarbeid. Den har altså grunn til å klage.
+%
+«Algebra» er arabisk og betyr omtrent å sette sammen det som er brukket.
+%
+«Alkohol» kommer fra arabisk «al-kuhl», som var øyesminke. Noen blander dem fortsatt.
+%
+«Kaffe» kommer fra arabisk «qahwa». Hele arbeidsdagen din er et lånord.
+%
+«Sofa» kommer fra arabisk. Det norskeste møbelet i stua er altså på besøk.
+%
+«Kiosk» er persisk og tyrkisk og var et lite lystslott i hagen. Pølsene kom senere.
+%
+«Sjakkmatt» kommer fra persisk og betyr omtrent at kongen er hjelpeløs.
+%
+«Pysjamas» kommer fra persisk og hindi og betyr beinklær. Overdelen er en bonus.
+%
+«Sjampo» kommer fra hindi og betydde å massere.
+%
+«Sukker» kan spores tilbake til sanskrit, der ordet også betydde grus.
+%
+«Jungel» kommer fra sanskrit, der det betydde tørt og udyrket land.
+%
+«Appelsin» betyr eple fra Kina. Det norske påskefjellet er mer internasjonalt enn det ser ut.
+%
+«Anorakk» og «kajakk» er grønlandske ord. De virker best når du er ute.
+%
+«Karaoke» er japansk og betyr tomt orkester. Det forklarer mye.
+%
+«Emoji» har ingenting med emosjoner å gjøre. Det er japansk for bilde og skrifttegn.
+%
+«Vindu» betyr vindøye. Det er norrønt for et hull der det trekker.
+%
+«Slalåm» er norsk, og hele verden sier det. Vi har også lånt bort noe.

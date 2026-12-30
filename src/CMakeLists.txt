@@ -76,6 +76,8 @@ foreach(program IN ITEMS guardiand guardian-agent guardianctl guardian-settings 
     GUARDIAN_TEXT_DOMAIN="${PROJECT_NAME}"
     GUARDIAN_LOCALE_DIR="${CMAKE_INSTALL_FULL_LOCALEDIR}")
 endforeach()
+target_compile_definitions(guardian-agent PRIVATE
+  GUARDIAN_MESSAGES_DIR="${CMAKE_INSTALL_FULL_DATADIR}/guardian/messages")
 
 install(TARGETS guardiand guardian-agent
   RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")

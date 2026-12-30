@@ -36,6 +36,10 @@
  * is no question. */
 #define GUARDIAN_QUESTION_TYPE "(tt)"
 
+/* The GNOME Shell extension, on the session bus. */
+#define GUARDIAN_NOTICE_NAME "io.github.jeblad.Guardian.Notice"
+#define GUARDIAN_NOTICE_PATH "/io/github/jeblad/Guardian/Notice"
+
 /* The application ID of the settings application, and its desktop file. */
 #define GUARDIAN_SETTINGS_ID "io.github.jeblad.Guardian.Settings"
 

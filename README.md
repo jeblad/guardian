@@ -21,6 +21,7 @@ ctest --preset default
 - `guardiand` is the service. It watches the keys, locks the screen, and is the only program that reads and writes the settings.
 - `guardian-settings` is the settings application for GNOME. It needs no privileges itself.
 - `guardianctl` does the same from the command line.
+- The extension for GNOME Shell in `extension/` shows the question that comes before soft locking. Without it, the question is shown in the message center. Install the packages `fortune-mod` and `fortunes` to get more varied messages. Languages without a package for `fortune` can have a file in `messages/`.
 - `guardian-agent` shows messages in the message center, and asks if you are there before soft locking. It runs in the user's session.
 
 ## Memory keys
