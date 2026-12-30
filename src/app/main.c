@@ -68,7 +68,7 @@ struct app {
     AdwActionRow *status;
     AdwSpinRow *seconds;
     GtkWidget *lock_group;
-    GtkWidget *save;
+    AdwBanner *unsaved; /* Shown while there are changes to save. */
 };
 
 /* A device that can be registered, or a key. The texts belong to the list. */
@@ -175,7 +175,8 @@ static void update_controls(struct app *app)
     const bool usable = is_running(app) && !app->busy;
 
     gtk_widget_set_sensitive(app->lock_group, usable);
-    gtk_widget_set_sensitive(app->save, usable && is_changed(app));
+    adw_banner_set_revealed(app->unsaved, is_running(app) && is_changed(app));
+    gtk_widget_set_sensitive(GTK_WIDGET(app->unsaved), usable);
     for (int i = 0; i < KEY_GROUPS; i++) {
         update_group(&app->groups[i], usable);
     }
@@ -810,10 +811,12 @@ static void build_window(struct app *app, GtkApplication *application)
 
     app->window = GTK_WINDOW(window);
     app->toasts = ADW_TOAST_OVERLAY(toasts);
-    app->save = gtk_button_new_with_mnemonic(_("_Save"));
-    gtk_widget_add_css_class(app->save, "suggested-action");
-    g_signal_connect_swapped(app->save, "clicked", G_CALLBACK(on_save), app);
-    adw_header_bar_pack_end(ADW_HEADER_BAR(header), app->save);
+    app->unsaved = ADW_BANNER(adw_banner_new(
+        _("The settings have been changed and must be saved.")));
+    adw_banner_set_button_label(app->unsaved, _("_Save"));
+    adw_banner_set_button_style(app->unsaved, ADW_BANNER_BUTTON_SUGGESTED);
+    g_signal_connect_swapped(app->unsaved, "button-clicked",
+                             G_CALLBACK(on_save), app);
 
     adw_preferences_page_add(groups, ADW_PREFERENCES_GROUP(build_status(app)));
     adw_preferences_page_add(groups,
@@ -821,6 +824,8 @@ static void build_window(struct app *app, GtkApplication *application)
     add_key_groups(app, groups);
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
+    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
+                                 GTK_WIDGET(app->unsaved));
     adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view), toasts);
 
     gtk_window_set_title(app->window, "Guardian");
