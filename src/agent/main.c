@@ -8,6 +8,7 @@
  * The question is shown by the extension for GNOME Shell if it is running, and
  * otherwise in the message center. */
 
+#include "agent/history.h"
 #include "agent/text.h"
 #include "bus/names.h"
 #include "core/process.h"
@@ -41,6 +42,19 @@
 #define FORTUNE_COMMAND "fortune -s -n 240"
 #define TEXT_MAX_BYTES 1024
 
+/* How long an earlier message is shown. */
+#define AGAIN_MS 30000
+
+/* Browsing is not possible while there is a question, nor without the
+ * extension. */
+static const char INTERFACE[] =
+    "<node><interface name='" GUARDIAN_AGENT_NAME "'>"
+    "<property name='HasPrevious' type='b' access='read'/>"
+    "<property name='HasNext' type='b' access='read'/>"
+    "<method name='ShowPrevious'/>"
+    "<method name='ShowNext'/>"
+    "</interface></node>";
+
 /* Each kind of message is shown at most once at a time. Keep the texts short: the
  * message center shows only one line of each. */
 enum message {
@@ -53,6 +67,11 @@ struct agent {
     GDBusConnection *session;
     GDBusProxy *service;
     const char *messages_dir;
+    GDBusNodeInfo *node;
+    struct guardian_history history;
+    bool has_extension;
+    bool has_previous; /* As last announced. */
+    bool has_next;
     guint32 notice; /* The question in the extension, 0 if not shown there. */
     guint64 deadline_ms;          /* Of the question, 0 if there is none. */
     const char *question_text;    /* As last shown. */
@@ -238,8 +257,31 @@ static char *read_fortune(void)
     return text;
 }
 
+/* Returns the ID of the message, or 0 if the extension is not running. */
+static guint32 show_in_extension(const struct agent *agent, const char *text,
+                                 const char *hint, guint32 quiet, guint32 total)
+{
+    /* TRANSLATORS: The dash that is usual in your language before the source of a
+     * quotation, and before the replies in a dialog. */
+    GVariant *parts = guardian_text_parse(text, _("—"));
+    GVariant *reply = g_dbus_connection_call_sync(
+        agent->session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_PATH,
+        GUARDIAN_NOTICE_NAME, "Show",
+        g_variant_new("(@a(ss)sdduu)", parts, hint, LOOK_UNKNOWN, LOOK_UNKNOWN,
+                      quiet, total),
+        G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS,
+        NULL, NULL);
+    guint32 id = 0;
+
+    if (reply != NULL) {
+        g_variant_get(reply, "(u)", &id);
+        g_variant_unref(reply);
+    }
+    return id;
+}
+
 /* Returns false if the extension is not running. */
-static bool show_in_extension(struct agent *agent)
+static bool ask_in_extension(struct agent *agent)
 {
     const guint64 now = now_ms();
     const guint32 total =
@@ -250,32 +292,118 @@ static bool show_in_extension(struct agent *agent)
     if (text == NULL) {
         text = check_text(read_fortune());
     }
-    /* TRANSLATORS: The dash that is usual in your language before the source of a
-     * quotation, and before the replies in a dialog. */
-    GVariant *parts = guardian_text_parse(
-        text != NULL ? text : agent->question_text, _("—"));
-    GVariant *reply = g_dbus_connection_call_sync(
-        agent->session, GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_PATH,
-        GUARDIAN_NOTICE_NAME, "Show",
-        g_variant_new("(@a(ss)sdduu)", parts,
-                      _("Click here to keep the screen unlocked."),
-                      LOOK_UNKNOWN, LOOK_UNKNOWN,
-                      (guint32)(total * QUIET_PART), total),
-        G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS,
-        NULL, NULL);
-
-    g_free(text);
-    if (reply == NULL) {
-        return false;
+    if (text == NULL) {
+        text = g_strdup(agent->question_text);
     }
-    g_variant_get(reply, "(u)", &agent->notice);
-    g_variant_unref(reply);
-    return true;
+    agent->notice = show_in_extension(
+        agent, text, _("Click here to keep the screen unlocked."),
+        (guint32)(total * QUIET_PART), total);
+    if (agent->notice != 0) {
+        guardian_history_add(&agent->history, text);
+    }
+    g_free(text);
+    return agent->notice != 0;
+}
+
+static bool can_browse(const struct agent *agent)
+{
+    return agent->has_extension && agent->deadline_ms == 0;
+}
+
+/* Tells the settings application which way it is possible to browse. */
+static void announce_history(struct agent *agent)
+{
+    const bool browse = can_browse(agent);
+    const bool previous =
+        browse && guardian_history_has_previous(&agent->history);
+    const bool next = browse && guardian_history_has_next(&agent->history);
+    GVariantBuilder changed;
+
+    if (previous == agent->has_previous && next == agent->has_next) {
+        return;
+    }
+    agent->has_previous = previous;
+    agent->has_next = next;
+    g_variant_builder_init(&changed, G_VARIANT_TYPE("a{sv}"));
+    g_variant_builder_add(&changed, "{sv}", "HasPrevious",
+                          g_variant_new_boolean(previous));
+    g_variant_builder_add(&changed, "{sv}", "HasNext",
+                          g_variant_new_boolean(next));
+    g_dbus_connection_emit_signal(
+        agent->session, NULL, GUARDIAN_AGENT_PATH,
+        "org.freedesktop.DBus.Properties", "PropertiesChanged",
+        g_variant_new("(sa{sv}as)", GUARDIAN_AGENT_NAME, &changed, NULL), NULL);
+}
+
+static void on_method_call(GDBusConnection *session, const char *sender,
+                           const char *path, const char *interface,
+                           const char *method, GVariant *arguments,
+                           GDBusMethodInvocation *invocation, gpointer data)
+{
+    struct agent *agent = data;
+    const char *text = NULL;
+
+    (void)session;
+    (void)sender;
+    (void)path;
+    (void)interface;
+    (void)arguments;
+    /* An earlier message must not take the place of a question. */
+    if (can_browse(agent)) {
+        text = g_str_equal(method, "ShowPrevious")
+            ? guardian_history_previous(&agent->history)
+            : guardian_history_next(&agent->history);
+    }
+    if (text != NULL
+        && show_in_extension(agent, text, _("Click here to close."), AGAIN_MS,
+                             AGAIN_MS) != 0) {
+        g_dbus_method_invocation_return_value(invocation, NULL);
+    } else {
+        g_dbus_method_invocation_return_dbus_error(
+            invocation, GUARDIAN_ERROR_FAILED, "There is no message to show");
+    }
+    announce_history(agent);
+}
+
+static GVariant *on_get_property(GDBusConnection *session, const char *sender,
+                                 const char *path, const char *interface,
+                                 const char *name, GError **error,
+                                 gpointer data)
+{
+    const struct agent *agent = data;
+
+    (void)session;
+    (void)sender;
+    (void)path;
+    (void)interface;
+    (void)error;
+    return g_variant_new_boolean(g_str_equal(name, "HasPrevious")
+                                     ? agent->has_previous : agent->has_next);
+}
+
+/* Lets the settings application browse the messages. The agent has its other
+ * tasks whether or not this works. */
+static void export_history(struct agent *agent)
+{
+    static const GDBusInterfaceVTable functions = {
+        .method_call = on_method_call,
+        .get_property = on_get_property
+    };
+
+    agent->node = g_dbus_node_info_new_for_xml(INTERFACE, NULL);
+    if (agent->node != NULL
+        && g_dbus_connection_register_object(
+               agent->session, GUARDIAN_AGENT_PATH, agent->node->interfaces[0],
+               &functions, agent, NULL, NULL) != 0) {
+        g_bus_own_name_on_connection(agent->session, GUARDIAN_AGENT_NAME,
+                                     G_BUS_NAME_OWNER_FLAGS_NONE, NULL, NULL,
+                                     NULL, NULL);
+    }
 }
 
 static void show_question(struct agent *agent)
 {
-    if (!show_in_extension(agent)) {
+    if (!ask_in_extension(agent)) {
         /* Shown once and not updated, since that makes the message flicker.
          * Fortunes are too long for the message center. */
         show(agent, MESSAGE_QUESTION, agent->question_text,
@@ -316,6 +444,7 @@ static void update_question(GDBusProxy *service, struct agent *agent)
         agent->question_text = pick_text(agent->question_text);
         show_question(agent);
     }
+    announce_history(agent);
 }
 
 static void answer(struct agent *agent)
@@ -355,7 +484,19 @@ static void on_notice_closed(GDBusConnection *session, const char *sender,
     }
 }
 
-/* The extension was turned off while it showed the question. */
+static void on_extension_appeared(GDBusConnection *session, const char *name,
+                                  const char *owner, gpointer data)
+{
+    struct agent *agent = data;
+
+    (void)session;
+    (void)name;
+    (void)owner;
+    agent->has_extension = true;
+    announce_history(agent);
+}
+
+/* The extension may have been turned off while it showed the question. */
 static void on_extension_vanished(GDBusConnection *session, const char *name,
                                   gpointer data)
 {
@@ -363,6 +504,8 @@ static void on_extension_vanished(GDBusConnection *session, const char *name,
 
     (void)session;
     (void)name;
+    agent->has_extension = false;
+    announce_history(agent);
     agent->notice = 0;
     if (agent->deadline_ms != 0 && agent->shown[MESSAGE_QUESTION] == 0) {
         show_question(agent);
@@ -495,7 +638,8 @@ int main(int argc, char **argv)
         &agent, NULL);
     g_bus_watch_name_on_connection(
         agent.session, GUARDIAN_NOTICE_NAME, G_BUS_NAME_WATCHER_FLAGS_NONE,
-        NULL, on_extension_vanished, &agent, NULL);
+        on_extension_appeared, on_extension_vanished, &agent, NULL);
+    export_history(&agent);
 
     GMainLoop *loop = g_main_loop_new(NULL, FALSE);
     on_change(service, &agent);
@@ -505,6 +649,8 @@ int main(int argc, char **argv)
                      G_CALLBACK(on_owner_changed), &agent);
     g_main_loop_run(loop);
     g_main_loop_unref(loop);
+    guardian_history_clear(&agent.history);
+    g_clear_pointer(&agent.node, g_dbus_node_info_unref);
     g_object_unref(service);
     g_object_unref(agent.session);
     return EXIT_SUCCESS;

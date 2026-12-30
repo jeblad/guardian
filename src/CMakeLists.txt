@@ -49,7 +49,7 @@ target_include_directories(guardianctl PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(guardianctl PRIVATE guardian_hardening PkgConfig::GIO)
 
 # Separate from the agent, so that it can be tested.
-add_library(guardian_text STATIC agent/text.c)
+add_library(guardian_text STATIC agent/history.c agent/text.c)
 target_include_directories(guardian_text PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(guardian_text
   PUBLIC PkgConfig::GIO PRIVATE guardian_hardening)

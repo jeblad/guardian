@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 14:14+0100\n"
+"POT-Creation-Date: 2026-12-30 22:47+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,169 +16,175 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/agent/main.c:84
+#: src/agent/main.c:103
 msgid "Keep unlocked"
 msgstr "Hold åpen"
 
-#: src/agent/main.c:150
+#: src/agent/main.c:169
 msgid "Is this chair still taken?"
 msgstr "Er denne stolen fortsatt opptatt?"
 
-#: src/agent/main.c:151
+#: src/agent/main.c:170
 msgid "Did the coffee machine win?"
 msgstr "Vant kaffemaskinen?"
 
-#: src/agent/main.c:152
+#: src/agent/main.c:171
 msgid "I am starting to talk to myself here."
 msgstr "Nå begynner jeg å snakke med meg selv her."
 
-#: src/agent/main.c:153
+#: src/agent/main.c:172
 msgid "Are we thinking, or are we sleeping?"
 msgstr "Tenker vi, eller sover vi?"
 
-#: src/agent/main.c:154
+#: src/agent/main.c:173
 msgid "It has gone awfully quiet."
 msgstr "Det er blitt veldig stille her."
 
-#: src/agent/main.c:256
+#. TRANSLATORS: The dash that is usual in your language before the source of a
+#. * quotation, and before the replies in a dialog.
+#: src/agent/main.c:266
 msgid "—"
 msgstr "–"
 
-#: src/agent/main.c:261 src/agent/main.c:282
+#: src/agent/main.c:299 src/agent/main.c:410
 msgid "Click here to keep the screen unlocked."
 msgstr "Klikk her for å holde skjermen åpen."
 
-#: src/agent/main.c:412
+#: src/agent/main.c:358
+msgid "Click here to close."
+msgstr "Klikk her for å lukke."
+
+#: src/agent/main.c:555
 #, c-format
 msgid "Still connected: %s"
 msgstr "Fortsatt tilkoblet: %s"
 
-#: src/agent/main.c:414
+#: src/agent/main.c:557
 msgid "The screen will not be locked"
 msgstr "Skjermen blir ikke låst"
 
-#: src/agent/main.c:444 src/app/main.c:1066 src/ctl/main.c:374
+#: src/agent/main.c:587 src/app/main.c:1142 src/ctl/main.c:374
 msgid "Use a service started with --session-bus"
 msgstr "Bruk en tjeneste som er startet med --session-bus"
 
-#: src/agent/main.c:446
+#: src/agent/main.c:589
 msgid "Directory with texts for the questions"
 msgstr "Katalog med tekster til spørsmålene"
 
-#: src/agent/main.c:446 src/daemon/main.c:775 src/daemon/main.c:778
+#: src/agent/main.c:589 src/daemon/main.c:775 src/daemon/main.c:778
 #: src/daemon/main.c:782
 msgid "DIRECTORY"
 msgstr "KATALOG"
 
-#: src/agent/main.c:459 src/daemon/main.c:799 src/tool/token.c:50
+#: src/agent/main.c:602 src/daemon/main.c:799 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 
-#: src/app/main.c:246 src/ctl/main.c:46
+#: src/app/main.c:249 src/ctl/main.c:46
 msgid "The Guardian service is not running."
 msgstr "Guardian-tjenesten kjører ikke."
 
-#: src/app/main.c:248
+#: src/app/main.c:251
 msgid "The Guardian service must be restarted."
 msgstr "Guardian-tjenesten må startes på nytt."
 
-#: src/app/main.c:249
+#: src/app/main.c:252
 msgid "It is an older version than this application."
 msgstr "Den er en eldre versjon enn dette programmet."
 
-#: src/app/main.c:251 src/ctl/main.c:144
+#: src/app/main.c:254 src/ctl/main.c:144
 msgid "No keys are registered."
 msgstr "Ingen nøkler er registrert."
 
-#: src/app/main.c:252
+#: src/app/main.c:255
 msgid "The screen is not locked until you have added a key."
 msgstr "Skjermen låses ikke før du har lagt til en nøkkel."
 
-#: src/app/main.c:254 src/ctl/main.c:146
+#: src/app/main.c:257 src/ctl/main.c:146
 msgid "A key is connected."
 msgstr "En nøkkel er tilkoblet."
 
-#: src/app/main.c:256 src/ctl/main.c:148
+#: src/app/main.c:259 src/ctl/main.c:148
 msgid "The key is gone. The screen is about to be locked."
 msgstr "Nøkkelen er borte. Skjermen låses snart."
 
-#: src/app/main.c:258
+#: src/app/main.c:261
 msgid "Waiting for a key."
 msgstr "Venter på en nøkkel."
 
-#: src/app/main.c:259
+#: src/app/main.c:262
 msgid "The screen is not locked until a key has been connected."
 msgstr "Skjermen låses ikke før en nøkkel har vært tilkoblet."
 
-#: src/app/main.c:262 src/ctl/main.c:154
+#: src/app/main.c:265 src/ctl/main.c:154
 msgid "This is a dry run. The screen is never locked."
 msgstr "Dette er en prøvekjøring. Skjermen låses aldri."
 
-#: src/app/main.c:282
+#: src/app/main.c:285
 msgid "Name of the key"
 msgstr "Navn på nøkkelen"
 
-#: src/app/main.c:282
+#: src/app/main.c:285
 msgid "Name of the new key"
 msgstr "Navn på den nye nøkkelen"
 
-#: src/app/main.c:310 src/ctl/main.c:101
+#: src/app/main.c:313 src/ctl/main.c:101
 msgid "Connected"
 msgstr "Tilkoblet"
 
-#: src/app/main.c:314
+#: src/app/main.c:317
 #, c-format
 msgid "Last used %s"
 msgstr "Sist brukt %s"
 
-#: src/app/main.c:361 src/ctl/main.c:103
+#: src/app/main.c:364 src/ctl/main.c:103
 msgid "Verification"
 msgstr "Verifisering"
 
-#: src/app/main.c:362 src/ctl/main.c:104
+#: src/app/main.c:365 src/ctl/main.c:104
 msgid "Presence"
 msgstr "Tilstedeværelse"
 
-#: src/app/main.c:471
+#: src/app/main.c:474
 msgid "The change could not be saved."
 msgstr "Endringen kunne ikke lagres."
 
-#: src/app/main.c:474 src/ctl/main.c:30 src/ctl/main.c:243
+#: src/app/main.c:477 src/ctl/main.c:30 src/ctl/main.c:243
 msgid "The value is not valid."
 msgstr "Verdien er ikke gyldig."
 
-#: src/app/main.c:476 src/app/recovery.c:146 src/ctl/main.c:32
+#: src/app/main.c:479 src/app/recovery.c:146 src/ctl/main.c:32
 msgid "The change was not authorized."
 msgstr "Endringen ble ikke godkjent."
 
-#: src/app/main.c:478 src/ctl/main.c:36
+#: src/app/main.c:481 src/ctl/main.c:36
 msgid "The PIN is wrong."
 msgstr "PIN-en er feil."
 
-#: src/app/main.c:480
+#: src/app/main.c:483
 msgid ""
 "The PIN is as long as a password. Choose check bits, or leave the PIN empty."
 msgstr ""
 "PIN-en er like lang som et passord. Velg kontrollbiter, eller la PIN-en stå "
 "tom."
 
-#: src/app/main.c:483
+#: src/app/main.c:486
 msgid "Set the minimum password length first, or leave the PIN empty."
 msgstr "Sett minste passordlengde først, eller la PIN-en stå tom."
 
-#: src/app/main.c:504
+#: src/app/main.c:507
 msgid "Saved"
 msgstr "Lagret"
 
-#: src/app/main.c:556
+#: src/app/main.c:559
 msgid "Touch the security key when it blinks"
 msgstr "Berør sikkerhetsnøkkelen når den blinker"
 
-#: src/app/main.c:588
+#: src/app/main.c:591
 msgid "Could not ask for the PIN."
 msgstr "Kunne ikke spørre om PIN-en."
 
-#: src/app/main.c:635
+#: src/app/main.c:638
 #, c-format
 msgid ""
 "Enter the PIN of “%s”. Leave it empty to register the key with presence only."
@@ -186,80 +192,80 @@ msgstr ""
 "Skriv inn PIN-en til «%s». La feltet stå tomt for å registrere nøkkelen bare "
 "med tilstedeværelse."
 
-#: src/app/main.c:638
+#: src/app/main.c:641
 msgid "PIN of the security key"
 msgstr "PIN til sikkerhetsnøkkelen"
 
-#: src/app/main.c:640
+#: src/app/main.c:643
 msgid "Register"
 msgstr "Registrer"
 
-#: src/app/main.c:641 src/app/recovery.c:121
+#: src/app/main.c:644 src/app/recovery.c:121
 msgid "Cancel"
 msgstr "Avbryt"
 
-#: src/app/main.c:810
+#: src/app/main.c:813
 msgid "Screen lock"
 msgstr "Skjermlås"
 
-#: src/app/main.c:812
+#: src/app/main.c:815
 msgid "Seconds before hard locking"
 msgstr "Sekunder før hard låsing"
 
-#: src/app/main.c:813
+#: src/app/main.c:816
 msgid "Time to come back when Guardian believes that you have left"
 msgstr "Tid til å komme tilbake når Guardian tror at du har gått"
 
-#: src/app/main.c:816
+#: src/app/main.c:819
 msgid "Minutes before asking"
 msgstr "Minutter før spørsmål"
 
-#: src/app/main.c:817
+#: src/app/main.c:820
 msgid ""
 "Time without a sign of life before you are asked for a response. Not in use "
 "yet."
 msgstr "Tid uten livstegn før du blir bedt om å svare. Ikke i bruk ennå."
 
-#: src/app/main.c:820
+#: src/app/main.c:823
 msgid "Seconds to answer"
 msgstr "Sekunder til å svare"
 
-#: src/app/main.c:821
+#: src/app/main.c:824
 msgid "Time to respond before the screen is locked"
 msgstr "Tid til å svare før skjermen låses"
 
-#: src/app/main.c:824
+#: src/app/main.c:827
 msgid "Ask Now"
 msgstr "Spør nå"
 
-#: src/app/main.c:829
+#: src/app/main.c:832
 msgid "Test soft locking"
 msgstr "Prøv myk låsing"
 
-#: src/app/main.c:832
+#: src/app/main.c:835
 msgid ""
 "The question is shown by guardian-agent. The screen is locked if you do not "
 "respond."
 msgstr ""
 "Spørsmålet vises av guardian-agent. Skjermen låses hvis du ikke svarer."
 
-#: src/app/main.c:845
+#: src/app/main.c:848
 msgid "Remove the key"
 msgstr "Fjern nøkkelen"
 
-#: src/app/main.c:922
+#: src/app/main.c:925
 msgid "Short length"
 msgstr "Kort lengde"
 
-#: src/app/main.c:923
+#: src/app/main.c:926
 msgid "Check bits"
 msgstr "Kontrollbiter"
 
-#: src/app/main.c:931
+#: src/app/main.c:934
 msgid "Recognize a PIN by"
 msgstr "Kjenn igjen en PIN på"
 
-#: src/app/main.c:934
+#: src/app/main.c:937
 msgid ""
 "Check bits also work for long PINs, but reveal a little of the PIN. Applies "
 "to new keys."
@@ -267,43 +273,51 @@ msgstr ""
 "Kontrollbiter virker også for lange PIN-er, men røper litt av PIN-en. "
 "Gjelder nye nøkler."
 
-#: src/app/main.c:941
+#: src/app/main.c:944
 msgid "Minimum password length"
 msgstr "Minste passordlengde"
 
-#: src/app/main.c:943
+#: src/app/main.c:946
 msgid "A PIN must be shorter than this"
 msgstr "En PIN må være kortere enn dette"
 
-#: src/app/main.c:991
+#: src/app/main.c:994
 msgid "Memory keys"
 msgstr "Minnenøkler"
 
-#: src/app/main.c:991
+#: src/app/main.c:994
 msgid "Memory sticks that you carry with you"
 msgstr "Minnepinner som du har med deg"
 
-#: src/app/main.c:992
+#: src/app/main.c:995
 msgid "Add a memory key"
 msgstr "Legg til en minnenøkkel"
 
-#: src/app/main.c:995
+#: src/app/main.c:998
 msgid "Security keys"
 msgstr "Sikkerhetsnøkler"
 
-#: src/app/main.c:995
+#: src/app/main.c:998
 msgid "FIDO2 and U2F keys that you carry with you"
 msgstr "FIDO2- og U2F-nøkler som du har med deg"
 
-#: src/app/main.c:996
+#: src/app/main.c:999
 msgid "Add a security key"
 msgstr "Legg til en sikkerhetsnøkkel"
 
-#: src/app/main.c:1024
+#: src/app/main.c:1075
+msgid "Previous message"
+msgstr "Forrige melding"
+
+#: src/app/main.c:1077
+msgid "Next message"
+msgstr "Neste melding"
+
+#: src/app/main.c:1094
 msgid "The settings have been changed and must be saved."
 msgstr "Innstillingene er endret og må lagres."
 
-#: src/app/main.c:1025
+#: src/app/main.c:1095
 msgid "_Save"
 msgstr "_Lagre"
 

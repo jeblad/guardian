@@ -80,6 +80,9 @@ struct app {
     AdwSpinRow *ask;    /* Minutes. */
     AdwSpinRow *answer; /* Seconds. */
     GtkWidget *try_asking;
+    GDBusProxy *agent; /* Shows earlier messages again. */
+    GtkWidget *previous;
+    GtkWidget *next;
     AdwComboRow *pin_method;
     AdwSpinRow *password_length;
     GtkWidget *lock_group;
@@ -1008,6 +1011,73 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
         app, ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group));
 }
 
+static bool agent_has(const struct app *app, const char *name)
+{
+    GVariant *value = app->agent != NULL
+        ? g_dbus_proxy_get_cached_property(app->agent, name) : NULL;
+    const bool has = value != NULL
+        && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)
+        && g_variant_get_boolean(value);
+
+    g_clear_pointer(&value, g_variant_unref);
+    return has;
+}
+
+static void update_messages(struct app *app)
+{
+    gtk_widget_set_sensitive(app->previous, agent_has(app, "HasPrevious"));
+    gtk_widget_set_sensitive(app->next, agent_has(app, "HasNext"));
+}
+
+static void on_agent_connected(GObject *source, GAsyncResult *result,
+                               gpointer data)
+{
+    struct app *app = data;
+
+    (void)source;
+    /* Without the agent, the buttons stay insensitive. */
+    app->agent = g_dbus_proxy_new_for_bus_finish(result, NULL);
+    if (app->agent != NULL) {
+        g_signal_connect_swapped(app->agent, "g-properties-changed",
+                                 G_CALLBACK(update_messages), app);
+        g_signal_connect_swapped(app->agent, "notify::g-name-owner",
+                                 G_CALLBACK(update_messages), app);
+        update_messages(app);
+    }
+}
+
+static void on_browse(GtkButton *button, struct app *app)
+{
+    g_dbus_proxy_call(
+        app->agent,
+        GTK_WIDGET(button) == app->previous ? "ShowPrevious" : "ShowNext", NULL,
+        G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL, on_asked, app);
+}
+
+static GtkWidget *add_browse_button(struct app *app, GtkWidget *box,
+                                    const char *icon, const char *tooltip)
+{
+    GtkWidget *button = gtk_button_new_from_icon_name(icon);
+
+    gtk_widget_set_tooltip_text(button, tooltip);
+    gtk_widget_set_sensitive(button, FALSE);
+    g_signal_connect(button, "clicked", G_CALLBACK(on_browse), app);
+    gtk_box_append(GTK_BOX(box), button);
+    return button;
+}
+
+static GtkWidget *build_browse_buttons(struct app *app)
+{
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+
+    gtk_widget_add_css_class(box, "linked");
+    app->previous = add_browse_button(app, box, "go-previous-symbolic",
+                                      _("Previous message"));
+    app->next = add_browse_button(app, box, "go-next-symbolic",
+                                  _("Next message"));
+    return box;
+}
+
 static void build_window(struct app *app, GtkApplication *application)
 {
     GtkWidget *window = adw_application_window_new(application);
@@ -1032,6 +1102,8 @@ static void build_window(struct app *app, GtkApplication *application)
     add_group(groups, guardian_recovery_build(&app->recovery, app->toasts));
     add_group(groups, build_lock_group(app));
     adw_toast_overlay_set_child(app->toasts, page);
+    adw_header_bar_pack_start(ADW_HEADER_BAR(header),
+                              build_browse_buttons(app));
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
                                  GTK_WIDGET(app->unsaved));
@@ -1055,6 +1127,10 @@ static void on_activate(GtkApplication *application, gpointer data)
             session_bus ? G_BUS_TYPE_SESSION : G_BUS_TYPE_SYSTEM,
             G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START, NULL, GUARDIAN_BUS_NAME,
             GUARDIAN_BUS_PATH, GUARDIAN_BUS_INTERFACE, NULL, on_connected, app);
+        g_dbus_proxy_new_for_bus(
+            G_BUS_TYPE_SESSION, G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START, NULL,
+            GUARDIAN_AGENT_NAME, GUARDIAN_AGENT_PATH, GUARDIAN_AGENT_NAME, NULL,
+            on_agent_connected, app);
     }
     gtk_window_present(app->window);
 }

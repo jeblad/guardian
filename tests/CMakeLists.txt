@@ -16,6 +16,10 @@ add_executable(test_text test_text.c)
 target_link_libraries(test_text PRIVATE guardian_text guardian_hardening)
 add_test(NAME text COMMAND test_text)
 
+add_executable(test_history test_history.c)
+target_link_libraries(test_history PRIVATE guardian_text guardian_hardening)
+add_test(NAME history COMMAND test_history)
+
 add_executable(test_question test_question.c)
 target_link_libraries(test_question PRIVATE guardian_core guardian_hardening)
 add_test(NAME question COMMAND test_question)

@@ -40,6 +40,10 @@
 #define GUARDIAN_NOTICE_NAME "io.github.jeblad.Guardian.Notice"
 #define GUARDIAN_NOTICE_PATH "/io/github/jeblad/Guardian/Notice"
 
+/* The agent, on the session bus. It shows earlier messages again. */
+#define GUARDIAN_AGENT_NAME "io.github.jeblad.Guardian.Agent"
+#define GUARDIAN_AGENT_PATH "/io/github/jeblad/Guardian/Agent"
+
 /* The application ID of the settings application, and its desktop file. */
 #define GUARDIAN_SETTINGS_ID "io.github.jeblad.Guardian.Settings"
 
