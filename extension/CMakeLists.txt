@@ -5,5 +5,7 @@
 set(directory
   "${CMAKE_INSTALL_DATADIR}/gnome-shell/extensions/guardian@jeblad.github.io")
 install(FILES extension.js switch.js metadata.json stylesheet.css
-  DESTINATION "${directory}")
-install(FILES icons/guardian-symbolic.svg DESTINATION "${directory}/icons")
+  DESTINATION "${directory}"
+  COMPONENT extension)
+install(FILES icons/guardian-symbolic.svg DESTINATION "${directory}/icons"
+  COMPONENT extension)

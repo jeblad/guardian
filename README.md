@@ -58,6 +58,15 @@ build/default/src/guardian-settings --session-bus --debug
 
 Leave out `--dry-run` to lock the screen for real. Unlock it with your normal password. In this mode, the service can be stopped by anyone with access to the open session, and changes do not require a password.
 
+The extension is installed on its own, for all users. Log out and in again afterwards, and turn it on:
+
+```sh
+sudo cmake --install build/default --component extension
+gnome-extensions enable guardian@jeblad.github.io
+```
+
+A copy in `~/.local/share/gnome-shell/extensions` is used instead of this one, and must be removed.
+
 To test without memory sticks, add `--simulate-drives DIRECTORY` to the service. Each directory in it then counts as a memory stick. With `--simulate-security-keys DIRECTORY`, each file counts as a security key with the PIN 1234.
 
 ## Running it as a system service
