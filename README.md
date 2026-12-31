@@ -69,17 +69,25 @@ A copy in `~/.local/share/gnome-shell/extensions` is used instead of this one, a
 
 To test without memory sticks, add `--simulate-drives DIRECTORY` to the service. Each directory in it then counts as a memory stick. With `--simulate-security-keys DIRECTORY`, each file counts as a security key with the PIN 1234.
 
-## Running it as a system service
+## Installing the packages
 
 Only do this in a virtual machine for now. The service then runs as root, and every change requires the user's password.
 
 ```sh
-cmake --preset system
-cmake --build --preset system
-sudo cmake --install build/system
-sudo systemctl daemon-reload
-sudo systemctl enable --now guardiand.service
+tools/build-deb.sh
+sudo apt install ./build/deb/guardian_*.deb ./build/deb/guardian-settings_*.deb
 ```
+
+Log out and in again, and open Guardian to register a key. Nothing is locked before that. The extension is turned on by each user:
+
+```sh
+gnome-extensions enable guardian@jeblad.github.io
+```
+
+- `guardian` contains the service, the messages, `guardianctl` and the extension.
+- `guardian-settings` contains the settings application.
+
+`sudo apt purge guardian` also deletes the settings and the list of registered keys. The keys themselves are not changed.
 
 ## Translations
 

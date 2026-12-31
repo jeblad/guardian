@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 John Erling Blad
+# SPDX-License-Identifier: GPL-3.0-only
+set -e
+
+# The settings and the registered keys. Nothing on the keys is changed.
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/guardian
+fi
+
+#DEBHELPER#

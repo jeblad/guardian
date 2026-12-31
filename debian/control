@@ -1,0 +1,63 @@
+Source: guardian
+Section: admin
+Priority: optional
+Maintainer: John Erling Blad <jeblad@gmail.com>
+Build-Depends:
+ cmake (>= 3.28),
+ dbus-daemon <!nocheck>,
+ debhelper-compat (= 13),
+ gettext,
+ libadwaita-1-dev (>= 1.7),
+ libfido2-dev,
+ libgcr-4-dev,
+ libglib2.0-dev,
+ libglib2.0-dev-bin,
+ libpolkit-gobject-1-dev,
+ libpwquality-dev,
+ libsodium-dev,
+ libudev-dev,
+ ninja-build,
+ pkgconf,
+Standards-Version: 4.7.2
+Homepage: https://github.com/jeblad/guardian
+Vcs-Browser: https://github.com/jeblad/guardian
+Vcs-Git: https://github.com/jeblad/guardian.git
+Rules-Requires-Root: no
+
+Package: guardian
+Architecture: any
+Depends:
+ polkitd,
+ ${misc:Depends},
+ ${shlibs:Depends},
+Recommends:
+ fortune-mod,
+ fortunes,
+ gnome-shell (>= 51~),
+ guardian-settings,
+Suggests:
+ libpam-pwquality,
+Description: lock the screen when the user leaves the workstation
+ Guardian protects a workstation against people who have physical access to it.
+ It locks the screen when a registered memory stick or security key (FIDO2 or
+ U2F) is removed.
+ .
+ This package contains the system service, the program that shows its messages,
+ the command line tool guardianctl, and an extension for GNOME Shell. Nothing is
+ locked until a key has been registered.
+ .
+ Guardian is experimental.
+
+Package: guardian-settings
+Architecture: any
+Depends:
+ guardian (= ${binary:Version}),
+ ${misc:Depends},
+ ${shlibs:Depends},
+Description: settings application for Guardian
+ Guardian protects a workstation against people who have physical access to it.
+ It locks the screen when a registered memory stick or security key (FIDO2 or
+ U2F) is removed.
+ .
+ This package contains the application for GNOME that registers keys and changes
+ the settings. It runs without privileges.
