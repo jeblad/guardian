@@ -32,10 +32,14 @@
 
 static const char interface_xml[] =
     "<node><interface name='" GUARDIAN_BUS_INTERFACE "'>"
-    /* Whether Guardian is turned on, and whether that is about to change. */
+    /* Whether Guardian and the camera are turned on, and whether they will be
+     * when the user has unlocked the screen. Switching tells that the screen is
+     * about to be locked, or has been, because of a change. */
     "<property name='Enabled' type='b' access='read'/>"
-    "<property name='Switching' type='b' access='read'/>"
     "<property name='Camera' type='b' access='read'/>"
+    "<property name='EnabledNext' type='b' access='read'/>"
+    "<property name='CameraNext' type='b' access='read'/>"
+    "<property name='Switching' type='b' access='read'/>"
     "<property name='HardLockSeconds' type='u' access='read'/>"
     "<property name='AskMinutes' type='u' access='read'/>"
     "<property name='AnswerSeconds' type='u' access='read'/>"
@@ -51,11 +55,12 @@ static const char interface_xml[] =
     "<property name='DryRun' type='b' access='read'/>"
     "<property name='Keys' type='" GUARDIAN_KEYS_TYPE "' access='read'/>"
     "<property name='Devices' type='" GUARDIAN_DEVICES_TYPE "' access='read'/>"
-    /* Turns Guardian on or off. The screen is locked after a short pause, and
-     * Guardian is not turned off before the user has unlocked it. */
+    /* Turn Guardian or the camera on or off. The screen is locked after a short
+     * pause, and all changes take effect when the user has unlocked it. */
     "<method name='SetEnabled'><arg type='b' direction='in'/></method>"
-    /* Takes the new values of the settings, which are the properties from Camera
-     * to PasswordLength.
+    "<method name='SetCamera'><arg type='b' direction='in'/></method>"
+    /* Takes the new values of the settings, which are the properties from
+     * HardLockSeconds to PasswordLength.
      * Values that are left out are kept. Either all values are changed, or none. */
     "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
     /* Takes the path of a device, a name for the key, and the PIN of the
@@ -191,14 +196,20 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     (void)path;
     (void)interface;
     if (g_str_equal(name, "Enabled")) {
-        return g_variant_new_boolean(monitor->settings.enabled);
+        return g_variant_new_boolean(monitor->settings.switches.enabled);
     }
     if (g_str_equal(name, "Switching")) {
         return g_variant_new_boolean(monitor->change.stage
                                      != GUARDIAN_SWITCH_IDLE);
     }
     if (g_str_equal(name, "Camera")) {
-        return g_variant_new_boolean(monitor->settings.camera);
+        return g_variant_new_boolean(monitor->settings.switches.camera);
+    }
+    if (g_str_equal(name, "EnabledNext")) {
+        return g_variant_new_boolean(guardian_monitor_wanted(monitor).enabled);
+    }
+    if (g_str_equal(name, "CameraNext")) {
+        return g_variant_new_boolean(guardian_monitor_wanted(monitor).camera);
     }
     if (g_str_equal(name, "HardLockSeconds")) {
         return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
@@ -245,7 +256,8 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
 static void announce_change(const struct service *service)
 {
     static const char *const names[] = {
-        "Enabled", "Switching", "Camera", "HardLockSeconds", "AskMinutes",
+        "Enabled", "Camera", "EnabledNext", "CameraNext", "Switching",
+        "HardLockSeconds", "AskMinutes",
         "AnswerSeconds", "Question", "PinBits", "PasswordLength",
         "RecoveryCreated", "KeyPresent", "Armed", "DryRun", "Keys", "Devices"
     };
@@ -280,9 +292,6 @@ static bool read_changes(GVariant *arguments,
         if (g_str_equal(name, "PinBits")
             && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
             settings->pin_bits = g_variant_get_boolean(value);
-        } else if (g_str_equal(name, "Camera")
-                   && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
-            settings->camera = g_variant_get_boolean(value);
         } else if (g_str_equal(name, "AskMinutes")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
             valid = guardian_settings_set_ask_minutes(
@@ -343,29 +352,26 @@ static void change_settings(struct service *service,
     finish(service, invocation, ok);
 }
 
-/* Whether Guardian is on is saved when it takes effect. If that fails, it is on
- * after a restart. */
-static bool save_settings(const struct service *service)
+/* Turns Guardian or the camera on or off, depending on the method. */
+static void set_switch(struct service *service,
+                       GDBusMethodInvocation *invocation, GVariant *arguments)
 {
-    const bool ok = guardian_settings_save(service->settings_path,
-                                           &service->monitor.settings);
-    if (!ok) {
-        g_printerr("%s\n", _("Could not save the settings."));
+    struct guardian_switches wanted =
+        guardian_monitor_wanted(&service->monitor);
+    gboolean on = TRUE;
+
+    g_variant_get(arguments, "(b)", &on);
+    if (g_str_equal(g_dbus_method_invocation_get_method_name(invocation),
+                    "SetCamera")) {
+        wanted.camera = on;
+    } else {
+        wanted.enabled = on;
     }
-    return ok;
-}
-
-static void set_enabled(struct service *service,
-                        GDBusMethodInvocation *invocation, GVariant *arguments)
-{
-    gboolean enabled = TRUE;
-
-    g_variant_get(arguments, "(b)", &enabled);
-    if (!guardian_monitor_switch(&service->monitor, enabled)) {
+    if (!guardian_monitor_switch(&service->monitor, wanted)) {
         return_error(invocation, GUARDIAN_ERROR_INVALID);
         return;
     }
-    finish(service, invocation, !enabled || save_settings(service));
+    finish(service, invocation, true);
 }
 
 static void free_addition(gpointer data)
@@ -615,6 +621,11 @@ static void confirm_recovery_code(struct service *service,
     finish(service, invocation, true);
 }
 
+static bool is_switch(const char *method)
+{
+    return g_str_equal(method, "SetEnabled") || g_str_equal(method, "SetCamera");
+}
+
 /* Carries out an authorized call. */
 static void perform(struct service *service, GDBusMethodInvocation *invocation)
 {
@@ -623,8 +634,8 @@ static void perform(struct service *service, GDBusMethodInvocation *invocation)
 
     if (g_str_equal(method, "Change")) {
         change_settings(service, invocation, arguments);
-    } else if (g_str_equal(method, "SetEnabled")) {
-        set_enabled(service, invocation, arguments);
+    } else if (is_switch(method)) {
+        set_switch(service, invocation, arguments);
     } else if (g_str_equal(method, "AddKey")) {
         add_key(service, invocation, arguments);
     } else if (g_str_equal(method, "RenameKey")) {
@@ -703,8 +714,8 @@ static void on_method_call(GDBusConnection *bus, const char *sender,
     PolkitSubject *subject = polkit_system_bus_name_new(sender);
     polkit_authority_check_authorization(
         authority, subject,
-        g_str_equal(method, "SetEnabled") ? GUARDIAN_ACTION_SWITCH
-                                          : GUARDIAN_ACTION_CONFIGURE, NULL,
+        is_switch(method) ? GUARDIAN_ACTION_SWITCH : GUARDIAN_ACTION_CONFIGURE,
+        NULL,
         POLKIT_CHECK_AUTHORIZATION_FLAGS_ALLOW_USER_INTERACTION, NULL,
         on_authorization, request);
     g_object_unref(subject);
@@ -744,12 +755,17 @@ static void on_name_lost(GDBusConnection *bus, const char *name, gpointer data)
 static gboolean on_poll(gpointer data)
 {
     struct service *service = data;
-    const bool was_enabled = service->monitor.settings.enabled;
+    struct guardian_monitor *monitor = &service->monitor;
+    const bool changed = guardian_monitor_poll(monitor);
 
-    if (guardian_monitor_poll(&service->monitor)) {
-        if (service->monitor.settings.enabled != was_enabled) {
-            save_settings(service);
+    if (monitor->unsaved) {
+        monitor->unsaved = false;
+        if (!guardian_settings_save(service->settings_path,
+                                    &monitor->settings)) {
+            g_printerr("%s\n", _("Could not save the settings."));
         }
+    }
+    if (changed) {
         announce_change(service);
     }
     return G_SOURCE_CONTINUE;

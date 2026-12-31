@@ -3,13 +3,13 @@
 
 /* Turns Guardian on and off from the quick settings, and shows an indicator
  * while it is on. The service decides: it locks the screen after a short pause,
- * and does not turn Guardian off before the user has unlocked it. */
+ * and all changes take effect when the user has unlocked it. The buttons show
+ * how it will be then, and the indicator how it is now. */
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
-import St from 'gi://St';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
@@ -94,17 +94,15 @@ class GuardianToggle extends QuickSettings.QuickMenuToggle {
         this._service = service;
 
         this.menu.setHeader(icon, _('Guardian'));
-        /* The subsystems that can be turned off by themselves. */
-        this._camera = new PopupMenu.PopupSwitchMenuItem(
-            _('Camera (not in use yet)'), false);
-        this._camera.insert_child_below(new St.Icon({
-            style_class: 'popup-menu-icon',
-            icon_name: 'camera-web-symbolic',
-        }), this._camera.label);
-        this._camera.connect('toggled', (_item, state) => {
-            if (state !== this._service.get('Camera')) {
-                this._service.call('Change', new GLib.Variant('(a{sv})',
-                    [{Camera: new GLib.Variant('b', state)}]));
+        /* The subsystems that can be turned off by themselves. A click changes
+         * the state, and a check mark shows that it is on. */
+        this._camera = new PopupMenu.PopupImageMenuItem(
+            _('Camera (not in use yet)'), 'camera-web-symbolic');
+        this._camera.connect('activate', () => {
+            const camera = this._service.get('CameraNext');
+            if (camera !== null) {
+                this._service.call('SetCamera',
+                    new GLib.Variant('(b)', [!camera]));
             }
         });
         this.menu.addMenuItem(this._camera);
@@ -121,7 +119,7 @@ class GuardianToggle extends QuickSettings.QuickMenuToggle {
         });
 
         this.connect('clicked', () => {
-            const enabled = this._service.get('Enabled');
+            const enabled = this._service.get('EnabledNext');
             if (enabled !== null) {
                 this._service.call('SetEnabled',
                     new GLib.Variant('(b)', [!enabled]));
@@ -134,22 +132,23 @@ class GuardianToggle extends QuickSettings.QuickMenuToggle {
     }
 
     update() {
-        const enabled = this._service.get('Enabled');
+        const enabled = this._service.get('EnabledNext');
         const switching = this._service.get('Switching') ?? false;
 
         this.checked = enabled ?? false;
-        this.reactive = enabled !== null && !switching;
+        this.reactive = enabled !== null;
         this.menuEnabled = true;
         if (enabled === null)
             this.subtitle = _('Not running');
         else if (switching)
             this.subtitle = this._service.get('DryRun')
-                ? _('Dry run: not locking') : _('Locking the screen');
+                ? _('Dry run') : _('Locking');
         else
             this.subtitle = null;
-        const camera = this._service.get('Camera');
+        const camera = this._service.get('CameraNext');
         this._camera.setSensitive(camera !== null);
-        this._camera.setToggleState(camera ?? false);
+        this._camera.setOrnament(camera
+            ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
     }
 });
 
@@ -166,19 +165,23 @@ class GuardianIndicator extends QuickSettings.SystemIndicator {
         this._icon.visible = false;
         this._service = new Service(() => this._update());
         this._toggle = new GuardianToggle(this._service, icon);
+        /* When the shell stops, this is destroyed before the indicator. */
+        this._toggle.connect('destroy', () => {
+            this._toggle = null;
+        });
         this.quickSettingsItems.push(this._toggle);
         this._update();
+        /* A signal, since the shell can destroy this without calling destroy(). */
+        this.connect('destroy', () => {
+            this._service.destroy();
+            this._service = null;
+            this._toggle?.destroy();
+        });
         Main.panel.statusArea.quickSettings.addExternalIndicator(this);
     }
 
     _update() {
         this._icon.visible = this._service?.get('Enabled') ?? false;
         this._toggle?.update();
-    }
-
-    destroy() {
-        this._service.destroy();
-        this.quickSettingsItems.forEach(item => item.destroy());
-        super.destroy();
     }
 });

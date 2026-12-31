@@ -145,8 +145,8 @@ static int show_status(GDBusConnection *bus)
     g_clear_pointer(&keys, g_variant_unref);
 
     if (switching) {
-        g_print("%s\n", _("Guardian is being turned on or off. The screen will "
-                          "be locked."));
+        g_print("%s\n", _("The screen will be locked. The changes take effect "
+                          "when you have unlocked it."));
     }
     if (!enabled) {
         g_print("%s\n", _("Guardian is turned off."));
@@ -218,11 +218,7 @@ static GVariant *setting(const char *name, const char *text)
     GVariantBuilder changes;
 
     g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    if (g_str_equal(name, "camera")
-        && (g_str_equal(text, "on") || g_str_equal(text, "off"))) {
-        g_variant_builder_add(&changes, "{sv}", "Camera",
-                              g_variant_new_boolean(g_str_equal(text, "on")));
-    } else if (g_str_equal(name, "ask-minutes")
+    if (g_str_equal(name, "ask-minutes")
         && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
                                       NULL)) {
         g_variant_builder_add(&changes, "{sv}", "AskMinutes",
@@ -351,7 +347,10 @@ static bool valid_command(int count, char **words)
                            || g_str_equal(words[0], "on")
                            || g_str_equal(words[0], "off")
                            || g_str_equal(words[0], "new-recovery-code")))
-        || (count == 2 && g_str_equal(words[0], "remove"))
+        || (count == 2 && (g_str_equal(words[0], "remove")
+                           || (g_str_equal(words[0], "camera")
+                               && (g_str_equal(words[1], "on")
+                                   || g_str_equal(words[1], "off")))))
         || (count == 3 && (g_str_equal(words[0], "set")
                            || g_str_equal(words[0], "add")
                            || g_str_equal(words[0], "rename")));
@@ -374,6 +373,10 @@ static int run(GDBusConnection *bus, char **words, bool use_pin)
     if (g_str_equal(words[0], "on") || g_str_equal(words[0], "off")) {
         return change(bus, "SetEnabled",
                       g_variant_new("(b)", g_str_equal(words[0], "on")));
+    }
+    if (g_str_equal(words[0], "camera")) {
+        return change(bus, "SetCamera",
+                      g_variant_new("(b)", g_str_equal(words[1], "on")));
     }
     if (g_str_equal(words[0], "set")) {
         return change(bus, "Change", setting(words[1], words[2]));
@@ -410,13 +413,13 @@ int main(int argc, char **argv)
         context,
         "  status\n"
         "  on|off\n"
+        "  camera on|off\n"
         "  devices\n"
         "  add DEVICE NAME\n"
         "  rename ID NAME\n"
         "  remove ID\n"
         "  new-recovery-code\n"
         "  ask\n"
-        "  set camera on|off\n"
         "  set hard-lock-seconds SECONDS\n"
         "  set ask-minutes MINUTES\n"
         "  set answer-seconds SECONDS\n"

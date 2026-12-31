@@ -27,6 +27,7 @@ struct guardian_monitor {
     struct guardian_key_watch watch;
     struct guardian_question question;
     struct guardian_switch change;
+    bool unsaved; /* A switch has changed in the settings. */
     unsigned lock_attempts_left;
 };
 
@@ -44,10 +45,15 @@ bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
 
 bool guardian_monitor_has_key(const struct guardian_monitor *monitor);
 
-/* Turns Guardian on at once, or off when the user has unlocked the screen. In
- * both cases, the screen is locked first. Returns false if there is nothing to
- * change, or a change is in progress. */
-bool guardian_monitor_switch(struct guardian_monitor *monitor, bool enabled);
+/* The switches as they are, or as they will be when the user has unlocked the
+ * screen. */
+struct guardian_switches
+guardian_monitor_wanted(const struct guardian_monitor *monitor);
+
+/* Locks the screen, and changes the switches when the user has unlocked it.
+ * Returns false if there is nothing to change. */
+bool guardian_monitor_switch(struct guardian_monitor *monitor,
+                             struct guardian_switches wanted);
 
 /* Asks the user for a response. The screen is locked if there is none in time,
  * whether or not anything was able to show the question. Returns false if

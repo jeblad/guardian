@@ -49,8 +49,9 @@
 
 /* The polkit action that every change requires. */
 #define GUARDIAN_ACTION_CONFIGURE "io.github.jeblad.guardian.configure"
-/* Turning Guardian on or off. This needs no password, since the screen is locked
- * before it is turned off. It must come from the user at the screen. */
+/* Turning Guardian or the camera on or off. This needs no password, since the
+ * screen is locked before it takes effect. It must come from the user at the
+ * screen. */
 #define GUARDIAN_ACTION_SWITCH "io.github.jeblad.guardian.switch"
 
 #endif
