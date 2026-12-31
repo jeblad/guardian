@@ -143,7 +143,8 @@ class GuardianToggle extends QuickSettings.QuickMenuToggle {
         if (enabled === null)
             this.subtitle = _('Not running');
         else if (switching)
-            this.subtitle = _('Locking the screen');
+            this.subtitle = this._service.get('DryRun')
+                ? _('Dry run: not locking') : _('Locking the screen');
         else
             this.subtitle = null;
         const camera = this._service.get('Camera');

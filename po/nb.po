@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 00:42+0100\n"
+"POT-Creation-Date: 2026-12-31 01:02+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,67 +16,79 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/agent/main.c:101
+#: src/agent/main.c:110
 msgid "Keep unlocked"
 msgstr "Hold åpen"
 
-#: src/agent/main.c:167
+#: src/agent/main.c:113
+msgid "Turn On"
+msgstr "Slå på"
+
+#: src/agent/main.c:177
 msgid "Is this chair still taken?"
 msgstr "Er denne stolen fortsatt opptatt?"
 
-#: src/agent/main.c:168
+#: src/agent/main.c:178
 msgid "Did the coffee machine win?"
 msgstr "Vant kaffemaskinen?"
 
-#: src/agent/main.c:169
+#: src/agent/main.c:179
 msgid "I am starting to talk to myself here."
 msgstr "Nå begynner jeg å snakke med meg selv her."
 
-#: src/agent/main.c:170
+#: src/agent/main.c:180
 msgid "Are we thinking, or are we sleeping?"
 msgstr "Tenker vi, eller sover vi?"
 
-#: src/agent/main.c:171
+#: src/agent/main.c:181
 msgid "It has gone awfully quiet."
 msgstr "Det er blitt veldig stille her."
 
 #. TRANSLATORS: The dash that is usual in your language before the source of a
 #. * quotation, and before the replies in a dialog.
-#: src/agent/main.c:265
+#: src/agent/main.c:275
 msgid "—"
 msgstr "–"
 
-#: src/agent/main.c:300 src/agent/main.c:431
+#: src/agent/main.c:310 src/agent/main.c:441
 msgid "Click here to keep the screen unlocked."
 msgstr "Klikk her for å holde skjermen åpen."
 
-#: src/agent/main.c:336
+#: src/agent/main.c:346
 msgid "Click here to close."
 msgstr "Klikk her for å lukke."
 
-#: src/agent/main.c:584
+#: src/agent/main.c:594
+msgid "Guardian was turned off"
+msgstr "Guardian ble slått av"
+
+#: src/agent/main.c:595
+msgid "Was this not you? Turn it on again."
+msgstr "Var det ikke deg? Slå den på igjen."
+
+#: src/agent/main.c:621
 #, c-format
 msgid "Still connected: %s"
 msgstr "Fortsatt tilkoblet: %s"
 
-#: src/agent/main.c:586
+#: src/agent/main.c:623
 msgid "The screen will not be locked"
 msgstr "Skjermen blir ikke låst"
 
-#: src/agent/main.c:616 src/app/main.c:1141 src/ctl/main.c:396
+#: src/agent/main.c:653 src/app/main.c:1141 src/ctl/main.c:396
 msgid "Use a service started with --session-bus"
 msgstr "Bruk en tjeneste som er startet med --session-bus"
 
-#: src/agent/main.c:618
+#: src/agent/main.c:655
 msgid "Directory with texts for the questions"
 msgstr "Katalog med tekster til spørsmålene"
 
-#: src/agent/main.c:618 src/daemon/main.c:832 src/daemon/main.c:835
+#: src/agent/main.c:655 src/daemon/main.c:832 src/daemon/main.c:835
 #: src/daemon/main.c:839
 msgid "DIRECTORY"
 msgstr "KATALOG"
 
-#: src/agent/main.c:631 src/daemon/main.c:856 src/tool/token.c:50
+#: src/agent/main.c:668 src/daemon/main.c:856 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 
@@ -609,7 +621,11 @@ msgstr "Guardian-innstillinger"
 msgid "Not running"
 msgstr "Kjører ikke"
 
-#: extension/switch.js:146
+#: extension/switch.js:147
+msgid "Dry run: not locking"
+msgstr "Prøvekjøring: låser ikke"
+
+#: extension/switch.js:147
 msgid "Locking the screen"
 msgstr "Låser skjermen"
 

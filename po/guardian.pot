@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 00:42+0100\n"
+"POT-Creation-Date: 2026-12-31 01:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,67 +17,79 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/agent/main.c:101
+#: src/agent/main.c:110
 msgid "Keep unlocked"
 msgstr ""
 
-#: src/agent/main.c:167
+#: src/agent/main.c:113
+msgid "Turn On"
+msgstr ""
+
+#: src/agent/main.c:177
 msgid "Is this chair still taken?"
 msgstr ""
 
-#: src/agent/main.c:168
+#: src/agent/main.c:178
 msgid "Did the coffee machine win?"
 msgstr ""
 
-#: src/agent/main.c:169
+#: src/agent/main.c:179
 msgid "I am starting to talk to myself here."
 msgstr ""
 
-#: src/agent/main.c:170
+#: src/agent/main.c:180
 msgid "Are we thinking, or are we sleeping?"
 msgstr ""
 
-#: src/agent/main.c:171
+#: src/agent/main.c:181
 msgid "It has gone awfully quiet."
 msgstr ""
 
 #. TRANSLATORS: The dash that is usual in your language before the source of a
 #. * quotation, and before the replies in a dialog.
-#: src/agent/main.c:265
+#: src/agent/main.c:275
 msgid "—"
 msgstr ""
 
-#: src/agent/main.c:300 src/agent/main.c:431
+#: src/agent/main.c:310 src/agent/main.c:441
 msgid "Click here to keep the screen unlocked."
 msgstr ""
 
-#: src/agent/main.c:336
+#: src/agent/main.c:346
 msgid "Click here to close."
 msgstr ""
 
-#: src/agent/main.c:584
+#: src/agent/main.c:594
+msgid "Guardian was turned off"
+msgstr ""
+
+#: src/agent/main.c:595
+msgid "Was this not you? Turn it on again."
+msgstr ""
+
+#: src/agent/main.c:621
 #, c-format
 msgid "Still connected: %s"
 msgstr ""
 
-#: src/agent/main.c:586
+#: src/agent/main.c:623
 msgid "The screen will not be locked"
 msgstr ""
 
-#: src/agent/main.c:616 src/app/main.c:1141 src/ctl/main.c:396
+#: src/agent/main.c:653 src/app/main.c:1141 src/ctl/main.c:396
 msgid "Use a service started with --session-bus"
 msgstr ""
 
-#: src/agent/main.c:618
+#: src/agent/main.c:655
 msgid "Directory with texts for the questions"
 msgstr ""
 
-#: src/agent/main.c:618 src/daemon/main.c:832 src/daemon/main.c:835
+#: src/agent/main.c:655 src/daemon/main.c:832 src/daemon/main.c:835
 #: src/daemon/main.c:839
 msgid "DIRECTORY"
 msgstr ""
 
-#: src/agent/main.c:631 src/daemon/main.c:856 src/tool/token.c:50
+#: src/agent/main.c:668 src/daemon/main.c:856 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr ""
 
@@ -594,6 +606,10 @@ msgstr ""
 msgid "Not running"
 msgstr ""
 
-#: extension/switch.js:146
+#: extension/switch.js:147
+msgid "Dry run: not locking"
+msgstr ""
+
+#: extension/switch.js:147
 msgid "Locking the screen"
 msgstr ""

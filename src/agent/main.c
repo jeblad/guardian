@@ -33,6 +33,7 @@
 #define URGENCY_CRITICAL 2 /* Stays on the screen until it is dismissed. */
 #define DISMISSED_BY_USER 2
 #define DEFAULT_ACTION "default" /* A click on the message itself. */
+#define TURN_ON_ACTION "turn-on" /* A button in the message. */
 
 /* The extension shows a ring when this part of the time has passed. */
 #define QUIET_PART 0.2
@@ -57,6 +58,7 @@ static const char INTERFACE[] =
  * message center shows only one line of each. */
 enum message {
     MESSAGE_KEY_STILL_CONNECTED,
+    MESSAGE_TURNED_OFF,
     MESSAGE_QUESTION,
     MESSAGE_COUNT
 };
@@ -75,6 +77,7 @@ struct agent {
     const char *question_text;    /* As last shown. */
     guint32 shown[MESSAGE_COUNT]; /* Notification IDs, 0 if not shown. */
     guint connected;              /* Keys connected last time. */
+    bool was_on;                  /* Whether Guardian was on last time. */
 };
 
 static GVariant *notify(struct agent *agent, const char *method,
@@ -97,24 +100,31 @@ static GVariant *notify(struct agent *agent, const char *method,
 static void show(struct agent *agent, enum message message, const char *title,
                  const char *body)
 {
-    const bool question = message == MESSAGE_QUESTION;
-    const char *const actions[] = {DEFAULT_ACTION, _("Keep unlocked"), NULL};
+    /* Messages with an action stay until the user has seen them. */
+    const bool important = message != MESSAGE_KEY_STILL_CONNECTED;
+    const char *actions[] = {NULL, NULL, NULL};
     GVariantBuilder hints;
 
+    if (message == MESSAGE_QUESTION) {
+        actions[0] = DEFAULT_ACTION;
+        actions[1] = _("Keep unlocked");
+    } else if (message == MESSAGE_TURNED_OFF) {
+        actions[0] = TURN_ON_ACTION;
+        actions[1] = _("Turn On");
+    }
     g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
     g_variant_builder_add(&hints, "{sv}", "desktop-entry",
                           g_variant_new_string(GUARDIAN_SETTINGS_ID));
     g_variant_builder_add(
         &hints, "{sv}", "urgency",
-        g_variant_new_byte(question ? URGENCY_CRITICAL : URGENCY_NORMAL));
+        g_variant_new_byte(important ? URGENCY_CRITICAL : URGENCY_NORMAL));
     /* The body may be interpreted as markup, and contains names from outside. */
     char *safe_body = g_markup_escape_text(body, -1);
     GVariant *reply = notify(
         agent, "Notify",
         g_variant_new("(susss^asa{sv}i)", "Guardian", agent->shown[message],
                       "security-high", title, safe_body,
-                      question ? actions : actions + 2, &hints,
-                      question ? 0 : -1),
+                      actions, &hints, important ? 0 : -1),
         G_VARIANT_TYPE("(u)"));
     if (reply != NULL) {
         g_variant_get(reply, "(u)", &agent->shown[message]);
@@ -533,8 +543,9 @@ static void on_extension_vanished(GDBusConnection *session, const char *name,
     }
 }
 
-/* The user clicked on a message, or dismissed it. Both show that the user is
- * there. A message that disappears in another way is not an answer. */
+/* The user clicked on a message, or dismissed it. Both are an answer to the
+ * question, since they show that the user is there. A message that disappears in
+ * another way is not an answer. */
 static void on_notification_signal(GDBusConnection *session, const char *sender,
                                    const char *path, const char *interface,
                                    const char *signal, GVariant *arguments,
@@ -553,6 +564,14 @@ static void on_notification_signal(GDBusConnection *session, const char *sender,
         && g_variant_is_of_type(arguments, G_VARIANT_TYPE("(us)"))) {
         g_variant_get(arguments, "(u&s)", &id, &action);
         answered = g_str_equal(action, DEFAULT_ACTION);
+        if (id != 0 && id == agent->shown[MESSAGE_TURNED_OFF]
+            && g_str_equal(action, TURN_ON_ACTION)) {
+            /* The message is withdrawn when Guardian is on. */
+            g_dbus_proxy_call(agent->service, "SetEnabled",
+                              g_variant_new("(b)", TRUE),
+                              G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL,
+                              NULL, NULL);
+        }
     } else if (g_str_equal(signal, "NotificationClosed")
                && g_variant_is_of_type(arguments, G_VARIANT_TYPE("(uu)"))) {
         g_variant_get(arguments, "(uu)", &id, &reason);
@@ -564,17 +583,35 @@ static void on_notification_signal(GDBusConnection *session, const char *sender,
     answer(agent);
 }
 
+/* Guardian is turned off when the screen has been unlocked again. Whoever did it
+ * may have been someone else, while the user was away. The user is therefore
+ * told every time, as long as there is no camera to tell who it was. */
+static void update_turned_off(struct agent *agent, bool on)
+{
+    if (on) {
+        withdraw(agent, MESSAGE_TURNED_OFF);
+    } else if (agent->was_on) {
+        show(agent, MESSAGE_TURNED_OFF, _("Guardian was turned off"),
+             _("Was this not you? Turn it on again."));
+    }
+    agent->was_on = on;
+}
+
 static void on_change(GDBusProxy *service, struct agent *agent)
 {
     GString *names = g_string_new(NULL);
     const guint connected = connected_keys(service, names);
     GVariant *enabled = g_dbus_proxy_get_cached_property(service, "Enabled");
+    const bool known = enabled != NULL
+        && g_variant_is_of_type(enabled, G_VARIANT_TYPE_BOOLEAN);
     /* When Guardian is off, no key matters. */
-    const bool off = enabled != NULL
-        && g_variant_is_of_type(enabled, G_VARIANT_TYPE_BOOLEAN)
-        && !g_variant_get_boolean(enabled);
+    const bool off = known && !g_variant_get_boolean(enabled);
 
     g_clear_pointer(&enabled, g_variant_unref);
+    /* A service that is not running has not been turned off. */
+    if (known) {
+        update_turned_off(agent, !off);
+    }
     update_question(service, agent);
 
     if (off) {
