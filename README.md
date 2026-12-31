@@ -28,6 +28,8 @@ ctest --preset default
 
 A memory key is a memory stick with a 16 MiB file made by Guardian. The rest of the stick can be used as before. You can register several keys. The screen is locked when the last connected key has been removed, so do not leave a spare key in the machine.
 
+A memory key is an ordinary memory stick to the rest of the system, and should be ejected in the file manager before it is removed. This is easy to forget when you take it with you every time you leave. Guardian only reads from the stick when it is inserted, so its own file is safe. The risk is to other files that have just been saved to the stick, for up to about half a minute, and the system may complain that the stick was not removed properly. Use a stick that you do not need for anything else, or a security key, which has nothing to eject.
+
 ## Security keys
 
 A security key is a FIDO2 or U2F hardware key. Guardian stores nothing on it, and never resets it or changes its PIN. A key can be registered with only a touch, even if it has a PIN. If it has a PIN, the settings application asks for it in a dialog that belongs to the desktop; leave it empty to register with only a touch. From the command line:
