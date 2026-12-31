@@ -145,7 +145,9 @@ All timers and time thresholds should be configurable where feasible. The values
 * Locking preserves the session. Logging out discards unsaved work.
 
 ### 2.9 Input activity as a fallback
-Input activity holds the session open **only** in camera-less mode. An attacker cannot force an open session into this mode: it can only be entered through a new login (section 2.1).
+Input activity holds the session open **only** in camera-less mode. An attacker cannot force an open session into this mode: it can only be entered through a new login (section 2.1). It is the last step of the fallback chain, and is not used while a better method is available.
+
+Input can show that something is wrong, but never prove that the user is present: an attacker can type "Lorem ipsum", or an article in the right language. Input can therefore only postpone the liveness check, and only up to a maximum time (`input_max_time`, proposed default 30 minutes). After that the check is made no matter how good the input looks. Typing does not count as a response to it.
 
 * **Keyboard (enabled by default):** The typed text is scored for how much it resembles natural language. The inactivity timer is reset only when the score reaches a configurable threshold (`typing_score_threshold`). A single key press is not enough. Scoring has two levels:
   * **General rules (baseline):** Simple rules that work for large groups of languages without a language-specific table. Examples are the alternation between vowels and consonants, and limits on runs of identical letters. The rules and their limits are defined per language group, since they do not apply unchanged to all languages.
@@ -319,6 +321,8 @@ When the face is being tracked but appears static/passive beyond a defined thres
 1. **Camera-less mode:** How is mouse cloning detected, and how reliable is the method?
    * **General rules:** Which language groups within the Latin alphabet are needed, and which rules apply to each?
    * **Trigram tables:** Sources and licenses for the text the tables are built from, the model of random typing they are compared with, the threshold, and how much text is needed for a reliable score. Should there be separate tables for source code?
+   * **Maximum time:** Is 30 minutes a suitable default for `input_max_time`?
+   * **Known keyboard:** Should only the keyboard that was connected at login count, so that a new one gives no sign of life?
    * **Accumulated probability:** How fast should older input lose its weight? Without this, a long text written by the user could hide meaningless input that follows it. How is the score made independent of the length of the text, and how are corrections with backspace handled?
 2. **Verifying the key:** Silent authentication has been tested with one FIDO2 key (YubiKey firmware 5.2.7, registered both through CTAP1 and with its PIN, about 0.16 s). Other keys, and U2F-only keys in particular, have not been tested.
 3. **USB memory stick as key:** Is the account password strong enough in practice, and how are failed attempts limited? What replaces the touch for sharing mode (section 4) and for approving unknown USB devices (section 5)? Will other operating systems offer to format the raw partition?
