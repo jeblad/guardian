@@ -3,6 +3,7 @@
 - The specification is `specification.md`. It is a draft, not authoritative. Question it, and point out gaps instead of filling them silently.
 - Scope: defense of a workstation during physical intrusion. Network attacks are out of scope.
 - C17, CMake and CTest. First target: Ubuntu 26.10 with GNOME.
+- Oldest version to support: Ubuntu 26.04 LTS with GNOME 50. It has not been tested yet, so `shell-version` in `extension/metadata.json` lists only 51 until it has.
 - License: `GPL-3.0-only`. Every source file starts with the two SPDX lines used in the existing files. Check that new dependencies are compatible.
 - All project files are in English. User-visible text goes through gettext (`_()`).
 - The first localization is Norwegian Bokmål (`nb`), in moderate Bokmål: "maskinen", not "maskina"; "boken", not "boka".
