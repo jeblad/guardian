@@ -12,8 +12,10 @@
 #include <libintl.h>
 #include <locale.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdlib.h>
 
+#define WEBSITE "https://github.com/jeblad/guardian"
 #define _(text) gettext(text)
 #define N_(text) (text)
 
@@ -1079,6 +1081,51 @@ static GtkWidget *build_messages_group(struct app *app)
     return group;
 }
 
+static void on_about(struct app *app)
+{
+    static const char *const developers[] = {"John Erling Blad", NULL};
+    AdwAboutDialog *about = ADW_ABOUT_DIALOG(adw_about_dialog_new());
+
+    adw_about_dialog_set_application_icon(about, "guardian-symbolic");
+    adw_about_dialog_set_application_name(about, "Guardian");
+    adw_about_dialog_set_version(about, GUARDIAN_VERSION);
+    adw_about_dialog_set_developer_name(about, developers[0]);
+    adw_about_dialog_set_developers(about, (const char **)(uintptr_t)developers);
+    adw_about_dialog_set_comments(
+        about, _("Protects this machine when you leave it."));
+    adw_about_dialog_set_website(about, WEBSITE);
+    adw_about_dialog_set_issue_url(about, WEBSITE "/issues");
+    adw_about_dialog_set_copyright(about, "© 2026 John Erling Blad");
+    adw_about_dialog_set_license_type(about, GTK_LICENSE_GPL_3_0_ONLY);
+    /* TRANSLATORS: Your name, and optionally your address. One per line. */
+    const char *translators = _("translator-credits");
+    if (!g_str_equal(translators, "translator-credits")) {
+        adw_about_dialog_set_translator_credits(about, translators);
+    }
+    adw_dialog_present(ADW_DIALOG(about), GTK_WIDGET(app->window));
+}
+
+static GtkWidget *build_information_group(struct app *app)
+{
+    GtkWidget *group = adw_preferences_group_new();
+    GtkWidget *about = adw_action_row_new();
+    char *version = g_strdup_printf(_("Guardian version %s"), GUARDIAN_VERSION);
+
+    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
+                                    _("Information"));
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(about),
+                                  _("About Guardian"));
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(about), version);
+    adw_action_row_add_suffix(
+        ADW_ACTION_ROW(about),
+        gtk_image_new_from_icon_name("go-next-symbolic"));
+    gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(about), TRUE);
+    g_signal_connect_swapped(about, "activated", G_CALLBACK(on_about), app);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), about);
+    g_free(version);
+    return group;
+}
+
 static void build_window(struct app *app, GtkApplication *application)
 {
     GtkWidget *window = adw_application_window_new(application);
@@ -1088,6 +1135,8 @@ static void build_window(struct app *app, GtkApplication *application)
     GtkWidget *toasts = adw_toast_overlay_new();
     AdwPreferencesPage *groups = ADW_PREFERENCES_PAGE(page);
 
+    /* Like the settings of an extension: a dialog that can only be closed. */
+    adw_header_bar_set_decoration_layout(ADW_HEADER_BAR(header), ":close");
     load_style();
     app->window = GTK_WINDOW(window);
     app->toasts = ADW_TOAST_OVERLAY(toasts);
@@ -1101,8 +1150,9 @@ static void build_window(struct app *app, GtkApplication *application)
     add_group(groups, build_status(app));
     add_key_groups(app, groups);
     add_group(groups, guardian_recovery_build(&app->recovery, app->toasts));
-    add_group(groups, build_messages_group(app));
     add_group(groups, build_lock_group(app));
+    add_group(groups, build_messages_group(app));
+    add_group(groups, build_information_group(app));
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),

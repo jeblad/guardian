@@ -59,7 +59,16 @@ add_executable(guardian-agent agent/main.c)
 target_link_libraries(guardian-agent
   PRIVATE guardian_core guardian_text guardian_hardening PkgConfig::GIO)
 
-add_executable(guardian-settings app/main.c app/recovery.c)
+# The same icon as in the extension.
+find_program(GLIB_COMPILE_RESOURCES_EXECUTABLE glib-compile-resources REQUIRED)
+set(icons "${PROJECT_SOURCE_DIR}/extension/icons")
+set(resources "${CMAKE_CURRENT_BINARY_DIR}/settings-resources.c")
+add_custom_command(OUTPUT "${resources}"
+  COMMAND "${GLIB_COMPILE_RESOURCES_EXECUTABLE}" --generate-source
+    "--sourcedir=${icons}" "--target=${resources}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/app/settings.gresource.xml"
+  DEPENDS app/settings.gresource.xml "${icons}/guardian-symbolic.svg" VERBATIM)
+add_executable(guardian-settings app/main.c app/recovery.c "${resources}")
 # Required by the headers of the library.
 target_compile_definitions(guardian-settings PRIVATE GCR_API_SUBJECT_TO_CHANGE)
 target_include_directories(guardian-settings PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

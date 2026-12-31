@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 John Erling Blad
+     SPDX-License-Identifier: GPL-3.0-only -->
+<gresources>
+  <!-- The path follows from the application ID, so the icon is found by name. -->
+  <gresource prefix="/io/github/jeblad/Guardian/Settings/icons/scalable/actions">
+    <file>guardian-symbolic.svg</file>
+  </gresource>
+</gresources>
