@@ -4,7 +4,7 @@ Guardian aims to protect a workstation against unwanted access by someone who is
 
 **Status:** experimental. The only working part locks the screen when a memory stick or security key is removed.
 
-The design is described in the [specification](continuous_authentication_and_workstation_security_specification.md), which is a draft.
+The design is described in the [specification](specification.md), which is a draft.
 
 ## Building
 

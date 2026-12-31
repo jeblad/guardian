@@ -1,6 +1,6 @@
 # Guardian: project conventions
 
-- The specification is `continuous_authentication_and_workstation_security_specification.md`. It is a draft, not authoritative. Question it, and point out gaps instead of filling them silently.
+- The specification is `specification.md`. It is a draft, not authoritative. Question it, and point out gaps instead of filling them silently.
 - Scope: defense of a workstation during physical intrusion. Network attacks are out of scope.
 - C17, CMake and CTest. First target: Ubuntu 26.10 with GNOME.
 - License: `GPL-3.0-only`. Every source file starts with the two SPDX lines used in the existing files. Check that new dependencies are compatible.
