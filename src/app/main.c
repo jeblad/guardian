@@ -6,6 +6,7 @@
 
 #include "app/recovery.h"
 #include "bus/names.h"
+#include "daemon/settings.h"
 
 #include <adwaita.h>
 #include <gcr/gcr.h>
@@ -24,13 +25,7 @@
 /* How long to wait if another program is already asking for a password. */
 #define PROMPT_TIMEOUT_SECONDS 30
 /* For the controls only. The service has the final say. */
-#define SECONDS_MIN 1
-#define SECONDS_MAX 60
 #define LENGTH_MAX 64
-#define ASK_MIN 1
-#define ASK_MAX 60
-#define ANSWER_MIN 5
-#define ANSWER_MAX 120
 /* The value below the lowest valid one means that the length is not set. */
 #define LENGTH_NOT_SET 4
 
@@ -81,6 +76,7 @@ struct app {
     AdwSpinRow *seconds;
     AdwSpinRow *ask;    /* Minutes. */
     AdwSpinRow *answer; /* Seconds. */
+    GtkWidget *defaults;
     GtkWidget *try_asking;
     GDBusProxy *agent; /* Shows earlier messages again. */
     GtkWidget *show_last;
@@ -170,6 +166,13 @@ static bool chosen_pin_bits(const struct app *app)
     return adw_combo_row_get_selected(app->pin_method) == PIN_HAS_BITS;
 }
 
+static bool has_defaults(const struct app *app)
+{
+    return chosen_seconds(app) == GUARDIAN_HARD_LOCK_DEFAULT
+        && chosen_number(app->ask) == GUARDIAN_ASK_DEFAULT
+        && chosen_number(app->answer) == GUARDIAN_ANSWER_DEFAULT;
+}
+
 static bool is_changed(const struct app *app)
 {
     return chosen_seconds(app) != app->saved_seconds
@@ -225,6 +228,7 @@ static void update_controls(struct app *app)
     const bool usable = compatible && !app->busy;
 
     gtk_widget_set_sensitive(app->lock_group, usable);
+    gtk_widget_set_sensitive(app->defaults, usable && !has_defaults(app));
     /* The test uses the saved settings. */
     gtk_widget_set_sensitive(app->try_asking,
                              usable && !is_changed(app)
@@ -823,15 +827,15 @@ static GtkWidget *build_lock_group(struct app *app)
     app->seconds = add_number(
         app, group, _("Seconds before hard locking"),
         _("Time to come back when Guardian believes that you have left"),
-        SECONDS_MIN, SECONDS_MAX);
+        GUARDIAN_HARD_LOCK_MIN, GUARDIAN_HARD_LOCK_MAX);
     app->ask = add_number(
         app, group, _("Minutes before asking"),
         _("Time without a sign of life before you are asked for a response. Not "
-          "in use yet."), ASK_MIN, ASK_MAX);
+          "in use yet."), GUARDIAN_ASK_MIN, GUARDIAN_ASK_MAX);
     app->answer = add_number(
         app, group, _("Seconds to answer"),
-        _("Time to respond before the screen is locked"), ANSWER_MIN,
-        ANSWER_MAX);
+        _("Time to respond before the screen is locked"), GUARDIAN_ANSWER_MIN,
+        GUARDIAN_ANSWER_MAX);
     return group;
 }
 
@@ -1126,6 +1130,32 @@ static GtkWidget *build_information_group(struct app *app)
     return group;
 }
 
+/* The user sees the defaults first, and saves them like any other change. */
+static void on_defaults(struct app *app)
+{
+    adw_spin_row_set_value(app->seconds, GUARDIAN_HARD_LOCK_DEFAULT);
+    adw_spin_row_set_value(app->ask, GUARDIAN_ASK_DEFAULT);
+    adw_spin_row_set_value(app->answer, GUARDIAN_ANSWER_DEFAULT);
+}
+
+static GtkWidget *build_defaults_group(struct app *app)
+{
+    GtkWidget *group = adw_preferences_group_new();
+    GtkWidget *row = adw_action_row_new();
+
+    app->defaults = gtk_button_new_with_label(_("Defaults"));
+    gtk_widget_set_valign(app->defaults, GTK_ALIGN_CENTER);
+    g_signal_connect_swapped(app->defaults, "clicked", G_CALLBACK(on_defaults),
+                             app);
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),
+                                  _("Restore the screen lock to defaults"));
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(row),
+                                _("Keys and the recovery code are kept"));
+    adw_action_row_add_suffix(ADW_ACTION_ROW(row), app->defaults);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), row);
+    return group;
+}
+
 static void build_window(struct app *app, GtkApplication *application)
 {
     GtkWidget *window = adw_application_window_new(application);
@@ -1153,6 +1183,7 @@ static void build_window(struct app *app, GtkApplication *application)
     add_group(groups, build_lock_group(app));
     add_group(groups, build_messages_group(app));
     add_group(groups, build_information_group(app));
+    add_group(groups, build_defaults_group(app));
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
