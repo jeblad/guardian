@@ -266,7 +266,8 @@ static void show_status(struct app *app)
         title = _("The key is gone. The screen is about to be locked.");
     } else {
         title = _("Waiting for a key.");
-        subtitle = _("The screen is not locked until a key has been connected.");
+        subtitle = _("Guardian needs to see a key being removed to infer that you "
+                     "are leaving.");
     }
     if (is_compatible(app) && service_boolean(app, "DryRun")) {
         subtitle = _("This is a dry run. The screen is never locked.");

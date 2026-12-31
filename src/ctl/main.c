@@ -157,8 +157,8 @@ static int show_status(GDBusConnection *bus)
     } else if (armed) {
         g_print("%s\n", _("The key is gone. The screen is about to be locked."));
     } else {
-        g_print("%s\n", _("Waiting for a key. The screen is not locked until a "
-                          "key has been connected."));
+        g_print("%s\n", _("Waiting for a key. Guardian needs to see a key being "
+                          "removed to infer that you are leaving."));
     }
     if (dry_run) {
         g_print("%s\n", _("This is a dry run. The screen is never locked."));
