@@ -53,7 +53,7 @@ This needs no installation and no privileges. Start each program in a terminal o
 mkdir -p -m 700 build/state
 build/default/src/guardiand --session-bus --state-dir build/state --dry-run
 build/default/src/guardian-agent --session-bus
-build/default/src/guardian-settings --session-bus
+build/default/src/guardian-settings --session-bus --debug
 ```
 
 Leave out `--dry-run` to lock the screen for real. Unlock it with your normal password. In this mode, the service can be stopped by anyone with access to the open session, and changes do not require a password.

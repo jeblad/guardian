@@ -230,9 +230,11 @@ static void update_controls(struct app *app)
     gtk_widget_set_sensitive(app->lock_group, usable);
     gtk_widget_set_sensitive(app->defaults, usable && !has_defaults(app));
     /* The test uses the saved settings. */
-    gtk_widget_set_sensitive(app->try_asking,
-                             usable && !is_changed(app)
-                                 && service_boolean(app, "Enabled"));
+    if (app->try_asking != NULL) {
+        gtk_widget_set_sensitive(app->try_asking,
+                                 usable && !is_changed(app)
+                                     && service_boolean(app, "Enabled"));
+    }
     gtk_widget_set_visible(GTK_WIDGET(app->password_length),
                            !chosen_pin_bits(app));
     adw_banner_set_revealed(app->unsaved,
@@ -1047,11 +1049,13 @@ static void on_show_last(struct app *app)
                       on_asked, app);
 }
 
+static gboolean session_bus = FALSE;
+static gboolean debug = FALSE;
+
 static GtkWidget *build_messages_group(struct app *app)
 {
     GtkWidget *group = adw_preferences_group_new();
     GtkWidget *last = adw_action_row_new();
-    GtkWidget *test = adw_action_row_new();
 
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
                                     _("Messages"));
@@ -1069,7 +1073,11 @@ static GtkWidget *build_messages_group(struct app *app)
     adw_action_row_add_suffix(ADW_ACTION_ROW(last), app->show_last);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), last);
 
-    /* Only for development, until the question is asked by itself. */
+    if (!debug) {
+        return group;
+    }
+    /* Only for testing: ask without waiting for the time to run out. */
+    GtkWidget *test = adw_action_row_new();
     app->try_asking = gtk_button_new_with_label(_("Ask Now"));
     gtk_widget_set_valign(app->try_asking, GTK_ALIGN_CENTER);
     g_signal_connect_swapped(app->try_asking, "clicked",
@@ -1195,8 +1203,6 @@ static void build_window(struct app *app, GtkApplication *application)
     adw_application_window_set_content(ADW_APPLICATION_WINDOW(window), view);
 }
 
-static gboolean session_bus = FALSE;
-
 static void on_activate(GtkApplication *application, gpointer data)
 {
     struct app *app = data;
@@ -1221,6 +1227,8 @@ int main(int argc, char **argv)
     static const GOptionEntry options[] = {
         {"session-bus", 0, 0, G_OPTION_ARG_NONE, &session_bus,
          N_("Use a service started with --session-bus"), NULL},
+        {"debug", 0, 0, G_OPTION_ARG_NONE, &debug,
+         N_("Show controls for testing"), NULL},
         {NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL}
     };
     /* Static: a call to the service may still be pending when main returns. */
