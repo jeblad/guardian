@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 John Erling Blad
+     SPDX-License-Identifier: GPL-3.0-only
+     Based on "key-old" by Jakub Steiner, which is CC0-1.0. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <path d="M5 11L7 13M8.18 7.82L3 13L5 15M15 5A4 4 0 0 1 7 5A4 4 0 0 1 15 5Z"
+        class="foreground-stroke transparent-fill" fill="none" stroke="#222222"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

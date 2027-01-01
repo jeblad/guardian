@@ -5,5 +5,7 @@
   <!-- The path follows from the application ID, so the icon is found by name. -->
   <gresource prefix="/io/github/jeblad/Guardian/Settings/icons/scalable/actions">
     <file>guardian-symbolic.svg</file>
+    <file>guardian-key-symbolic.svg</file>
+    <file>guardian-key-file-symbolic.svg</file>
   </gresource>
 </gresources>

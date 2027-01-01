@@ -30,6 +30,9 @@
 /* The value below the lowest valid one means that the length is not set. */
 #define LENGTH_NOT_SET 4
 
+#define ICON_KEY "guardian-key-symbolic"
+#define ICON_KEY_AND_FILES "guardian-key-file-symbolic"
+
 struct app;
 
 /* A list of keys of one kind, with a plus sign and an editor. */
@@ -48,7 +51,11 @@ struct key_group {
     GtkListBox *device_list;
     AdwEntryRow *editor;
     GtkWidget *trash;
-    AdwSwitchRow *only_key; /* Below the editor, for memory keys. */
+
+    /* What a memory stick is used for. Only for memory keys. */
+    GtkMenuButton *use;
+    GtkListBox *use_list;
+    bool only_key;
 };
 
 enum { MEMORY_KEYS, SECURITY_KEYS, KEY_GROUPS };
@@ -223,7 +230,7 @@ static void update_group(const struct key_group *group, bool usable)
     /* The editor takes the place of the plus sign. */
     gtk_widget_set_visible(GTK_WIDGET(group->editor), editing);
     gtk_widget_set_visible(group->trash, group->edited_id != NULL);
-    gtk_widget_set_visible(GTK_WIDGET(group->only_key),
+    gtk_widget_set_visible(GTK_WIDGET(group->use),
                            group->edited_id != NULL
                                && g_str_equal(group->kind, GUARDIAN_KIND_MEMORY));
     gtk_widget_set_visible(group->add_row, !editing);
@@ -299,24 +306,29 @@ static void close_editor(struct key_group *group)
     update_controls(group->app);
 }
 
-/* Shows whether the edited key is only used as a key. */
-static void show_only_key(const struct key_group *group)
+/* Shows what the edited key is used for. */
+static void show_use(struct key_group *group)
 {
-    struct app *app = group->app;
     GVariantIter iterator;
     const char *id = NULL;
     gboolean only = FALSE;
 
-    if (group->edited_id == NULL || app->keys == NULL) {
+    if (group->edited_id == NULL || group->app->keys == NULL) {
         return;
     }
-    g_variant_iter_init(&iterator, app->keys);
+    g_variant_iter_init(&iterator, group->app->keys);
     while (g_variant_iter_next(&iterator, "(&s&s&s&sxbbb)", NULL, &id, NULL,
                                NULL, NULL, NULL, NULL, &only)) {
         if (g_strcmp0(id, group->edited_id) == 0) {
-            app->updating = true;
-            adw_switch_row_set_active(group->only_key, only);
-            app->updating = false;
+            const char *text = only ? _("Used only as a key")
+                                    : _("Used as a key and for files");
+            group->only_key = only;
+            gtk_menu_button_set_icon_name(group->use,
+                                          only ? ICON_KEY : ICON_KEY_AND_FILES);
+            gtk_widget_set_tooltip_text(GTK_WIDGET(group->use), text);
+            gtk_accessible_update_property(GTK_ACCESSIBLE(group->use),
+                                           GTK_ACCESSIBLE_PROPERTY_LABEL, text,
+                                           -1);
         }
     }
 }
@@ -330,7 +342,7 @@ static void open_editor(struct key_group *group, const char *id,
         ADW_PREFERENCES_ROW(group->editor),
         id != NULL ? _("Name of the key") : _("Name of the new key"));
     gtk_editable_set_text(GTK_EDITABLE(group->editor), name);
-    show_only_key(group);
+    show_use(group);
     update_controls(group->app);
     gtk_widget_grab_focus(GTK_WIDGET(group->editor));
     gtk_editable_select_region(GTK_EDITABLE(group->editor), 0, -1);
@@ -338,7 +350,15 @@ static void open_editor(struct key_group *group, const char *id,
 
 static void on_key_activated(AdwActionRow *row, gpointer data)
 {
-    open_editor(data, g_object_get_data(G_OBJECT(row), "id"), NULL,
+    struct key_group *group = data;
+    const char *id = g_object_get_data(G_OBJECT(row), "id");
+
+    /* The row that opened the editor also closes it. */
+    if (g_strcmp0(id, group->edited_id) == 0) {
+        close_editor(group);
+        return;
+    }
+    open_editor(group, id, NULL,
                 adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row)));
 }
 
@@ -503,7 +523,7 @@ static void refresh(struct app *app)
             show_keys(group);
         }
         /* Also when nothing has changed, since the change may have failed. */
-        show_only_key(group);
+        show_use(group);
         if (new_devices) {
             gtk_popover_popdown(GTK_POPOVER(group->menu));
         }
@@ -742,12 +762,15 @@ static void on_trash(struct key_group *group)
     call_service(group->app, "RemoveKey", arguments);
 }
 
-static void on_only_key(struct key_group *group)
+/* The first row is for a stick that is only a key. */
+static void on_use_chosen(struct key_group *group, GtkListBoxRow *row)
 {
-    if (!group->app->updating && group->edited_id != NULL) {
+    const bool only_key = gtk_list_box_row_get_index(row) == 0;
+
+    gtk_menu_button_popdown(group->use);
+    if (group->edited_id != NULL && only_key != group->only_key) {
         call_service(group->app, "SetKeyOnly",
-                     g_variant_new("(sb)", group->edited_id,
-                                   adw_switch_row_get_active(group->only_key)));
+                     g_variant_new("(sb)", group->edited_id, only_key));
     }
 }
 
@@ -755,13 +778,16 @@ static gboolean on_editor_key(GtkEventControllerKey *controller, guint key,
                               guint code, GdkModifierType modifiers,
                               gpointer data)
 {
+    struct key_group *group = data;
+
     (void)controller;
     (void)code;
     (void)modifiers;
-    if (key != GDK_KEY_Escape) {
+    /* An open menu is closed first. */
+    if (key != GDK_KEY_Escape || gtk_menu_button_get_active(group->use)) {
         return GDK_EVENT_PROPAGATE;
     }
-    close_editor(data);
+    close_editor(group);
     return GDK_EVENT_STOP;
 }
 
@@ -905,6 +931,49 @@ static void close_on_escape(struct key_group *group, GtkWidget *row)
     gtk_widget_add_controller(row, keys);
 }
 
+static void add_use(struct key_group *group, const char *icon,
+                    const char *title, const char *subtitle)
+{
+    GtkWidget *row = plain_row(title, subtitle);
+
+    adw_action_row_add_prefix(ADW_ACTION_ROW(row),
+                              gtk_image_new_from_icon_name(icon));
+    gtk_list_box_append(group->use_list, row);
+}
+
+/* The button shows what the stick is used for, and the menu the choices. */
+static void build_use_button(struct key_group *group)
+{
+    GtkWidget *popover = gtk_popover_new();
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    GtkWidget *note = gtk_label_new(
+        _("Applies from the next time the stick is inserted."));
+
+    group->use_list = GTK_LIST_BOX(gtk_list_box_new());
+    gtk_list_box_set_selection_mode(group->use_list, GTK_SELECTION_NONE);
+    gtk_widget_add_css_class(GTK_WIDGET(group->use_list), "boxed-list");
+    add_use(group, ICON_KEY, _("Only a key"),
+            _("Ejected when it has been checked. Pull it out at any time."));
+    add_use(group, ICON_KEY_AND_FILES, _("Key and files"),
+            _("Stays open for your files. Eject it before you pull it out."));
+    g_signal_connect_swapped(group->use_list, "row-activated",
+                             G_CALLBACK(on_use_chosen), group);
+
+    gtk_label_set_wrap(GTK_LABEL(note), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(note), 0);
+    gtk_widget_add_css_class(note, "caption");
+    gtk_widget_add_css_class(note, "dim-label");
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(group->use_list));
+    gtk_box_append(GTK_BOX(box), note);
+    gtk_widget_set_size_request(box, 320, -1);
+    gtk_popover_set_child(GTK_POPOVER(popover), box);
+
+    group->use = GTK_MENU_BUTTON(gtk_menu_button_new());
+    gtk_menu_button_set_popover(group->use, popover);
+    gtk_widget_set_valign(GTK_WIDGET(group->use), GTK_ALIGN_CENTER);
+    gtk_widget_add_css_class(GTK_WIDGET(group->use), "flat");
+}
+
 static void build_editor(struct key_group *group)
 {
     group->editor = ADW_ENTRY_ROW(adw_entry_row_new());
@@ -913,21 +982,12 @@ static void build_editor(struct key_group *group)
     gtk_widget_set_valign(group->trash, GTK_ALIGN_CENTER);
     gtk_widget_add_css_class(group->trash, "flat");
     g_signal_connect_swapped(group->trash, "clicked", G_CALLBACK(on_trash), group);
+    build_use_button(group);
+    adw_entry_row_add_suffix(group->editor, GTK_WIDGET(group->use));
     adw_entry_row_add_suffix(group->editor, group->trash);
     g_signal_connect_swapped(group->editor, "entry-activated",
                              G_CALLBACK(on_editor_done), group);
     close_on_escape(group, GTK_WIDGET(group->editor));
-
-    group->only_key = ADW_SWITCH_ROW(adw_switch_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(group->only_key),
-                                  _("Only used as a key"));
-    adw_action_row_set_subtitle(
-        ADW_ACTION_ROW(group->only_key),
-        _("Eject the stick when it has been checked, so that it can be pulled "
-          "out at any time. Applies from the next time it is inserted."));
-    g_signal_connect_swapped(group->only_key, "notify::active",
-                             G_CALLBACK(on_only_key), group);
-    close_on_escape(group, GTK_WIDGET(group->only_key));
 }
 
 static void build_device_menu(struct key_group *group)
@@ -970,7 +1030,6 @@ static GtkWidget *build_keys_group(struct key_group *group,
     build_editor(group);
     gtk_list_box_append(group->list, group->add_row);
     gtk_list_box_append(group->list, GTK_WIDGET(group->editor));
-    gtk_list_box_append(group->list, GTK_WIDGET(group->only_key));
 
     /* The menu hangs below the list, whose last row is the plus sign. */
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);

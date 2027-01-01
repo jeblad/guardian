@@ -61,15 +61,18 @@ target_link_libraries(guardian-agent
   PRIVATE guardian_core guardian_text guardian_hardening PkgConfig::GIO
   PkgConfig::GIO_UNIX)
 
-# The same icon as in the extension.
+# The icons of the application. The logo is the same as in the extension.
 find_program(GLIB_COMPILE_RESOURCES_EXECUTABLE glib-compile-resources REQUIRED)
-set(icons "${PROJECT_SOURCE_DIR}/extension/icons")
+set(logo "${PROJECT_SOURCE_DIR}/extension/icons")
+set(icons "${CMAKE_CURRENT_SOURCE_DIR}/app/icons")
 set(resources "${CMAKE_CURRENT_BINARY_DIR}/settings-resources.c")
 add_custom_command(OUTPUT "${resources}"
   COMMAND "${GLIB_COMPILE_RESOURCES_EXECUTABLE}" --generate-source
-    "--sourcedir=${icons}" "--target=${resources}"
+    "--sourcedir=${logo}" "--sourcedir=${icons}" "--target=${resources}"
     "${CMAKE_CURRENT_SOURCE_DIR}/app/settings.gresource.xml"
-  DEPENDS app/settings.gresource.xml "${icons}/guardian-symbolic.svg" VERBATIM)
+  DEPENDS app/settings.gresource.xml "${logo}/guardian-symbolic.svg"
+    "${icons}/guardian-key-symbolic.svg"
+    "${icons}/guardian-key-file-symbolic.svg" VERBATIM)
 
 # The help: the pages of the wiki, which is a submodule. Without it, the pages
 # are opened in the browser.
