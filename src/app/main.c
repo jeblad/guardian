@@ -1250,6 +1250,7 @@ static GtkWidget *build_defaults_group(struct app *app)
                            "Back-to-the-Defaults");
     app->defaults = gtk_button_new_with_label(_("Defaults"));
     gtk_widget_set_valign(app->defaults, GTK_ALIGN_CENTER);
+    gtk_widget_add_css_class(app->defaults, "destructive-action");
     g_signal_connect_swapped(app->defaults, "clicked", G_CALLBACK(on_defaults),
                              app);
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),
