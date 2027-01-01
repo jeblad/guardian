@@ -112,6 +112,23 @@ static void show_keys(GVariant *values, const char *wanted)
     g_variant_iter_free(keys);
 }
 
+static void show_cameras(GVariant *values)
+{
+    GVariantIter *cameras = NULL;
+    const char *id = NULL, *name = NULL, *detail = NULL;
+    gboolean connected = FALSE;
+
+    if (!g_variant_lookup(values, "Cameras", GUARDIAN_CAMERAS_TYPE, &cameras)) {
+        return;
+    }
+    while (g_variant_iter_next(cameras, "(&s&s&sbs)", &id, &name, &detail,
+                               &connected, NULL)) {
+        g_print("  %s  %s  %s  %s\n", id, name, detail,
+                connected ? _("Connected") : _("Not connected"));
+    }
+    g_variant_iter_free(cameras);
+}
+
 static int show_status(GDBusConnection *bus)
 {
     gboolean present = FALSE, armed = FALSE, dry_run = FALSE;
@@ -168,7 +185,8 @@ static int show_status(GDBusConnection *bus)
     if (dry_run) {
         g_print("%s\n", _("This is a dry run. The screen is never locked."));
     }
-    g_print("%s\n", camera ? _("The camera may be used. It is not in use yet.")
+    g_print("%s\n", camera ? _("The camera may be used. So far, it only shows "
+                                    "its picture in the settings.")
                            : _("The camera is turned off."));
     g_print(_("Seconds before hard locking: %u\n"), seconds);
     g_print(_("Soft locking: asks before the screen is dimmed, with %u seconds "
@@ -191,6 +209,8 @@ static int show_status(GDBusConnection *bus)
     show_keys(values, GUARDIAN_KIND_MEMORY);
     g_print("%s\n", _("Security keys:"));
     show_keys(values, GUARDIAN_KIND_SECURITY);
+    g_print("%s\n", _("Cameras that may be used:"));
+    show_cameras(values);
     g_variant_unref(values);
     return EXIT_SUCCESS;
 }
@@ -299,7 +319,7 @@ static int add_key(GDBusConnection *bus, const char *path, const char *name,
     if (use_pin && !read_pin(pin, sizeof pin)) {
         g_printerr("%s\n", _("No PIN was given."));
     } else {
-        if (g_str_has_prefix(path, "/dev/")) {
+        if (g_str_has_prefix(path, "/dev/hidraw")) {
             g_printerr("%s\n", _("Touch the security key when it blinks."));
         }
         status = change(bus, "AddKey", g_variant_new("(sss)", path, name, pin));

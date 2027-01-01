@@ -60,6 +60,8 @@ static const char interface_xml[] =
     "<property name='LockFailed' type='b' access='read'/>"
     "<property name='DryRun' type='b' access='read'/>"
     "<property name='Keys' type='" GUARDIAN_KEYS_TYPE "' access='read'/>"
+    /* No other cameras may be used. */
+    "<property name='Cameras' type='" GUARDIAN_CAMERAS_TYPE "' access='read'/>"
     "<property name='Devices' type='" GUARDIAN_DEVICES_TYPE "' access='read'/>"
     /* Turn Guardian or the camera on or off. The screen is locked after a short
      * pause, and all changes take effect when the user has unlocked it. */
@@ -69,12 +71,12 @@ static const char interface_xml[] =
      * HardLockSeconds to PasswordLength.
      * Values that are left out are kept. Either all values are changed, or none. */
     "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
-    /* Takes the path of a device, a name for the key, and the PIN of the
+    /* Takes the path of a device, a name for the key or camera, and the PIN of the
      * device. The PIN is optional, and otherwise empty. */
     "<method name='AddKey'><arg type='s' direction='in'/>"
     "<arg type='s' direction='in'/>"
     "<arg type='s' direction='in'/></method>"
-    /* Takes the ID of the key and the new name. */
+    /* Takes the ID of the key or camera, and the new name. */
     "<method name='RenameKey'><arg type='s' direction='in'/>"
     "<arg type='s' direction='in'/></method>"
     /* Takes the ID of a memory key, and whether the stick is only used as a key.
@@ -153,6 +155,37 @@ static GVariant *list_keys(const struct guardian_monitor *monitor)
     return g_variant_builder_end(&list);
 }
 
+static GVariant *list_cameras(const struct guardian_monitor *monitor)
+{
+    const GPtrArray *cameras = monitor->allowed_cameras.list;
+    GVariantBuilder list;
+
+    g_variant_builder_init(&list, G_VARIANT_TYPE(GUARDIAN_CAMERAS_TYPE));
+    for (guint i = 0; i < cameras->len; i++) {
+        const struct guardian_key *camera = g_ptr_array_index(cameras, i);
+        const struct guardian_camera *device = guardian_cameras_find_device(
+            &monitor->cameras, camera->device_id);
+        g_variant_builder_add(&list, "(sssbs)", camera->id, camera->name,
+                              camera->detail, device != NULL,
+                              device != NULL ? device->node : "");
+    }
+    return g_variant_builder_end(&list);
+}
+
+static bool is_allowed(const struct guardian_monitor *monitor,
+                       const struct guardian_camera *camera)
+{
+    const GPtrArray *allowed = monitor->allowed_cameras.list;
+
+    for (guint i = 0; i < allowed->len; i++) {
+        const struct guardian_key *other = g_ptr_array_index(allowed, i);
+        if (strcmp(other->device_id, camera->device_id) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* A stick is suitable if there is room for the key, and it does not already
  * hold one of the registered keys. */
 static bool is_suitable(const struct guardian_monitor *monitor,
@@ -178,6 +211,7 @@ static GVariant *list_devices(const struct guardian_monitor *monitor)
 {
     const GPtrArray *volumes = monitor->volumes.list;
     const GPtrArray *devices = monitor->devices.list;
+    const GPtrArray *cameras = monitor->cameras.list;
     GVariantBuilder list;
 
     g_variant_builder_init(&list, G_VARIANT_TYPE(GUARDIAN_DEVICES_TYPE));
@@ -196,6 +230,14 @@ static GVariant *list_devices(const struct guardian_monitor *monitor)
             g_variant_builder_add(&list, "(ssssb)", GUARDIAN_KIND_SECURITY,
                                   device->path, device->label, device->detail,
                                   device->has_pin);
+        }
+    }
+    for (guint i = 0; cameras != NULL && i < cameras->len; i++) {
+        const struct guardian_camera *camera = g_ptr_array_index(cameras, i);
+        if (!is_allowed(monitor, camera)) {
+            g_variant_builder_add(&list, "(ssssb)", GUARDIAN_KIND_CAMERA,
+                                  camera->path, camera->label, camera->detail,
+                                  FALSE);
         }
     }
     return g_variant_builder_end(&list);
@@ -250,6 +292,9 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     if (g_str_equal(name, "Keys")) {
         return list_keys(monitor);
     }
+    if (g_str_equal(name, "Cameras")) {
+        return list_cameras(monitor);
+    }
     if (g_str_equal(name, "Devices")) {
         return list_devices(monitor);
     }
@@ -276,7 +321,7 @@ static void announce_change(const struct service *service)
         "Enabled", "Camera", "EnabledNext", "CameraNext", "Switching",
         "HardLockSeconds", "AnswerSeconds", "Question", "PinBits", "PasswordLength",
         "RecoveryCreated", "KeyPresent", "Armed", "LockFailed", "DryRun",
-        "Keys", "Devices"
+        "Keys", "Cameras", "Devices"
     };
     GVariantBuilder changed;
 
@@ -540,6 +585,30 @@ static const char *pin_problem(const struct guardian_settings *settings,
         ? NULL : GUARDIAN_ERROR_LONG_PIN;
 }
 
+/* Nothing has to be read from the camera, so it is not turned on. */
+static void add_camera(struct service *service,
+                       GDBusMethodInvocation *invocation,
+                       const struct guardian_camera *device, const char *name)
+{
+    struct guardian_monitor *monitor = &service->monitor;
+    struct guardian_key *camera = is_allowed(monitor, device)
+        ? NULL : guardian_key_new(name, device->detail);
+
+    if (camera == NULL
+        || !guardian_key_set_device_id(camera, device->device_id)) {
+        g_clear_pointer(&camera, guardian_key_free);
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
+        return;
+    }
+    const bool added = guardian_keys_add(&monitor->allowed_cameras, camera);
+    if (added) {
+        guardian_monitor_poll(monitor);
+    } else {
+        guardian_key_free(camera);
+    }
+    finish(service, invocation, added);
+}
+
 /* Writing to a slow stick, or waiting for a touch, takes a while, and must not
  * stop the service from watching the other keys. */
 static void add_key(struct service *service, GDBusMethodInvocation *invocation,
@@ -550,6 +619,12 @@ static void add_key(struct service *service, GDBusMethodInvocation *invocation,
     const char *pin = NULL;
 
     g_variant_get(arguments, "(&s&s&s)", &path, &name, &pin);
+    const struct guardian_camera *camera =
+        guardian_cameras_find(&service->monitor.cameras, path);
+    if (camera != NULL) {
+        add_camera(service, invocation, camera, name);
+        return;
+    }
     const char *problem = pin_problem(&service->monitor.settings, pin);
     if (problem != NULL) {
         /* The PIN has not been sent to the key. */
@@ -843,12 +918,14 @@ static gboolean on_poll(gpointer data)
 
 static int run(bool session_bus, bool dry_run, bool never_locks, const char *state_dir,
                const char *simulated_drives,
-               const char *simulated_security_keys)
+               const char *simulated_security_keys,
+               const char *simulated_cameras)
 {
     struct service service = {.session_bus = session_bus};
     struct guardian_settings settings;
     char *memory_path = g_build_filename(state_dir, "memory-keys", NULL);
     char *security_path = g_build_filename(state_dir, "security-keys", NULL);
+    char *cameras_path = g_build_filename(state_dir, "cameras", NULL);
     const char *runtime_dir = g_getenv("RUNTIME_DIRECTORY");
     int status = EXIT_FAILURE;
 
@@ -861,6 +938,7 @@ static int run(bool session_bus, bool dry_run, bool never_locks, const char *sta
     service.recovery_path = g_build_filename(state_dir, "recovery.conf", NULL);
     service.monitor.volumes.simulated = simulated_drives;
     service.monitor.devices.simulated = simulated_security_keys;
+    service.monitor.cameras.simulated = simulated_cameras;
     service.monitor.all_sessions = !session_bus;
     service.monitor.dry_run = dry_run;
     service.monitor.never_locks = never_locks;
@@ -870,7 +948,9 @@ static int run(bool session_bus, bool dry_run, bool never_locks, const char *sta
         && guardian_keys_load(&service.monitor.memory_keys, GUARDIAN_MEMORY_KEY,
                               memory_path)
         && guardian_keys_load(&service.monitor.security_keys,
-                              GUARDIAN_SECURITY_KEY, security_path)) {
+                              GUARDIAN_SECURITY_KEY, security_path)
+        && guardian_keys_load(&service.monitor.allowed_cameras, GUARDIAN_CAMERA,
+                              cameras_path)) {
         guardian_security_init();
         guardian_monitor_apply(&service.monitor, &settings);
         if (session_bus) {
@@ -904,10 +984,13 @@ static int run(bool session_bus, bool dry_run, bool never_locks, const char *sta
     g_free(service.recovery_owner);
     guardian_keys_free(&service.monitor.memory_keys);
     guardian_keys_free(&service.monitor.security_keys);
+    guardian_keys_free(&service.monitor.allowed_cameras);
+    guardian_cameras_free(&service.monitor.cameras);
     guardian_security_free(&service.monitor.devices);
     guardian_volumes_free(&service.monitor.volumes);
     g_free(memory_path);
     g_free(security_path);
+    g_free(cameras_path);
     return status;
 }
 
@@ -920,6 +1003,7 @@ int main(int argc, char **argv)
     static char *state_dir = NULL;
     static char *simulated_drives = NULL;
     static char *simulated_security_keys = NULL;
+    static char *simulated_cameras = NULL;
     static const GOptionEntry options[] = {
         {"session-bus", 0, 0, G_OPTION_ARG_NONE, &session_bus,
          N_("Run as the current user, for development"), NULL},
@@ -932,6 +1016,8 @@ int main(int argc, char **argv)
          &simulated_security_keys,
          N_("Treat each file in DIRECTORY as a security key"),
          N_("DIRECTORY")},
+        {"simulate-cameras", 0, 0, G_OPTION_ARG_FILENAME, &simulated_cameras,
+         N_("Treat each file in DIRECTORY as a camera"), N_("DIRECTORY")},
         {"dry-run", 0, 0, G_OPTION_ARG_NONE, &dry_run,
          N_("Say when the screen would be locked, but do not lock it"), NULL},
         {"simulate-lock-failure", 0, 0, G_OPTION_ARG_NONE, &never_locks,
@@ -963,8 +1049,8 @@ int main(int argc, char **argv)
         g_error_free(error);
         return EXIT_FAILURE;
     }
-    if (argc > 1 || ((simulated_drives != NULL || simulated_security_keys != NULL)
-                     && !session_bus)
+    if (argc > 1 || ((simulated_drives != NULL || simulated_security_keys != NULL
+                      || simulated_cameras != NULL) && !session_bus)
         || (never_locks && !dry_run)) {
         g_printerr("%s", _("Unknown arguments. Try --help.\n"));
         return EXIT_FAILURE;
@@ -975,5 +1061,5 @@ int main(int argc, char **argv)
     }
     return run(session_bus, dry_run, never_locks,
                state_dir != NULL ? state_dir : DEFAULT_STATE_DIR,
-               simulated_drives, simulated_security_keys);
+               simulated_drives, simulated_security_keys, simulated_cameras);
 }

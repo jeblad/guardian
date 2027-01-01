@@ -66,6 +66,16 @@ bool guardian_key_set_name(struct guardian_key *key, const char *name)
     return ok;
 }
 
+bool guardian_key_set_device_id(struct guardian_key *key, const char *id)
+{
+    const bool ok = id[0] != '\0' && valid_text(id, sizeof key->device_id);
+
+    if (ok) {
+        g_strlcpy(key->device_id, id, sizeof key->device_id);
+    }
+    return ok;
+}
+
 struct guardian_key *guardian_key_new(const char *name, const char *detail)
 {
     struct guardian_key *key = g_new0(struct guardian_key, 1);
@@ -187,6 +197,31 @@ static void save_credential(GKeyFile *file, const struct guardian_key *key)
     g_free(public_key);
 }
 
+static bool load_device_id(GKeyFile *file, struct guardian_key *key)
+{
+    char *id = g_key_file_get_string(file, GROUP, "device-id", NULL);
+    const bool ok = id != NULL && guardian_key_set_device_id(key, id);
+
+    g_free(id);
+    return ok;
+}
+
+/* Reads what only one kind of key has. */
+static bool load_kind(enum guardian_key_kind kind, GKeyFile *file,
+                      struct guardian_key *key)
+{
+    switch (kind) {
+    case GUARDIAN_MEMORY_KEY:
+        key->only_key = g_key_file_get_boolean(file, GROUP, "only-key", NULL);
+        return true;
+    case GUARDIAN_SECURITY_KEY:
+        return load_credential(file, key);
+    case GUARDIAN_CAMERA:
+        return load_device_id(file, key);
+    }
+    return false;
+}
+
 static struct guardian_key *load_key(const struct guardian_keys *keys,
                                      const char *id)
 {
@@ -201,14 +236,11 @@ static struct guardian_key *load_key(const struct guardian_keys *keys,
         if (name != NULL && detail != NULL) {
             key = guardian_key_new(name, detail);
         }
-        if (key != NULL && keys->kind == GUARDIAN_SECURITY_KEY
-            && !load_credential(file, key)) {
+        if (key != NULL && !load_kind(keys->kind, file, key)) {
             g_clear_pointer(&key, guardian_key_free);
         }
         if (key != NULL) {
             g_strlcpy(key->id, id, sizeof key->id);
-            key->only_key =
-                g_key_file_get_boolean(file, GROUP, "only-key", NULL);
             key->last_used =
                 g_key_file_get_int64(file, GROUP, "last-used", NULL);
         }
@@ -312,6 +344,8 @@ bool guardian_keys_save(const struct guardian_keys *keys,
     g_key_file_set_int64(file, GROUP, "last-used", key->last_used);
     if (keys->kind == GUARDIAN_SECURITY_KEY) {
         save_credential(file, key);
+    } else if (keys->kind == GUARDIAN_CAMERA) {
+        g_key_file_set_string(file, GROUP, "device-id", key->device_id);
     } else {
         g_key_file_set_boolean(file, GROUP, "only-key", key->only_key);
     }

@@ -20,15 +20,20 @@
     "io.github.jeblad.Guardian.Error.NotAuthorized"
 #define GUARDIAN_ERROR_FAILED "io.github.jeblad.Guardian.Error.Failed"
 
-/* The kinds of keys. */
+/* The kinds of keys, and other devices that can be registered. */
 #define GUARDIAN_KIND_MEMORY "memory"
 #define GUARDIAN_KIND_SECURITY "security"
+#define GUARDIAN_KIND_CAMERA "camera"
 
 /* The type of the property Keys: kind, ID, name, details about the device, last
  * used, connected, registered with a PIN, only used as a key. */
 #define GUARDIAN_KEYS_TYPE "a(ssssxbbb)"
-/* The type of the property Devices, which lists what can be registered as a key:
- * kind, path, label, details, whether it has a PIN. */
+/* The type of the property Cameras, which lists the cameras that may be used: ID,
+ * name, details about the device, connected, video device. The last one is empty if
+ * the camera is not connected. */
+#define GUARDIAN_CAMERAS_TYPE "a(sssbs)"
+/* The type of the property Devices, which lists what can be registered: kind,
+ * path, label, details, whether it has a PIN. */
 #define GUARDIAN_DEVICES_TYPE "a(ssssb)"
 
 /* The type of the property Question: when the user was asked for a response, and

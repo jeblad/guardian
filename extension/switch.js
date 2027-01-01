@@ -97,7 +97,7 @@ class GuardianToggle extends QuickSettings.QuickMenuToggle {
         /* The subsystems that can be turned off by themselves. A click changes
          * the state, and a check mark shows that it is on. */
         this._camera = new PopupMenu.PopupImageMenuItem(
-            _('Camera (not in use yet)'), 'camera-web-symbolic');
+            _('Camera'), 'camera-web-symbolic');
         this._camera.connect('activate', () => {
             const camera = this._service.get('CameraNext');
             if (camera !== null) {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 16:01+0100\n"
+"POT-Creation-Date: 2027-01-01 17:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -101,7 +101,7 @@ msgstr ""
 msgid "The screen will not be locked"
 msgstr ""
 
-#: src/agent/main.c:988 src/app/main.c:1372 src/ctl/main.c:407
+#: src/agent/main.c:988 src/app/main.c:1488 src/ctl/main.c:427
 msgid "Use a service started with --session-bus"
 msgstr ""
 
@@ -109,12 +109,12 @@ msgstr ""
 msgid "Directory with texts for the questions"
 msgstr ""
 
-#: src/agent/main.c:990 src/daemon/main.c:927 src/daemon/main.c:930
-#: src/daemon/main.c:934
+#: src/agent/main.c:990 src/daemon/main.c:1011 src/daemon/main.c:1014
+#: src/daemon/main.c:1018 src/daemon/main.c:1020
 msgid "DIRECTORY"
 msgstr ""
 
-#: src/agent/main.c:1003 src/daemon/main.c:954 src/tool/token.c:50
+#: src/agent/main.c:1003 src/daemon/main.c:1040 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr ""
 
@@ -138,292 +138,322 @@ msgstr ""
 msgid "Read more"
 msgstr ""
 
-#: src/app/main.c:272 src/ctl/main.c:46
+#: src/app/main.c:286 src/ctl/main.c:46
 msgid "The Guardian service is not running."
 msgstr ""
 
-#: src/app/main.c:274
+#: src/app/main.c:288
 msgid "The Guardian service must be restarted."
 msgstr ""
 
-#: src/app/main.c:275
+#: src/app/main.c:289
 msgid "It is an older version than this application."
 msgstr ""
 
-#: src/app/main.c:277 src/ctl/main.c:154
+#: src/app/main.c:291 src/ctl/main.c:171
 msgid "Guardian is turned off."
 msgstr ""
 
-#: src/app/main.c:278
+#: src/app/main.c:292
 msgid "The screen is not locked when you leave."
 msgstr ""
 
-#: src/app/main.c:280 src/ctl/main.c:156
+#: src/app/main.c:294 src/ctl/main.c:173
 msgid "No keys are registered."
 msgstr ""
 
-#: src/app/main.c:281
+#: src/app/main.c:295
 msgid ""
 "Without a key, Guardian can only ask if you are there when nothing has "
 "happened for a while."
 msgstr ""
 
-#: src/app/main.c:284 src/ctl/main.c:158
+#: src/app/main.c:298 src/ctl/main.c:175
 msgid "A key is connected."
 msgstr ""
 
-#: src/app/main.c:286 src/ctl/main.c:160
+#: src/app/main.c:300 src/ctl/main.c:177
 msgid "The key is gone. The screen is about to be locked."
 msgstr ""
 
-#: src/app/main.c:288
+#: src/app/main.c:302
 msgid "Waiting for a key."
 msgstr ""
 
-#: src/app/main.c:289
+#: src/app/main.c:303
 msgid ""
 "Guardian needs to see a key being removed to infer that you are leaving. "
 "Until then, it asks when nothing has happened for a while."
 msgstr ""
 
-#: src/app/main.c:294 src/ctl/main.c:169
+#: src/app/main.c:308 src/ctl/main.c:186
 msgid "This is a dry run. The screen is never locked."
 msgstr ""
 
-#: src/app/main.c:321
+#: src/app/main.c:335
 msgid "Used only as a key"
 msgstr ""
 
-#: src/app/main.c:322
+#: src/app/main.c:336
 msgid "Used as a key and for files"
 msgstr ""
 
-#: src/app/main.c:341
+#: src/app/main.c:355
+msgid "Name of the camera"
+msgstr ""
+
+#: src/app/main.c:356
 msgid "Name of the key"
 msgstr ""
 
-#: src/app/main.c:341
+#: src/app/main.c:356
 msgid "Name of the new key"
 msgstr ""
 
-#: src/app/main.c:378 src/ctl/main.c:101
+#: src/app/main.c:393 src/app/main.c:444 src/ctl/main.c:101 src/ctl/main.c:127
 msgid "Connected"
 msgstr ""
 
-#: src/app/main.c:382
+#: src/app/main.c:397
 #, c-format
 msgid "Last used %s"
 msgstr ""
 
-#: src/app/main.c:429 src/ctl/main.c:103
+#: src/app/main.c:445 src/ctl/main.c:127
+msgid "Not connected"
+msgstr ""
+
+#: src/app/main.c:472
+msgid "The camera is turned off in the quick settings."
+msgstr ""
+
+#: src/app/main.c:506 src/ctl/main.c:103
 msgid "Verification"
 msgstr ""
 
-#: src/app/main.c:430 src/ctl/main.c:104
+#: src/app/main.c:507 src/ctl/main.c:104
 msgid "Presence"
 msgstr ""
 
-#: src/app/main.c:537
+#: src/app/main.c:621
 msgid "The change could not be saved."
 msgstr ""
 
-#: src/app/main.c:540 src/ctl/main.c:30 src/ctl/main.c:255
+#: src/app/main.c:624 src/ctl/main.c:30 src/ctl/main.c:275
 msgid "The value is not valid."
 msgstr ""
 
-#: src/app/main.c:542 src/app/recovery.c:147 src/ctl/main.c:32
+#: src/app/main.c:626 src/app/recovery.c:147 src/ctl/main.c:32
 msgid "The change was not authorized."
 msgstr ""
 
-#: src/app/main.c:544 src/ctl/main.c:36
+#: src/app/main.c:628 src/ctl/main.c:36
 msgid "The PIN is wrong."
 msgstr ""
 
-#: src/app/main.c:546
+#: src/app/main.c:630
 msgid ""
 "The PIN is as long as a password. Choose check bits, or leave the PIN empty."
 msgstr ""
 
-#: src/app/main.c:549
+#: src/app/main.c:633
 msgid "Set the minimum password length first, or leave the PIN empty."
 msgstr ""
 
-#: src/app/main.c:570
+#: src/app/main.c:654
 msgid "Saved"
 msgstr ""
 
-#: src/app/main.c:618
+#: src/app/main.c:702
 msgid "Touch the security key when it blinks"
 msgstr ""
 
-#: src/app/main.c:650
+#: src/app/main.c:734
 msgid "Could not ask for the PIN."
 msgstr ""
 
-#: src/app/main.c:697
+#: src/app/main.c:781
 #, c-format
 msgid ""
 "Enter the PIN of “%s”. Leave it empty to register the key with presence only."
 msgstr ""
 
-#: src/app/main.c:700
+#: src/app/main.c:784
 msgid "PIN of the security key"
 msgstr ""
 
-#: src/app/main.c:702
+#: src/app/main.c:786
 msgid "Register"
 msgstr ""
 
-#: src/app/main.c:703 src/app/recovery.c:122
+#: src/app/main.c:787 src/app/recovery.c:122
 msgid "Cancel"
 msgstr ""
 
-#: src/app/main.c:838
+#: src/app/main.c:934
 msgid "Status"
 msgstr ""
 
-#: src/app/main.c:841
+#: src/app/main.c:937
 msgid ""
 "Whether Guardian can notice that you leave the computer. It does so when you "
 "take your key with you"
 msgstr ""
 
-#: src/app/main.c:892
+#: src/app/main.c:988
 msgid "Screen lock"
 msgstr ""
 
-#: src/app/main.c:895
+#: src/app/main.c:991
 msgid ""
 "How long Guardian waits for you to come back, or to answer, before it locks "
 "the screen"
 msgstr ""
 
-#: src/app/main.c:900
+#: src/app/main.c:996
 msgid "Seconds before hard locking"
 msgstr ""
 
-#: src/app/main.c:901
+#: src/app/main.c:997
 msgid "Time to come back when Guardian believes that you have left"
 msgstr ""
 
-#: src/app/main.c:904
+#: src/app/main.c:1000
 msgid "Seconds to answer"
 msgstr ""
 
-#: src/app/main.c:905
+#: src/app/main.c:1001
 msgid "Time to respond before the screen is dimmed and then locked"
 msgstr ""
 
-#: src/app/main.c:937
+#: src/app/main.c:1033
 msgid "Applies from the next time the stick is inserted."
 msgstr ""
 
-#: src/app/main.c:942 src/ctl/main.c:106
+#: src/app/main.c:1038 src/ctl/main.c:106
 msgid "Only a key"
 msgstr ""
 
-#: src/app/main.c:943
+#: src/app/main.c:1039
 msgid "Ejected when it has been checked. Pull it out at any time."
 msgstr ""
 
-#: src/app/main.c:944
+#: src/app/main.c:1040
 msgid "Key and files"
 msgstr ""
 
-#: src/app/main.c:945
+#: src/app/main.c:1041
 msgid "Stays open for your files. Eject it before you pull it out."
 msgstr ""
 
-#: src/app/main.c:968
+#: src/app/main.c:1065
+msgid "Remove the camera"
+msgstr ""
+
+#: src/app/main.c:1066
 msgid "Remove the key"
 msgstr ""
 
-#: src/app/main.c:1044
+#: src/app/main.c:1147
 msgid "Short length"
 msgstr ""
 
-#: src/app/main.c:1045
+#: src/app/main.c:1148
 msgid "Check bits"
 msgstr ""
 
-#: src/app/main.c:1053
+#: src/app/main.c:1156
 msgid "Recognize a PIN by"
 msgstr ""
 
-#: src/app/main.c:1056
+#: src/app/main.c:1159
 msgid ""
 "Check bits also work for long PINs, but reveal a little of the PIN. Applies "
 "to new keys."
 msgstr ""
 
-#: src/app/main.c:1063
+#: src/app/main.c:1166
 msgid "Minimum password length"
 msgstr ""
 
-#: src/app/main.c:1065
+#: src/app/main.c:1168
 msgid "A PIN must be shorter than this"
 msgstr ""
 
-#: src/app/main.c:1113
+#: src/app/main.c:1219
 msgid "Memory keys"
 msgstr ""
 
-#: src/app/main.c:1114
+#: src/app/main.c:1220
 msgid ""
 "Ordinary memory sticks that you carry with you. The screen locks when you "
 "take out the last connected key"
 msgstr ""
 
-#: src/app/main.c:1116
+#: src/app/main.c:1222
 msgid "Add a memory key"
 msgstr ""
 
-#: src/app/main.c:1119
+#: src/app/main.c:1225
 msgid "Security keys"
 msgstr ""
 
-#: src/app/main.c:1120
+#: src/app/main.c:1226
 msgid ""
 "FIDO2 and U2F keys that you carry with you. Guardian never resets them, or "
 "changes what is stored on them"
 msgstr ""
 
-#: src/app/main.c:1122
+#: src/app/main.c:1228
 msgid "Add a security key"
 msgstr ""
 
-#: src/app/main.c:1187
+#: src/app/main.c:1231
+msgid "Cameras"
+msgstr ""
+
+#: src/app/main.c:1232
+msgid ""
+"The only cameras that Guardian may use to see that you are there. None is "
+"used for that yet, but check that the picture is there and the right way up"
+msgstr ""
+
+#: src/app/main.c:1235
+msgid "Add a camera"
+msgstr ""
+
+#: src/app/main.c:1303
 msgid "Messages"
 msgstr ""
 
-#: src/app/main.c:1190
+#: src/app/main.c:1306
 msgid ""
 "Guardian shows a small joke or a quotation when it asks whether you are "
 "there. Click on it to answer"
 msgstr ""
 
-#: src/app/main.c:1194
+#: src/app/main.c:1310
 msgid "Show"
 msgstr ""
 
-#: src/app/main.c:1199
+#: src/app/main.c:1315
 msgid "Last message"
 msgstr ""
 
-#: src/app/main.c:1202
+#: src/app/main.c:1318
 msgid ""
 "Show it again if you did not finish reading, and browse the earlier ones"
 msgstr ""
 
-#: src/app/main.c:1212
+#: src/app/main.c:1328
 msgid "Ask Now"
 msgstr ""
 
-#: src/app/main.c:1217
+#: src/app/main.c:1333
 msgid "Test soft locking"
 msgstr ""
 
-#: src/app/main.c:1220
+#: src/app/main.c:1336
 msgid ""
 "The question is shown by guardian-agent. The screen is locked if you do not "
 "respond."
@@ -431,56 +461,68 @@ msgstr ""
 
 #. TRANSLATORS: Your name, and optionally your address. One per line. Add
 #. * yourself below those who are already there, and never remove anyone.
-#: src/app/main.c:1244
+#: src/app/main.c:1360
 msgid "translator-credits"
 msgstr ""
 
-#: src/app/main.c:1255
+#: src/app/main.c:1371
 #, c-format
 msgid "Guardian version %s"
 msgstr ""
 
-#: src/app/main.c:1258
+#: src/app/main.c:1374
 msgid "Information"
 msgstr ""
 
-#: src/app/main.c:1261
+#: src/app/main.c:1377
 msgid ""
 "How Guardian protects this computer when you leave it, and what it cannot "
 "protect against"
 msgstr ""
 
-#: src/app/main.c:1265
+#: src/app/main.c:1381
 msgid "About Guardian"
 msgstr ""
 
-#: src/app/main.c:1290 src/app/main.c:1297
+#: src/app/main.c:1406 src/app/main.c:1413
 msgid "Defaults"
 msgstr ""
 
-#: src/app/main.c:1293
+#: src/app/main.c:1409
 msgid ""
 "Fills in the default times for the screen lock, for you to save. Keys and "
 "the recovery code are kept"
 msgstr ""
 
-#: src/app/main.c:1303
+#: src/app/main.c:1419
 msgid "Restore the screen lock to defaults"
 msgstr ""
 
-#: src/app/main.c:1322
+#: src/app/main.c:1438
 msgid "The settings have been changed and must be saved."
 msgstr ""
 
-#: src/app/main.c:1323
+#: src/app/main.c:1439
 msgid "_Save"
 msgstr ""
 
-#: src/app/main.c:1374
+#: src/app/main.c:1490
 msgid "Show controls for testing"
 msgstr ""
 
-#: src/app/recovery.c:26 src/ctl/main.c:189
+#: src/app/preview.c:85 src/app/preview.c:127
+msgid "There is no picture from the camera."
+msgstr ""
+
+#: src/app/preview.c:126
+msgid "Another program is using the camera."
+msgstr ""
+
+#: src/app/preview.c:157
+msgid "Starting the camera"
+msgstr ""
+
+#: src/app/recovery.c:26 src/ctl/main.c:207
 msgid "There is no recovery code."
 msgstr ""
 
@@ -547,143 +589,152 @@ msgstr ""
 msgid "Set the minimum password length first, or register without the PIN."
 msgstr ""
 
-#: src/ctl/main.c:150
+#: src/ctl/main.c:167
 msgid ""
 "The screen will be locked. The changes take effect when you have unlocked it."
 msgstr ""
 
-#: src/ctl/main.c:162
+#: src/ctl/main.c:179
 msgid ""
 "Waiting for a key. Guardian needs to see a key being removed to infer that "
 "you are leaving."
 msgstr ""
 
-#: src/ctl/main.c:166
+#: src/ctl/main.c:183
 msgid "The screen could not be locked the last time."
 msgstr ""
 
-#: src/ctl/main.c:171
-msgid "The camera may be used. It is not in use yet."
+#: src/ctl/main.c:188
+msgid ""
+"The camera may be used. So far, it only shows its picture in the settings."
 msgstr ""
 
-#: src/ctl/main.c:172
+#: src/ctl/main.c:190
 msgid "The camera is turned off."
 msgstr ""
 
-#: src/ctl/main.c:173
+#: src/ctl/main.c:191
 #, c-format
 msgid "Seconds before hard locking: %u\n"
 msgstr ""
 
-#: src/ctl/main.c:174
+#: src/ctl/main.c:192
 #, c-format
 msgid ""
 "Soft locking: asks before the screen is dimmed, with %u seconds to answer\n"
 msgstr ""
 
-#: src/ctl/main.c:177
+#: src/ctl/main.c:195
 msgid "The user has been asked for a response."
 msgstr ""
 
-#: src/ctl/main.c:180
+#: src/ctl/main.c:198
 msgid "PINs are recognized by check bits."
 msgstr ""
 
-#: src/ctl/main.c:182
+#: src/ctl/main.c:200
 #, c-format
 msgid "PINs are recognized by being shorter than %u characters.\n"
 msgstr ""
 
-#: src/ctl/main.c:185
+#: src/ctl/main.c:203
 msgid "PINs cannot be used until the minimum password length is set."
 msgstr ""
 
-#: src/ctl/main.c:188
+#: src/ctl/main.c:206
 msgid "There is a valid recovery code."
 msgstr ""
 
-#: src/ctl/main.c:190
+#: src/ctl/main.c:208
 msgid "Memory keys:"
 msgstr ""
 
-#: src/ctl/main.c:192
+#: src/ctl/main.c:210
 msgid "Security keys:"
 msgstr ""
 
-#: src/ctl/main.c:277
+#: src/ctl/main.c:212
+msgid "Cameras that may be used:"
+msgstr ""
+
+#: src/ctl/main.c:297
 msgid "PIN of the security key: "
 msgstr ""
 
-#: src/ctl/main.c:300
+#: src/ctl/main.c:320
 msgid "No PIN was given."
 msgstr ""
 
-#: src/ctl/main.c:303
+#: src/ctl/main.c:323
 msgid "Touch the security key when it blinks."
 msgstr ""
 
-#: src/ctl/main.c:326
+#: src/ctl/main.c:346
 msgid "Store the code in a safe place, and press Return to make it valid. "
 msgstr ""
 
-#: src/ctl/main.c:331
+#: src/ctl/main.c:351
 msgid "The new code is not valid."
 msgstr ""
 
-#: src/ctl/main.c:409
+#: src/ctl/main.c:429
 msgid "Ask for the PIN when adding a security key"
 msgstr ""
 
-#: src/ctl/main.c:445 src/daemon/main.c:969
+#: src/ctl/main.c:465 src/daemon/main.c:1055
 msgid "Unknown arguments. Try --help.\n"
 msgstr ""
 
-#: src/daemon/main.c:797
+#: src/daemon/main.c:872
 msgid ""
 "Could not connect to D-Bus, or another Guardian service is already running."
 msgstr ""
 
-#: src/daemon/main.c:835
+#: src/daemon/main.c:910
 msgid "Could not save the settings."
 msgstr ""
 
-#: src/daemon/main.c:877
+#: src/daemon/main.c:957
 msgid "Development mode: settings can be changed without a password."
 msgstr ""
 
-#: src/daemon/main.c:880
+#: src/daemon/main.c:960
 msgid "The screen is locked for real."
 msgstr ""
 
-#: src/daemon/main.c:898
+#: src/daemon/main.c:978
 msgid "The settings are damaged or can be accessed by others. Stopping."
 msgstr ""
 
-#: src/daemon/main.c:925
+#: src/daemon/main.c:1009
 msgid "Run as the current user, for development"
 msgstr ""
 
-#: src/daemon/main.c:927
+#: src/daemon/main.c:1011
 msgid "Directory for settings and key state"
 msgstr ""
 
-#: src/daemon/main.c:929
+#: src/daemon/main.c:1013
 msgid "Treat each directory in DIRECTORY as a memory stick"
 msgstr ""
 
-#: src/daemon/main.c:933
+#: src/daemon/main.c:1017
 msgid "Treat each file in DIRECTORY as a security key"
 msgstr ""
 
-#: src/daemon/main.c:936
+#: src/daemon/main.c:1020
+msgid "Treat each file in DIRECTORY as a camera"
+msgstr ""
+
+#: src/daemon/main.c:1022
 msgid "Say when the screen would be locked, but do not lock it"
 msgstr ""
 
-#: src/daemon/main.c:938
+#: src/daemon/main.c:1024
 msgid "In a dry run, act as if the desktop never locks the screen"
 msgstr ""
 
-#: src/daemon/main.c:941
+#: src/daemon/main.c:1027
 msgid "Show the version"
 msgstr ""
 
@@ -702,15 +753,15 @@ msgstr ""
 msgid "Could not eject %s. A program may be using it.\n"
 msgstr ""
 
-#: src/daemon/monitor.c:224
+#: src/daemon/monitor.c:245
 msgid "The screen would have been locked now."
 msgstr ""
 
-#: src/daemon/monitor.c:231
+#: src/daemon/monitor.c:252
 msgid "The screen is locked."
 msgstr ""
 
-#: src/daemon/monitor.c:241
+#: src/daemon/monitor.c:262
 msgid "Could not confirm that the screen was locked."
 msgstr ""
 
@@ -747,7 +798,7 @@ msgid "Guardian"
 msgstr ""
 
 #: extension/switch.js:100
-msgid "Camera (not in use yet)"
+msgid "Camera"
 msgstr ""
 
 #: extension/switch.js:111

@@ -5,6 +5,7 @@
 #define GUARDIAN_DAEMON_MONITOR_H
 
 #include "core/key_watch.h"
+#include "daemon/cameras.h"
 #include "daemon/keys.h"
 #include "daemon/security.h"
 #include "core/question.h"
@@ -25,6 +26,8 @@ struct guardian_monitor {
     struct guardian_volumes volumes;
     struct guardian_keys security_keys;
     struct guardian_security_devices devices;
+    struct guardian_keys allowed_cameras; /* Registered by the user. */
+    struct guardian_cameras cameras;      /* Connected. */
     struct guardian_key_watch watch;
     struct guardian_question question;
     struct guardian_switch change;
@@ -37,12 +40,12 @@ struct guardian_monitor {
 void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings);
 
-/* Finds a key of either kind, and optionally the list it is in. */
+/* Finds a key or a camera, and optionally the list it is in. */
 struct guardian_key *guardian_monitor_find_key(struct guardian_monitor *monitor,
                                                const char *id,
                                                struct guardian_keys **list);
 
-/* Forgets a key. This never locks the screen: it is a deliberate change. */
+/* Forgets a key or a camera. This never locks the screen: it is a deliberate change. */
 bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
                                  const char *id);
 

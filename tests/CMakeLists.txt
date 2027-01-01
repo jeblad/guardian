@@ -28,6 +28,10 @@ add_executable(test_question test_question.c)
 target_link_libraries(test_question PRIVATE guardian_core guardian_hardening)
 add_test(NAME question COMMAND test_question)
 
+add_executable(test_camera_picture test_camera_picture.c)
+target_link_libraries(test_camera_picture PRIVATE guardian_camera guardian_hardening)
+add_test(NAME camera-picture COMMAND test_camera_picture)
+
 add_executable(test_switch test_switch.c)
 target_link_libraries(test_switch PRIVATE guardian_core guardian_hardening)
 add_test(NAME switch COMMAND test_switch)
@@ -69,7 +73,7 @@ target_link_libraries(fake_idle_monitor
   PRIVATE guardian_hardening PkgConfig::GIO)
 
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
-foreach(name IN ITEMS service switch stopped lock_failed idle)
+foreach(name IN ITEMS service cameras switch stopped lock_failed idle)
   add_test(NAME ${name}-run COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
     sh "${CMAKE_CURRENT_SOURCE_DIR}/test_${name}.sh"
     $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl>

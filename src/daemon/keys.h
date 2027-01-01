@@ -14,13 +14,16 @@
 #define GUARDIAN_KEY_ID_SIZE 17U /* 16 hexadecimal digits */
 #define GUARDIAN_KEY_NAME_SIZE 129U
 #define GUARDIAN_KEY_DETAIL_SIZE 97U
+#define GUARDIAN_DEVICE_ID_SIZE 161U
 #define GUARDIAN_MAX_KEYS 32U
 #define GUARDIAN_MAX_CREDENTIAL_SIZE 1024U
 #define GUARDIAN_PUBLIC_KEY_SIZE 64U
 
 enum guardian_key_kind {
     GUARDIAN_MEMORY_KEY,  /* A memory stick with a secret file. */
-    GUARDIAN_SECURITY_KEY /* A FIDO2 device. */
+    GUARDIAN_SECURITY_KEY, /* A FIDO2 device. */
+    /* Not a key, but registered in the same way. It never counts as one. */
+    GUARDIAN_CAMERA
 };
 
 /* A registered key. */
@@ -42,6 +45,9 @@ struct guardian_key {
     /* How to recognize the PIN: by the check bits, or by being short. */
     bool has_pin_bits;
     struct guardian_pin_bits pin_bits;
+
+    /* Cameras only: recognizes the device. */
+    char device_id[GUARDIAN_DEVICE_ID_SIZE];
 
     /* Not stored. */
     bool connected;
@@ -83,6 +89,7 @@ void guardian_key_free(struct guardian_key *key);
  * limited length. */
 char *guardian_clean_text(const char *text);
 bool guardian_key_set_name(struct guardian_key *key, const char *name);
+bool guardian_key_set_device_id(struct guardian_key *key, const char *id);
 
 char *guardian_keys_state_path(const struct guardian_keys *keys,
                                const char *id);

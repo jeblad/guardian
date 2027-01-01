@@ -17,7 +17,7 @@
 #define GUARDIAN_ANSWER_MAX 120U
 
 struct guardian_settings {
-    /* Nothing uses the camera yet. */
+    /* The camera is only used for the picture in the settings so far. */
     struct guardian_switches switches;
     /* The time before hard locking, which happens almost at once when there is
      * good reason to believe that the user has left. */

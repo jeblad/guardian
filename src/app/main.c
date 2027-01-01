@@ -6,6 +6,7 @@
 
 #include "authors.h"
 #include "app/help.h"
+#include "app/preview.h"
 #include "app/recovery.h"
 #include "bus/names.h"
 #include "daemon/settings.h"
@@ -35,7 +36,7 @@
 
 struct app;
 
-/* A list of keys of one kind, with a plus sign and an editor. */
+/* A list of keys of one kind, or of cameras, with a plus sign and an editor. */
 struct key_group {
     struct app *app;
     const char *kind;     /* As in the lists from the service. */
@@ -58,7 +59,7 @@ struct key_group {
     bool only_key;
 };
 
-enum { MEMORY_KEYS, SECURITY_KEYS, KEY_GROUPS };
+enum { MEMORY_KEYS, SECURITY_KEYS, CAMERAS, KEY_GROUPS };
 
 struct app {
     GDBusProxy *service;
@@ -72,10 +73,12 @@ struct app {
     bool saved_pin_bits;
     bool loaded;
     GVariant *keys;
+    GVariant *cameras;
     GVariant *devices;
 
     struct key_group groups[KEY_GROUPS];
     struct guardian_recovery_row recovery;
+    struct guardian_preview preview;
 
     GtkWindow *window;
     AdwToastOverlay *toasts;
@@ -98,6 +101,11 @@ struct device {
     const char *path, *label, *detail;
     gboolean has_pin;
 };
+
+/* Development only: use a service on the session bus, and show controls for
+ * testing. */
+static gboolean session_bus = FALSE;
+static gboolean debug = FALSE;
 
 static bool is_running(const struct app *app)
 {
@@ -140,15 +148,21 @@ static bool is_compatible(const struct app *app)
     GVariant *question = service_value(app, "Question", GUARDIAN_QUESTION_TYPE);
     GVariant *enabled = service_value(app, "Enabled", "b");
     GVariant *keys = service_value(app, "Keys", GUARDIAN_KEYS_TYPE);
+    GVariant *cameras = service_value(app, "Cameras", GUARDIAN_CAMERAS_TYPE);
     const bool compatible = length != NULL && question != NULL
-        && enabled != NULL && keys != NULL;
+        && enabled != NULL && keys != NULL && cameras != NULL;
 
     g_clear_pointer(&keys, g_variant_unref);
-
+    g_clear_pointer(&cameras, g_variant_unref);
     g_clear_pointer(&length, g_variant_unref);
     g_clear_pointer(&question, g_variant_unref);
     g_clear_pointer(&enabled, g_variant_unref);
     return compatible;
+}
+
+static bool is_for_cameras(const struct key_group *group)
+{
+    return group == &group->app->groups[CAMERAS];
 }
 
 static guint32 chosen_seconds(const struct app *app)
@@ -338,7 +352,8 @@ static void open_editor(struct key_group *group, const char *id,
     g_set_str(&group->new_device, device);
     adw_preferences_row_set_title(
         ADW_PREFERENCES_ROW(group->editor),
-        id != NULL ? _("Name of the key") : _("Name of the new key"));
+        is_for_cameras(group) ? _("Name of the camera")
+            : id != NULL ? _("Name of the key") : _("Name of the new key"));
     gtk_editable_set_text(GTK_EDITABLE(group->editor), name);
     show_use(group);
     update_controls(group->app);
@@ -398,6 +413,73 @@ static GtkWidget *key_row(struct key_group *group, const char *id,
     return row;
 }
 
+/* The last two rows are the plus sign and the editor. */
+static void clear_rows(const struct key_group *group)
+{
+    GtkListBoxRow *old;
+
+    while ((old = gtk_list_box_get_row_at_index(group->list, 0)) != NULL
+           && GTK_WIDGET(old) != group->add_row) {
+        gtk_list_box_remove(group->list, GTK_WIDGET(old));
+    }
+}
+
+static void show_cameras(struct key_group *group)
+{
+    GVariantIter iterator;
+    const char *id = NULL, *name = NULL, *detail = NULL;
+    gboolean connected = FALSE;
+    bool edited_exists = false;
+    int position = 0;
+
+    clear_rows(group);
+    if (group->app->cameras == NULL) {
+        return;
+    }
+    g_variant_iter_init(&iterator, group->app->cameras);
+    while (g_variant_iter_next(&iterator, "(&s&s&sbs)", &id, &name, &detail,
+                               &connected, NULL)) {
+        gtk_list_box_insert(group->list,
+                            key_row(group, id, name, detail,
+                                    connected ? _("Connected")
+                                              : _("Not connected")),
+                            position++);
+        edited_exists = edited_exists || g_strcmp0(id, group->edited_id) == 0;
+    }
+    if (group->edited_id != NULL && !edited_exists) {
+        close_editor(group);
+    }
+}
+
+/* The camera in use is the first one on the list that is connected. */
+static void show_picture(struct app *app)
+{
+    GVariantIter iterator;
+    const char *name = NULL, *path = NULL;
+    gboolean connected = FALSE;
+
+    if (app->cameras != NULL && is_compatible(app)) {
+        g_variant_iter_init(&iterator, app->cameras);
+        while (!connected
+               && g_variant_iter_next(&iterator, "(&s&s&sb&s)", NULL, &name,
+                                      NULL, &connected, &path)) {
+        }
+    }
+    if (!connected) {
+        guardian_preview_show(&app->preview, NULL, false, NULL, NULL);
+    } else if (!service_boolean(app, "Camera")) {
+        guardian_preview_show(&app->preview, NULL, false, name,
+                              _("The camera is turned off in the quick "
+                                "settings."));
+    } else {
+        /* A simulated camera is a file. Only a test has that. */
+        guardian_preview_show(&app->preview, path,
+                              session_bus
+                                  && !g_str_has_prefix(path, "/dev/"),
+                              name, NULL);
+    }
+}
+
 static void show_keys(struct key_group *group)
 {
     GVariantIter iterator;
@@ -406,13 +488,8 @@ static void show_keys(struct key_group *group)
     gboolean connected = FALSE, pin = FALSE;
     bool edited_exists = false;
     int position = 0;
-    GtkListBoxRow *old;
 
-    /* The last two rows are the plus sign and the editor. */
-    while ((old = gtk_list_box_get_row_at_index(group->list, 0)) != NULL
-           && GTK_WIDGET(old) != group->add_row) {
-        gtk_list_box_remove(group->list, GTK_WIDGET(old));
-    }
+    clear_rows(group);
     if (group->app->keys == NULL) {
         return;
     }
@@ -508,12 +585,18 @@ static void refresh(struct app *app)
     g_clear_pointer(&length, g_variant_unref);
     const bool new_keys =
         keep_value(&app->keys, service_value(app, "Keys", GUARDIAN_KEYS_TYPE));
+    const bool new_cameras = keep_value(
+        &app->cameras, service_value(app, "Cameras", GUARDIAN_CAMERAS_TYPE));
     const bool new_devices = keep_value(
         &app->devices, service_value(app, "Devices", GUARDIAN_DEVICES_TYPE));
     for (int i = 0; i < KEY_GROUPS; i++) {
         struct key_group *group = &app->groups[i];
         struct device device;
-        if (new_keys) {
+        if (is_for_cameras(group)) {
+            if (new_cameras) {
+                show_cameras(group);
+            }
+        } else if (new_keys) {
             show_keys(group);
         }
         /* Also when nothing has changed, since the change may have failed. */
@@ -527,6 +610,7 @@ static void refresh(struct app *app)
         }
     }
     show_recovery(app);
+    show_picture(app);
     show_status(app);
     update_controls(app);
 }
@@ -781,16 +865,28 @@ static gboolean on_editor_key(GtkEventControllerKey *controller, guint key,
     return GDK_EVENT_STOP;
 }
 
+/* A camera already has a name that is good enough, so it is added at once. */
+static void add_device(struct key_group *group, const char *path,
+                       const char *name)
+{
+    if (is_for_cameras(group)) {
+        call_service(group->app, "AddKey",
+                     g_variant_new("(sss)", path, name, ""));
+    } else {
+        open_editor(group, NULL, path, name);
+    }
+}
+
 static void on_device_activated(AdwActionRow *row, gpointer data)
 {
     struct key_group *group = data;
 
     gtk_popover_popdown(GTK_POPOVER(group->menu));
-    open_editor(group, NULL, g_object_get_data(G_OBJECT(row), "path"),
-                adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row)));
+    add_device(group, g_object_get_data(G_OBJECT(row), "path"),
+               adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row)));
 }
 
-/* With one suitable device, the editor opens at once. With several, the user
+/* With one suitable device, there is nothing to choose. With several, the user
  * has to choose first. */
 static void on_add(struct key_group *group)
 {
@@ -798,7 +894,7 @@ static void on_add(struct key_group *group)
     const gsize count = find_device(group, 0, &device);
 
     if (count == 1) {
-        open_editor(group, NULL, device.path, device.label);
+        add_device(group, device.path, device.label);
         return;
     }
     gtk_list_box_remove_all(group->device_list);
@@ -965,7 +1061,9 @@ static void build_editor(struct key_group *group)
 {
     group->editor = ADW_ENTRY_ROW(adw_entry_row_new());
     group->trash = gtk_button_new_from_icon_name("user-trash-symbolic");
-    gtk_widget_set_tooltip_text(group->trash, _("Remove the key"));
+    gtk_widget_set_tooltip_text(group->trash, is_for_cameras(group)
+                                    ? _("Remove the camera")
+                                    : _("Remove the key"));
     gtk_widget_set_valign(group->trash, GTK_ALIGN_CENTER);
     gtk_widget_add_css_class(group->trash, "flat");
     g_signal_connect_swapped(group->trash, "clicked", G_CALLBACK(on_trash), group);
@@ -1021,6 +1119,11 @@ static GtkWidget *build_keys_group(struct key_group *group,
     /* The menu hangs below the list, whose last row is the plus sign. */
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     build_device_menu(group);
+    if (is_for_cameras(group)) {
+        gtk_box_append(GTK_BOX(box),
+                       guardian_preview_build(&group->app->preview,
+                                              group->app->window));
+    }
     gtk_box_append(GTK_BOX(box), GTK_WIDGET(group->list));
     gtk_box_append(GTK_BOX(box), group->menu);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(widget), box);
@@ -1088,6 +1191,9 @@ static const char group_style[] =
     "}"
     ".guardian-group:hover {"
     "  background-color: alpha(currentColor, 0.07);"
+    "}"
+    ".guardian-preview {"
+    "  background-color: black; color: white; border-radius: 12px;"
     "}";
 
 static void load_style(void)
@@ -1121,6 +1227,13 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
           "them, or changes what is stored on them"),
         _("Add a security key")
     };
+    const struct key_texts cameras = {
+        _("Cameras"),
+        _("The only cameras that Guardian may use to see that you are there. None "
+          "is used for that yet, but check that the picture is there and the "
+          "right way up"),
+        _("Add a camera")
+    };
 
     app->groups[MEMORY_KEYS] = (struct key_group){
         .app = app, .kind = GUARDIAN_KIND_MEMORY
@@ -1128,6 +1241,10 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
     app->groups[SECURITY_KEYS] = (struct key_group){
         .app = app, .kind = GUARDIAN_KIND_SECURITY
     };
+    app->groups[CAMERAS] = (struct key_group){
+        .app = app, .kind = GUARDIAN_KIND_CAMERA
+    };
+    add_group(page, build_keys_group(&app->groups[CAMERAS], &cameras));
     add_group(page, build_keys_group(&app->groups[MEMORY_KEYS], &memory));
     add_group(page, build_keys_group(&app->groups[SECURITY_KEYS], &security));
     guardian_help_add_link(
@@ -1135,6 +1252,8 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
     guardian_help_add_link(
         ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group),
         "Security-Keys");
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(app->groups[CAMERAS].group),
+                           "Cameras");
     add_pin_settings(
         app, ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group));
 }
@@ -1174,9 +1293,6 @@ static void on_show_last(struct app *app)
                       G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL,
                       on_asked, app);
 }
-
-static gboolean session_bus = FALSE;
-static gboolean debug = FALSE;
 
 static GtkWidget *build_messages_group(struct app *app)
 {

@@ -40,8 +40,8 @@ if(PWQUALITY_FOUND)
 endif()
 
 add_executable(guardiand
-  daemon/main.c daemon/monitor.c daemon/screen.c daemon/security.c
-  daemon/volumes.c)
+  daemon/cameras.c daemon/main.c daemon/monitor.c daemon/screen.c
+  daemon/security.c daemon/volumes.c)
 target_link_libraries(guardiand PRIVATE
   guardian_core guardian_token guardian_settings guardian_hardening
   PkgConfig::GIO PkgConfig::POLKIT PkgConfig::UDEV PkgConfig::FIDO)
@@ -87,8 +87,8 @@ if(EXISTS "${wiki}/Home.md")
   add_custom_command(OUTPUT "${help_checksums}"
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${help_directory}"
     COMMAND help-pages "${wiki}" "${help_directory}" en "${help_checksums}"
-      Are-You-Protected Back-to-the-Defaults Glossary Home Memory-Keys Messages
-      Recovery-Code Security-Keys When-the-Screen-Locks
+      Are-You-Protected Back-to-the-Defaults Cameras Glossary Home Memory-Keys
+      Messages Recovery-Code Security-Keys When-the-Screen-Locks
     DEPENDS help-pages ${wiki_pages} VERBATIM)
   install(DIRECTORY "${help_directory}/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/guardian/help")
@@ -125,13 +125,19 @@ endif()
 configure_file(app/authors.h.in authors.h @ONLY)
 
 add_executable(guardian-settings app/help.c app/main.c
-  app/recovery.c "${help_checksums}" "${resources}")
+  app/preview.c app/recovery.c "${help_checksums}" "${resources}")
 # Required by the headers of the library.
 target_compile_definitions(guardian-settings PRIVATE GCR_API_SUBJECT_TO_CHANGE)
 target_include_directories(guardian-settings
   PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(guardian-settings
-  PRIVATE guardian_help guardian_hardening PkgConfig::ADWAITA PkgConfig::GCR)
+  PRIVATE guardian_camera guardian_help guardian_hardening PkgConfig::ADWAITA PkgConfig::GCR)
+
+# Pictures from a camera. Separate, so that it can be tested.
+add_library(guardian_camera STATIC camera/capture.c camera/frame.c)
+target_include_directories(guardian_camera PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(guardian_camera PRIVATE _GNU_SOURCE)
+target_link_libraries(guardian_camera PRIVATE guardian_hardening)
 
 # A development tool, not installed.
 add_executable(guardian-token tool/token.c)
