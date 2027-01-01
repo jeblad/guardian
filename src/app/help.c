@@ -442,13 +442,43 @@ static GtkWidget *find_label(GtkWidget *widget, const char *markup)
     return NULL;
 }
 
+static char *add_link(const char *text, const char *page)
+{
+    const bool has_text = text != NULL && *text != '\0';
+    const bool ends = has_text && g_str_has_suffix(text, ".");
+    char *escaped = g_markup_escape_text(has_text ? text : "", -1);
+    char *markup = g_strdup_printf("%s%s<a href=\"" PAGE_LINK "%s\">%s</a>",
+                                   escaped, ends ? " " : has_text ? ". " : "",
+                                   page, _("Read more"));
+
+    g_free(escaped);
+    return markup;
+}
+
+GtkWidget *guardian_help_label_new(void)
+{
+    GtkWidget *label = gtk_label_new(NULL);
+
+    handle_links(label);
+    return label;
+}
+
+void guardian_help_label_set(GtkWidget *label, const char *text,
+                             const char *page)
+{
+    char *markup = add_link(text, page);
+
+    /* Setting it again would take the focus from the link. */
+    if (g_strcmp0(gtk_label_get_label(GTK_LABEL(label)), markup) != 0) {
+        gtk_label_set_markup(GTK_LABEL(label), markup);
+    }
+    g_free(markup);
+}
+
 void guardian_help_add_link(AdwPreferencesGroup *group, const char *page)
 {
-    const char *description = adw_preferences_group_get_description(group);
-    const bool has_text = description != NULL && *description != '\0';
-    char *text = g_markup_escape_text(has_text ? description : "", -1);
-    char *markup = g_strdup_printf("%s%s<a href=\"" PAGE_LINK "%s\">%s</a>", text,
-                                   has_text ? ". " : "", page, _("Read more"));
+    char *markup =
+        add_link(adw_preferences_group_get_description(group), page);
 
     adw_preferences_group_set_description(group, markup);
     GtkWidget *label = find_label(GTK_WIDGET(group), markup);
@@ -456,5 +486,4 @@ void guardian_help_add_link(AdwPreferencesGroup *group, const char *page)
         handle_links(label);
     }
     g_free(markup);
-    g_free(text);
 }

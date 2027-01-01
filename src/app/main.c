@@ -85,12 +85,13 @@ struct app {
     GtkWindow *window;
     AdwToastOverlay *toasts;
     AdwToast *touch; /* Asks the user to touch the key, while it waits. */
-    AdwActionRow *status;
+    GtkWidget *status;
     AdwSpinRow *seconds;
     AdwSpinRow *answer; /* Seconds. */
     GtkWidget *defaults;
     GtkWidget *try_asking;
     GDBusProxy *agent; /* Shows earlier messages again. */
+    GDBusProxy *notice; /* The extension, which knows what was used lately. */
     GtkWidget *show_last;
     AdwComboRow *pin_method;
     AdwSpinRow *password_length;
@@ -286,38 +287,103 @@ static void on_edited(struct app *app)
     }
 }
 
+static bool has_connected_key(const struct app *app, const char *wanted)
+{
+    GVariantIter keys;
+    const char *kind;
+    gboolean connected;
+
+    if (app->keys == NULL) {
+        return false;
+    }
+    g_variant_iter_init(&keys, app->keys);
+    while (g_variant_iter_next(&keys, "(&s&s&s&sxbbb)", &kind, NULL, NULL, NULL,
+                               NULL, &connected, NULL, NULL)) {
+        if (connected && g_str_equal(kind, wanted)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void add_source(GString *text, const char *source)
+{
+    g_string_append_printf(text, "%s%s", text->len > 0 ? " · " : "", source);
+}
+
+/* The devices the user has used lately, from the extension. */
+static void add_inputs(const struct app *app, GString *text)
+{
+    const struct {
+        const char *kind, *name;
+    } names[] = {
+        {"keyboard", _("Keyboard")},
+        {"mouse", _("Mouse")},
+        {"touchpad", _("Touchpad")},
+        {"touchscreen", _("Touchscreen")},
+    };
+    GVariant *value = app->notice != NULL
+        ? g_dbus_proxy_get_cached_property(app->notice, "Inputs") : NULL;
+
+    if (value != NULL && g_variant_is_of_type(value, G_VARIANT_TYPE("as"))) {
+        const char **kinds = g_variant_get_strv(value, NULL);
+        for (size_t i = 0; i < G_N_ELEMENTS(names); i++) {
+            if (g_strv_contains(kinds, names[i].kind)) {
+                add_source(text, names[i].name);
+            }
+        }
+        g_free(kinds);
+    }
+    g_clear_pointer(&value, g_variant_unref);
+}
+
+/* What keeps the screen unlocked, the most important first. */
+static char *list_sources(const struct app *app)
+{
+    GString *sources = g_string_new(NULL);
+
+    if (has_connected_key(app, GUARDIAN_KIND_SECURITY)) {
+        add_source(sources, _("Security key"));
+    }
+    if (has_connected_key(app, GUARDIAN_KIND_MEMORY)) {
+        add_source(sources, _("Memory key"));
+    }
+    add_inputs(app, sources);
+    if (sources->len == 0) {
+        /* Only the extension can tell which of them it is. */
+        add_source(sources, _("Keyboard or mouse"));
+    }
+    /* TRANSLATORS: %s is a list, such as "Security key · Mouse". */
+    char *text = g_strdup_printf(_("Kept unlocked by: %s"), sources->str);
+    g_string_free(sources, TRUE);
+    return text;
+}
+
 static void show_status(struct app *app)
 {
-    const char *title;
-    const char *subtitle = "";
+    char *text;
 
     if (!is_running(app)) {
-        title = _("The Guardian service is not running.");
+        text = g_strdup(_("The Guardian service is not running."));
     } else if (!is_compatible(app)) {
-        title = _("The Guardian service must be restarted.");
-        subtitle = _("It is an older version than this application.");
+        text = g_strdup(_("The Guardian service must be restarted. It is an older "
+                          "version than this application."));
     } else if (!service_boolean(app, "Enabled")) {
-        title = _("Guardian is turned off.");
-        subtitle = _("The screen is not locked when you leave.");
-    } else if (app->keys == NULL || g_variant_n_children(app->keys) == 0) {
-        title = _("No keys are registered.");
-        subtitle = _("Without a key, Guardian can only ask if you are there when "
-                     "nothing has happened for a while.");
-    } else if (service_boolean(app, "KeyPresent")) {
-        title = _("A key is connected.");
-    } else if (service_boolean(app, "Armed")) {
-        title = _("The key is gone. The screen is about to be locked.");
+        text = g_strdup(_("Guardian is turned off."));
+    } else if (service_boolean(app, "Armed")
+               && !service_boolean(app, "KeyPresent")) {
+        text = g_strdup(_("The key is gone. The screen is about to be locked."));
     } else {
-        title = _("Waiting for a key.");
-        subtitle = _("Guardian needs to see a key being removed to infer that you "
-                     "are leaving. Until then, it asks when nothing has happened "
-                     "for a while.");
+        text = list_sources(app);
     }
     if (is_compatible(app) && service_boolean(app, "DryRun")) {
-        subtitle = _("This is a dry run. The screen is never locked.");
+        char *both = g_strdup_printf(
+            "%s\n%s", text, _("This is a dry run. The screen is never locked."));
+        g_free(text);
+        text = both;
     }
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(app->status), title);
-    adw_action_row_set_subtitle(app->status, subtitle);
+    guardian_help_label_set(app->status, text, "Are-You-Protected");
+    g_free(text);
 }
 
 static void close_editor(struct key_group *group)
@@ -991,22 +1057,15 @@ static void on_connected(GObject *source, GAsyncResult *result, gpointer data)
     refresh(app);
 }
 
+/* Right below the title, and not in the list, so that it is always visible. */
 static GtkWidget *build_status(struct app *app)
 {
-    GtkWidget *group = adw_preferences_group_new();
-
-    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group), _("Status"));
-    adw_preferences_group_set_description(
-        ADW_PREFERENCES_GROUP(group),
-        _("Whether Guardian can notice that you leave the computer. It does so "
-          "when you take your key with you"));
-    guardian_help_add_link(ADW_PREFERENCES_GROUP(group), "Are-You-Protected");
-    app->status = ADW_ACTION_ROW(adw_action_row_new());
-    adw_action_row_add_prefix(
-        app->status, gtk_image_new_from_icon_name("dialog-password-symbolic"));
-    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group),
-                              GTK_WIDGET(app->status));
-    return group;
+    app->status = guardian_help_label_new();
+    gtk_label_set_wrap(GTK_LABEL(app->status), TRUE);
+    gtk_label_set_justify(GTK_LABEL(app->status), GTK_JUSTIFY_CENTER);
+    gtk_widget_add_css_class(app->status, "guardian-status");
+    gtk_widget_add_css_class(app->status, "caption");
+    return app->status;
 }
 
 static void on_asked(GObject *source, GAsyncResult *result, gpointer data)
@@ -1260,6 +1319,7 @@ static const char group_style[] =
     ".guardian-group:hover {"
     "  background-color: alpha(currentColor, 0.07);"
     "}"
+    ".guardian-status { padding: 3px 18px 9px; }"
     ".guardian-preview {"
     "  background-color: black; color: white; border-radius: 12px;"
     "}";
@@ -1365,6 +1425,22 @@ static void on_agent_connected(GObject *source, GAsyncResult *result,
         g_signal_connect_swapped(app->agent, "notify::g-name-owner",
                                  G_CALLBACK(update_messages), app);
         update_messages(app);
+    }
+}
+
+static void on_notice_connected(GObject *source, GAsyncResult *result,
+                                gpointer data)
+{
+    struct app *app = data;
+
+    (void)source;
+    app->notice = g_dbus_proxy_new_for_bus_finish(result, NULL);
+    if (app->notice != NULL) {
+        g_signal_connect_swapped(app->notice, "g-properties-changed",
+                                 G_CALLBACK(show_status), app);
+        g_signal_connect_swapped(app->notice, "notify::g-name-owner",
+                                 G_CALLBACK(show_status), app);
+        show_status(app);
     }
 }
 
@@ -1522,7 +1598,6 @@ static void build_window(struct app *app, GtkApplication *application)
     g_signal_connect_swapped(app->unsaved, "button-clicked",
                              G_CALLBACK(on_save), app);
 
-    add_group(groups, build_status(app));
     add_key_groups(app, groups);
     add_group(groups, guardian_recovery_build(&app->recovery, app->toasts));
     /* The least reliable signs of life come after everything else. */
@@ -1534,6 +1609,7 @@ static void build_window(struct app *app, GtkApplication *application)
     adw_toast_overlay_set_child(app->toasts, page);
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
                                  guardian_help_header_new());
+    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), build_status(app));
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
                                  GTK_WIDGET(app->unsaved));
     adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view), toasts);
@@ -1560,6 +1636,10 @@ static void on_activate(GtkApplication *application, gpointer data)
             G_BUS_TYPE_SESSION, G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START, NULL,
             GUARDIAN_AGENT_NAME, GUARDIAN_AGENT_PATH, GUARDIAN_AGENT_NAME, NULL,
             on_agent_connected, app);
+        g_dbus_proxy_new_for_bus(
+            G_BUS_TYPE_SESSION, G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START, NULL,
+            GUARDIAN_NOTICE_NAME, GUARDIAN_NOTICE_PATH, GUARDIAN_NOTICE_NAME,
+            NULL, on_notice_connected, app);
     }
     gtk_window_present(app->window);
 }

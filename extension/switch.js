@@ -18,6 +18,8 @@ import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js'
 const BUS_NAME = 'io.github.jeblad.Guardian';
 const BUS_PATH = '/io/github/jeblad/Guardian';
 const SETTINGS_APP = 'io.github.jeblad.Guardian.Settings.desktop';
+/* See GUARDIAN_KEYS_TYPE in src/bus/names.h. */
+const KEYS_TYPE = 'a(ssssxbbb)';
 /* Long enough for the user to enter a password. */
 const TIMEOUT_MS = 120000;
 
@@ -64,6 +66,16 @@ class Service {
             ? value.get_boolean() : null;
     }
 
+    /* The kinds of keys that are connected. */
+    get keys() {
+        const value = this._proxy?.get_cached_property('Keys');
+        if (!value?.is_of_type(new GLib.VariantType(KEYS_TYPE)))
+            return [];
+        return value.deepUnpack()
+            .filter(([, , , , , connected]) => connected)
+            .map(([kind]) => kind);
+    }
+
     call(method, parameters) {
         this._proxy?.call(method, parameters, Gio.DBusCallFlags.NONE,
             TIMEOUT_MS, this._cancellable, (proxy, result) => {
@@ -87,11 +99,27 @@ class Service {
     }
 }
 
+/* What does most to keep the screen unlocked. */
+const mainSource = (keys, inputs) => {
+    if (keys.includes('security'))
+        return _('Security key');
+    if (keys.includes('memory'))
+        return _('Memory key');
+    switch (inputs[0]) {
+    case 'keyboard': return _('Keyboard');
+    case 'mouse': return _('Mouse');
+    case 'touchpad': return _('Touchpad');
+    case 'touchscreen': return _('Touchscreen');
+    default: return _('Keyboard or mouse');
+    }
+};
+
 const GuardianToggle = GObject.registerClass(
 class GuardianToggle extends QuickSettings.QuickMenuToggle {
-    _init(service, icon) {
+    _init(service, inputs, icon) {
         super._init({title: _('Guardian'), gicon: icon, toggleMode: false});
         this._service = service;
+        this._inputs = inputs;
 
         this.menu.setHeader(icon, _('Guardian'));
         /* The subsystems that can be turned off by themselves. A click changes
@@ -143,8 +171,12 @@ class GuardianToggle extends QuickSettings.QuickMenuToggle {
         else if (switching)
             this.subtitle = this._service.get('DryRun')
                 ? _('Dry run') : _('Locking');
-        else
+        else if (!enabled)
             this.subtitle = null;
+        else if (this._service.get('Armed') && !this._service.get('KeyPresent'))
+            this.subtitle = _('Locking');
+        else
+            this.subtitle = mainSource(this._service.keys, this._inputs.kinds);
         const camera = this._service.get('CameraNext');
         this._camera.setSensitive(camera !== null);
         this._camera.setOrnament(camera
@@ -154,7 +186,7 @@ class GuardianToggle extends QuickSettings.QuickMenuToggle {
 
 export const GuardianIndicator = GObject.registerClass(
 class GuardianIndicator extends QuickSettings.SystemIndicator {
-    _init(directory) {
+    _init(directory, inputs) {
         super._init();
         const icon = Gio.icon_new_for_string(
             directory.resolve_relative_path('icons/guardian-symbolic.svg')
@@ -163,14 +195,14 @@ class GuardianIndicator extends QuickSettings.SystemIndicator {
         this._icon = this._addIndicator();
         this._icon.gicon = icon;
         this._icon.visible = false;
-        this._service = new Service(() => this._update());
-        this._toggle = new GuardianToggle(this._service, icon);
+        this._service = new Service(() => this.update());
+        this._toggle = new GuardianToggle(this._service, inputs, icon);
         /* When the shell stops, this is destroyed before the indicator. */
         this._toggle.connect('destroy', () => {
             this._toggle = null;
         });
         this.quickSettingsItems.push(this._toggle);
-        this._update();
+        this.update();
         /* A signal, since the shell can destroy this without calling destroy(). */
         this.connect('destroy', () => {
             this._service.destroy();
@@ -180,7 +212,7 @@ class GuardianIndicator extends QuickSettings.SystemIndicator {
         Main.panel.statusArea.quickSettings.addExternalIndicator(this);
     }
 
-    _update() {
+    update() {
         this._icon.visible = this._service?.get('Enabled') ?? false;
         this._toggle?.update();
     }

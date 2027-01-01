@@ -13,6 +13,7 @@ import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {RecentInputs} from './inputs.js';
 import {GuardianIndicator} from './switch.js';
 
 const BUS_NAME = 'io.github.jeblad.Guardian.Notice';
@@ -26,7 +27,8 @@ const BUS_PATH = '/io/github/jeblad/Guardian/Notice';
  * tell which of them can be used. Browsed tells which one was clicked, and the
  * message stays until it is replaced. A message with a ring stays when the time
  * is over, since the screen is dimmed then, and goes away with Cancel.
- * Closed: the reason is "clicked", "expired" or "cancelled". */
+ * Closed: the reason is "clicked", "expired" or "cancelled".
+ * Inputs: the kinds of devices that were used lately, such as "mouse". */
 const INTERFACE = `<node><interface name="${BUS_NAME}">
   <method name="Show">
     <arg name="parts" type="a(ss)" direction="in"/>
@@ -49,6 +51,7 @@ const INTERFACE = `<node><interface name="${BUS_NAME}">
     <arg name="id" type="u"/>
     <arg name="reason" type="s"/>
   </signal>
+  <property name="Inputs" type="as" access="read"/>
 </interface></node>`;
 
 const MARGIN = 48;
@@ -254,18 +257,29 @@ export default class GuardianExtension extends Extension {
         this._object.export(Gio.DBus.session, BUS_PATH);
         this._owner = Gio.bus_own_name_on_connection(
             Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
-        this._indicator = new GuardianIndicator(this.dir);
+        this._inputs = new RecentInputs(() => {
+            this._object.emit_property_changed(
+                'Inputs', new GLib.Variant('as', this.Inputs));
+            this._indicator.update();
+        });
+        this._indicator = new GuardianIndicator(this.dir, this._inputs);
     }
 
     /* Also called when the screen is locked. */
     disable() {
         this._indicator.destroy();
         this._indicator = null;
+        this._inputs.destroy();
+        this._inputs = null;
         this._notice?.close('cancelled');
         Gio.bus_unown_name(this._owner);
         this._owner = 0;
         this._object.unexport();
         this._object = null;
+    }
+
+    get Inputs() {
+        return this._inputs?.kinds ?? [];
     }
 
     Show(parts, hint, x, y, quiet, total, browse, previous, next) {
