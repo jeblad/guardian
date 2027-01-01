@@ -44,7 +44,7 @@
 
 The settings window has short texts only. Concepts are explained on help pages, opened from "Read more" in a group, in the same window, with Back and Forward in the title bar and no sidebar. Difficult words have a popover with their entry in the glossary. This is planned, not built, and follows gAudit (`github.com/jeblad/gaudit`).
 
-- The pages are the GitHub wiki of the project, which is to be a submodule in `wiki/`. Until then, the drafts there are not committed in this repository.
+- The pages are the GitHub wiki of the project, `github.com/jeblad/guardian.wiki.git`, which is the submodule `wiki/`. It is fetched over https, so that anyone can clone it, and John pushes over SSH with a local push URL. What is written in `wiki/` is a draft until it is pushed. Changes made on GitHub are fetched with `git -C wiki pull`.
 - **The reader** is an ordinary user, or the one in the family who looks after the computers. The tone takes them seriously and never talks down. Much of what Guardian does can seem frightening, so a page answers the worry first, and then explains why.
 - **Write for people:** flowing prose that explains how things hang together, not a row of statements. Plain is never vague, and each term means one thing.
 - **A text is read in order.** Every sentence must be true and not misleading with only the text before it as context. A reservation belongs in the sentence it concerns.
