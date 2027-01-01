@@ -248,7 +248,7 @@ static AdwNavigationPage *build_page(const char *name)
     GtkWidget *clamp = adw_clamp_new();
     GtkWidget *scrolled = gtk_scrolled_window_new();
     GtkWidget *view = adw_toolbar_view_new();
-    char *title = g_strdelimit(g_strdup(name), "-", ' ');
+    char *title = g_strconcat("Guardian: ", name, NULL);
 
     for (guint i = 0; i < lines->len; i++) {
         char **fields = g_ptr_array_index(lines, i);
@@ -271,6 +271,7 @@ static AdwNavigationPage *build_page(const char *name)
                                  guardian_help_header_new());
     adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view), scrolled);
 
+    g_strdelimit(title, "-", ' ');
     AdwNavigationPage *page = adw_navigation_page_new(view, title);
     g_object_set_data_full(G_OBJECT(page), NAME, g_strdup(name), g_free);
     g_free(title);
