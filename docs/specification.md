@@ -29,7 +29,7 @@ The rest of this document builds on the difference between knowing *who* the use
   * a security key and its PIN
   * a memory key, or a security key without a PIN, and the password of the account
   * the PUK
-  * the face and a PIN (not designed yet, see section 8)
+  * possibly a stored face and the password of the account (not decided, see section 8)
 * **User presence** and **liveness** are in practice much the same: somebody is there, and is alive. Examples are a touch on the security key, a key that is inserted, and a click on the notice. They keep an earlier verification alive, but can never replace it.
 * **The user must be verified again** when the verification is lost. There are two ways to lose it, and the machine locks in both:
   * **User away:** There is no longer any sign of presence, or the key has been removed.
@@ -386,7 +386,9 @@ When the face is being tracked but appears static/passive beyond a defined thres
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
    * **PUK without the service:** When the service has stopped, the session is unlocked with the PUK (section 2.5). The login must then check it, and limit the attempts, by itself. How is this done? A user without a valid PUK would be locked out, so should Guardian require one before it takes part in the login?
-   * **Face and PIN:** Verifying the user by the face requires a stored reference to compare it with. Today the reference is only made at login and kept in RAM (section 1, and "Face identity" in section 2.1). Is a stored reference acceptable, and how is it protected? Which PIN is used, and who checks it and limits the attempts, when there is no security key to do it?
+   * **The face at login:** Should the face be used to log in at all? If so, it would take the place of a memory key, together with the password of the account. There are two kinds of reference to compare the face with:
+     * **The face seen when the machine was unlocked** is kept in RAM only. It shows that the person is still the one who was verified then, and reveals it if somebody else takes over. It cannot be used to log in, since there is nothing to compare with before that. This is what the rest of this document assumes.
+     * **A stored face** could show who it is at login. It is biometric data on disk, which the user cannot replace if it leaks, and an ordinary camera may be deceived by a picture. How would it be protected?
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
 9. **Turning Guardian off with several sessions:** When several users are logged in, or the login screen is open in the background, which session has to be unlocked?
 10. **Message center:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
