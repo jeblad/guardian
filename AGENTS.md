@@ -42,8 +42,11 @@
 
 ## Words and help
 
-The settings window has short texts only. Concepts are explained on help pages, opened from "Read more" in a group, in the same window, with Back and Forward in the title bar and no sidebar. Difficult words have a popover with their entry in the glossary. This is planned, not built, and follows gAudit (`github.com/jeblad/gaudit`).
+The settings window has short texts only. Concepts are explained on help pages in the same window, with Back and Forward in the title bar and no sidebar. This follows gAudit (`github.com/jeblad/gaudit`).
 
+- **The explanation is where the question arises.** The user should not have to look for it: "Read more" in the description of the group, and the meaning of a difficult word when the pointer is over it.
+- The build turns the pages into files of their own (`src/tool/help_pages.c`), installed beside the program. Only their checksums are compiled in. A page that has been changed since is never shown; the wiki is opened in the browser instead.
+- The build stops at a link to a page or term that does not exist, and at Markdown that is not supported.
 - The pages are the GitHub wiki of the project, `github.com/jeblad/guardian.wiki.git`, which is the submodule `wiki/`. It is fetched over https, so that anyone can clone it, and John pushes over SSH with a local push URL. What is written in `wiki/` is a draft until it is pushed. Changes made on GitHub are fetched with `git -C wiki pull`.
 - **The reader** is an ordinary user, or the one in the family who looks after the computers. The tone takes them seriously and never talks down. Much of what Guardian does can seem frightening, so a page answers the worry first, and then explains why.
 - **Write for people:** flowing prose that explains how things hang together, not a row of statements. Plain is never vague, and each term means one thing.
@@ -51,9 +54,10 @@ The settings window has short texts only. Concepts are explained on help pages, 
 - **Only what works today.** Say so where something is missing. Check every claim against the code, also after the language has been revised by a person or another AI.
 - **What cannot be undone** is said before the step, never after.
 - **The glossary settles the words.** Each entry has a key that is the same in every language (`<!-- term: security-key -->`). Words shared with gAudit mean the same in both.
-- **Short texts in the program:** term links only in the description of a group, never on rows.
+- **One landing page for each group**, opened by its "Read more". It is about the problem that the group is there to solve, not about the controls. What can be settled in a sentence or two is settled there. Problems that need more, or that are not visible in the group, have secondary pages that the landing page links to, such as "What Guardian Stores".
+- **Short texts in the program:** every group has a description of one or two lines. Links to help pages are "Read more" at the end of it. Rows never lead to a help page, and an arrow on a row means something else, such as a dialog.
 - **American English** in all texts: color, behavior, center, recognize, canceled.
-- **Markdown in the pages:** `##` and `###` headings, paragraphs, lists of at most two levels, tables, code, bold, italics, `[[Label|Page]]`, `[[label|Glossary#key]]` and links with http or https. No `#` heading, block quotes or HTML, except the comments in the glossary.
+- **Markdown in the pages:** `##` and `###` headings, paragraphs, lists of at most two levels, code, bold, italics, `[[Label|Page]]`, `[[label|Glossary#key]]` and links with http or https. No `#` heading, tables, images, block quotes or HTML, except the comments in the glossary.
 
 ## Build and test
 

@@ -4,6 +4,7 @@
 /* The settings application. It needs no privileges and touches no files: the
  * service decides whether a change is allowed, and carries it out. */
 
+#include "app/help.h"
 #include "app/recovery.h"
 #include "bus/names.h"
 #include "daemon/settings.h"
@@ -16,7 +17,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#define WEBSITE "https://github.com/jeblad/guardian"
 #define _(text) gettext(text)
 #define N_(text) (text)
 
@@ -818,6 +818,12 @@ static GtkWidget *build_status(struct app *app)
 {
     GtkWidget *group = adw_preferences_group_new();
 
+    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group), _("Status"));
+    adw_preferences_group_set_description(
+        ADW_PREFERENCES_GROUP(group),
+        _("Whether Guardian can notice that you leave the computer. It does so "
+          "when you take your key with you"));
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(group), "Are-You-Protected");
     app->status = ADW_ACTION_ROW(adw_action_row_new());
     adw_action_row_add_prefix(
         app->status, gtk_image_new_from_icon_name("dialog-password-symbolic"));
@@ -867,6 +873,12 @@ static GtkWidget *build_lock_group(struct app *app)
     app->lock_group = group;
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
                                     _("Screen lock"));
+    adw_preferences_group_set_description(
+        ADW_PREFERENCES_GROUP(group),
+        _("How long Guardian waits for you to come back, or to answer, before "
+          "it locks the screen"));
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(group),
+                           "When-the-Screen-Locks");
     app->seconds = add_number(
         app, group, _("Seconds before hard locking"),
         _("Time to come back when Guardian believes that you have left"),
@@ -1051,11 +1063,15 @@ static void add_group(AdwPreferencesPage *page, GtkWidget *group)
 static void add_key_groups(struct app *app, AdwPreferencesPage *page)
 {
     const struct key_texts memory = {
-        _("Memory keys"), _("Memory sticks that you carry with you"),
+        _("Memory keys"),
+        _("Ordinary memory sticks that you carry with you. The screen locks "
+          "when you take out the last connected key"),
         _("Add a memory key")
     };
     const struct key_texts security = {
-        _("Security keys"), _("FIDO2 and U2F keys that you carry with you"),
+        _("Security keys"),
+        _("FIDO2 and U2F keys that you carry with you. Guardian never resets "
+          "them, or changes what is stored on them"),
         _("Add a security key")
     };
 
@@ -1067,6 +1083,11 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
     };
     add_group(page, build_keys_group(&app->groups[MEMORY_KEYS], &memory));
     add_group(page, build_keys_group(&app->groups[SECURITY_KEYS], &security));
+    guardian_help_add_link(
+        ADW_PREFERENCES_GROUP(app->groups[MEMORY_KEYS].group), "Memory-Keys");
+    guardian_help_add_link(
+        ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group),
+        "Security-Keys");
     add_pin_settings(
         app, ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group));
 }
@@ -1117,6 +1138,11 @@ static GtkWidget *build_messages_group(struct app *app)
 
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
                                     _("Messages"));
+    adw_preferences_group_set_description(
+        ADW_PREFERENCES_GROUP(group),
+        _("Guardian shows a small joke or a quotation when it asks whether you "
+          "are there. Click on it to answer"));
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(group), "Messages");
 
     app->show_last = gtk_button_new_with_label(_("Show"));
     gtk_widget_set_valign(app->show_last, GTK_ALIGN_CENTER);
@@ -1163,8 +1189,8 @@ static void on_about(struct app *app)
     adw_about_dialog_set_developers(about, (const char **)(uintptr_t)developers);
     adw_about_dialog_set_comments(
         about, _("Protects this machine when you leave it."));
-    adw_about_dialog_set_website(about, WEBSITE);
-    adw_about_dialog_set_issue_url(about, WEBSITE "/issues");
+    adw_about_dialog_set_website(about, GUARDIAN_WEBSITE);
+    adw_about_dialog_set_issue_url(about, GUARDIAN_WEBSITE "/issues");
     adw_about_dialog_set_copyright(about, "© 2026 John Erling Blad");
     adw_about_dialog_set_license_type(about, GTK_LICENSE_GPL_3_0_ONLY);
     /* TRANSLATORS: Your name, and optionally your address. One per line. */
@@ -1183,6 +1209,11 @@ static GtkWidget *build_information_group(struct app *app)
 
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
                                     _("Information"));
+    adw_preferences_group_set_description(
+        ADW_PREFERENCES_GROUP(group),
+        _("How Guardian protects this computer when you leave it, and what it "
+          "cannot protect against"));
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(group), "Home");
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(about),
                                   _("About Guardian"));
     adw_action_row_set_subtitle(ADW_ACTION_ROW(about), version);
@@ -1209,14 +1240,20 @@ static GtkWidget *build_defaults_group(struct app *app)
     GtkWidget *group = adw_preferences_group_new();
     GtkWidget *row = adw_action_row_new();
 
+    adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
+                                    _("Defaults"));
+    adw_preferences_group_set_description(
+        ADW_PREFERENCES_GROUP(group),
+        _("Fills in the default times for the screen lock, for you to save. "
+          "Keys and the recovery code are kept"));
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(group),
+                           "Back-to-the-Defaults");
     app->defaults = gtk_button_new_with_label(_("Defaults"));
     gtk_widget_set_valign(app->defaults, GTK_ALIGN_CENTER);
     g_signal_connect_swapped(app->defaults, "clicked", G_CALLBACK(on_defaults),
                              app);
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row),
                                   _("Restore the screen lock to defaults"));
-    adw_action_row_set_subtitle(ADW_ACTION_ROW(row),
-                                _("Keys and the recovery code are kept"));
     adw_action_row_add_suffix(ADW_ACTION_ROW(row), app->defaults);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), row);
     return group;
@@ -1225,14 +1262,12 @@ static GtkWidget *build_defaults_group(struct app *app)
 static void build_window(struct app *app, GtkApplication *application)
 {
     GtkWidget *window = adw_application_window_new(application);
-    GtkWidget *header = adw_header_bar_new();
+    AdwNavigationView *pages = guardian_help_view_new();
     GtkWidget *view = adw_toolbar_view_new();
     GtkWidget *page = adw_preferences_page_new();
     GtkWidget *toasts = adw_toast_overlay_new();
     AdwPreferencesPage *groups = ADW_PREFERENCES_PAGE(page);
 
-    /* Like the settings of an extension: a dialog that can only be closed. */
-    adw_header_bar_set_decoration_layout(ADW_HEADER_BAR(header), ":close");
     load_style();
     app->window = GTK_WINDOW(window);
     app->toasts = ADW_TOAST_OVERLAY(toasts);
@@ -1251,14 +1286,17 @@ static void build_window(struct app *app, GtkApplication *application)
     add_group(groups, build_information_group(app));
     add_group(groups, build_defaults_group(app));
     adw_toast_overlay_set_child(app->toasts, page);
-    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view), header);
+    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
+                                 guardian_help_header_new());
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(view),
                                  GTK_WIDGET(app->unsaved));
     adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(view), toasts);
 
     gtk_window_set_title(app->window, "Guardian");
     gtk_window_set_default_size(app->window, 560, 760);
-    adw_application_window_set_content(ADW_APPLICATION_WINDOW(window), view);
+    adw_navigation_view_add(pages, adw_navigation_page_new(view, "Guardian"));
+    adw_application_window_set_content(ADW_APPLICATION_WINDOW(window),
+                                       GTK_WIDGET(pages));
 }
 
 static void on_activate(GtkApplication *application, gpointer data)

@@ -10,7 +10,10 @@ The design is described in the [specification](docs/specification.md), which is 
 
 The first target is Ubuntu 26.10 with GNOME. You need GCC, CMake 3.28 or later, Ninja, binutils, gettext, pkg-config, libsodium, libfido2, libudev, GLib, GTK 4, libadwaita, gcr 4, polkit and D-Bus. With libpwquality, Guardian can also suggest the minimum password length of the system.
 
+The help pages are the [wiki](https://github.com/jeblad/guardian/wiki), which is a submodule. Without it, Guardian is built without the help, and opens the pages in the browser.
+
 ```sh
+git submodule update --init
 cmake --preset default
 cmake --build --preset default
 ctest --preset default

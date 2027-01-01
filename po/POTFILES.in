@@ -1,4 +1,5 @@
 src/agent/main.c
+src/app/help.c
 src/app/main.c
 src/app/recovery.c
 src/ctl/main.c

@@ -3,6 +3,7 @@
 
 #include "app/recovery.h"
 
+#include "app/help.h"
 #include "bus/names.h"
 
 #include <libintl.h>
@@ -170,7 +171,8 @@ GtkWidget *guardian_recovery_build(struct guardian_recovery_row *recovery,
     adw_preferences_group_set_description(
         ADW_PREFERENCES_GROUP(group),
         _("For when your keys are lost. It cannot be used yet, since Guardian "
-          "does not handle the login."));
+          "does not handle the login"));
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(group), "Recovery-Code");
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(recovery->row),
                                   _("Recovery code"));
     gtk_widget_set_tooltip_text(renew, _("Make a new code"));

@@ -68,12 +68,48 @@ add_custom_command(OUTPUT "${resources}"
     "--sourcedir=${icons}" "--target=${resources}"
     "${CMAKE_CURRENT_SOURCE_DIR}/app/settings.gresource.xml"
   DEPENDS app/settings.gresource.xml "${icons}/guardian-symbolic.svg" VERBATIM)
-add_executable(guardian-settings app/main.c app/recovery.c "${resources}")
+
+# The help: the pages of the wiki, which is a submodule. Without it, the pages
+# are opened in the browser.
+set(help_directory "${CMAKE_CURRENT_BINARY_DIR}/help")
+set(help_checksums "${CMAKE_CURRENT_BINARY_DIR}/help-checksums.c")
+set(wiki "${PROJECT_SOURCE_DIR}/wiki")
+add_executable(help-pages tool/help_pages.c)
+target_link_libraries(help-pages PRIVATE guardian_hardening PkgConfig::GIO)
+if(EXISTS "${wiki}/Home.md")
+  file(GLOB wiki_pages CONFIGURE_DEPENDS "${wiki}/*.md")
+  # The last arguments are the pages that the program opens.
+  add_custom_command(OUTPUT "${help_checksums}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${help_directory}"
+    COMMAND help-pages "${wiki}" "${help_directory}" en "${help_checksums}"
+      Are-You-Protected Back-to-the-Defaults Glossary Home Memory-Keys Messages
+      Recovery-Code Security-Keys When-the-Screen-Locks
+    DEPENDS help-pages ${wiki_pages} VERBATIM)
+  install(DIRECTORY "${help_directory}/"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/guardian/help")
+else()
+  message(WARNING "The submodule wiki is missing. Building without the help.")
+  file(CONFIGURE OUTPUT "${help_checksums}" CONTENT
+"#include \"app/help_file.h\"
+const struct guardian_help_checksum guardian_help_checksums[] = {{NULL, NULL}};
+")
+endif()
+
+# Separate from the application, so that it can be tested.
+add_library(guardian_help STATIC app/help_file.c)
+target_include_directories(guardian_help PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(guardian_help PRIVATE _GNU_SOURCE
+  GUARDIAN_HELP_DIR="${CMAKE_INSTALL_FULL_DATADIR}/guardian/help")
+target_link_libraries(guardian_help
+  PUBLIC PkgConfig::GIO PRIVATE guardian_hardening)
+
+add_executable(guardian-settings app/help.c app/main.c
+  app/recovery.c "${help_checksums}" "${resources}")
 # Required by the headers of the library.
 target_compile_definitions(guardian-settings PRIVATE GCR_API_SUBJECT_TO_CHANGE)
 target_include_directories(guardian-settings PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(guardian-settings
-  PRIVATE guardian_hardening PkgConfig::ADWAITA PkgConfig::GCR)
+  PRIVATE guardian_help guardian_hardening PkgConfig::ADWAITA PkgConfig::GCR)
 
 # A development tool, not installed.
 add_executable(guardian-token tool/token.c)

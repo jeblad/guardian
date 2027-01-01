@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 13:42+0100\n"
+"POT-Creation-Date: 2027-01-01 03:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -76,7 +76,7 @@ msgstr ""
 msgid "The screen will not be locked"
 msgstr ""
 
-#: src/agent/main.c:654 src/app/main.c:1287 src/ctl/main.c:409
+#: src/agent/main.c:654 src/app/main.c:1325 src/ctl/main.c:409
 msgid "Use a service started with --session-bus"
 msgstr ""
 
@@ -91,6 +91,26 @@ msgstr ""
 
 #: src/agent/main.c:669 src/daemon/main.c:902 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
+msgstr ""
+
+#: src/app/help.c:227
+msgid "Glossary"
+msgstr ""
+
+#: src/app/help.c:230
+msgid "This page on the web"
+msgstr ""
+
+#: src/app/help.c:403
+msgid "Back"
+msgstr ""
+
+#: src/app/help.c:404
+msgid "Forward"
+msgstr ""
+
+#: src/app/help.c:450
+msgid "Read more"
 msgstr ""
 
 #: src/app/main.c:268 src/ctl/main.c:46
@@ -175,7 +195,7 @@ msgstr ""
 msgid "The value is not valid."
 msgstr ""
 
-#: src/app/main.c:527 src/app/recovery.c:146 src/ctl/main.c:32
+#: src/app/main.c:527 src/app/recovery.c:147 src/ctl/main.c:32
 msgid "The change was not authorized."
 msgstr ""
 
@@ -218,231 +238,265 @@ msgstr ""
 msgid "Register"
 msgstr ""
 
-#: src/app/main.c:692 src/app/recovery.c:121
+#: src/app/main.c:692 src/app/recovery.c:122
 msgid "Cancel"
 msgstr ""
 
-#: src/app/main.c:869
-msgid "Screen lock"
+#: src/app/main.c:821
+msgid "Status"
 msgstr ""
 
-#: src/app/main.c:871
-msgid "Seconds before hard locking"
-msgstr ""
-
-#: src/app/main.c:872
-msgid "Time to come back when Guardian believes that you have left"
+#: src/app/main.c:824
+msgid ""
+"Whether Guardian can notice that you leave the computer. It does so when you "
+"take your key with you"
 msgstr ""
 
 #: src/app/main.c:875
+msgid "Screen lock"
+msgstr ""
+
+#: src/app/main.c:878
+msgid ""
+"How long Guardian waits for you to come back, or to answer, before it locks "
+"the screen"
+msgstr ""
+
+#: src/app/main.c:883
+msgid "Seconds before hard locking"
+msgstr ""
+
+#: src/app/main.c:884
+msgid "Time to come back when Guardian believes that you have left"
+msgstr ""
+
+#: src/app/main.c:887
 msgid "Minutes before asking"
 msgstr ""
 
-#: src/app/main.c:876
+#: src/app/main.c:888
 msgid ""
 "Time without a sign of life before you are asked for a response. Not in use "
 "yet."
 msgstr ""
 
-#: src/app/main.c:879
+#: src/app/main.c:891
 msgid "Seconds to answer"
 msgstr ""
 
-#: src/app/main.c:880
+#: src/app/main.c:892
 msgid "Time to respond before the screen is locked"
 msgstr ""
 
-#: src/app/main.c:899
+#: src/app/main.c:911
 msgid "Remove the key"
 msgstr ""
 
-#: src/app/main.c:910
+#: src/app/main.c:922
 msgid "Only used as a key"
 msgstr ""
 
-#: src/app/main.c:913
+#: src/app/main.c:925
 msgid ""
 "Eject the stick when it has been checked, so that it can be pulled out at "
 "any time. Applies from the next time it is inserted."
 msgstr ""
 
-#: src/app/main.c:985
+#: src/app/main.c:997
 msgid "Short length"
 msgstr ""
 
-#: src/app/main.c:986
+#: src/app/main.c:998
 msgid "Check bits"
 msgstr ""
 
-#: src/app/main.c:994
+#: src/app/main.c:1006
 msgid "Recognize a PIN by"
 msgstr ""
 
-#: src/app/main.c:997
+#: src/app/main.c:1009
 msgid ""
 "Check bits also work for long PINs, but reveal a little of the PIN. Applies "
 "to new keys."
 msgstr ""
 
-#: src/app/main.c:1004
+#: src/app/main.c:1016
 msgid "Minimum password length"
 msgstr ""
 
-#: src/app/main.c:1006
+#: src/app/main.c:1018
 msgid "A PIN must be shorter than this"
 msgstr ""
 
-#: src/app/main.c:1054
+#: src/app/main.c:1066
 msgid "Memory keys"
 msgstr ""
 
-#: src/app/main.c:1054
-msgid "Memory sticks that you carry with you"
+#: src/app/main.c:1067
+msgid ""
+"Ordinary memory sticks that you carry with you. The screen locks when you "
+"take out the last connected key"
 msgstr ""
 
-#: src/app/main.c:1055
+#: src/app/main.c:1069
 msgid "Add a memory key"
 msgstr ""
 
-#: src/app/main.c:1058
+#: src/app/main.c:1072
 msgid "Security keys"
 msgstr ""
 
-#: src/app/main.c:1058
-msgid "FIDO2 and U2F keys that you carry with you"
+#: src/app/main.c:1073
+msgid ""
+"FIDO2 and U2F keys that you carry with you. Guardian never resets them, or "
+"changes what is stored on them"
 msgstr ""
 
-#: src/app/main.c:1059
+#: src/app/main.c:1075
 msgid "Add a security key"
 msgstr ""
 
-#: src/app/main.c:1119
+#: src/app/main.c:1140
 msgid "Messages"
 msgstr ""
 
-#: src/app/main.c:1121
+#: src/app/main.c:1143
+msgid ""
+"Guardian shows a small joke or a quotation when it asks whether you are "
+"there. Click on it to answer"
+msgstr ""
+
+#: src/app/main.c:1147
 msgid "Show"
 msgstr ""
 
-#: src/app/main.c:1126
+#: src/app/main.c:1152
 msgid "Last message"
 msgstr ""
 
-#: src/app/main.c:1129
+#: src/app/main.c:1155
 msgid ""
 "Show it again if you did not finish reading, and browse the earlier ones"
 msgstr ""
 
-#: src/app/main.c:1139
+#: src/app/main.c:1165
 msgid "Ask Now"
 msgstr ""
 
-#: src/app/main.c:1144
+#: src/app/main.c:1170
 msgid "Test soft locking"
 msgstr ""
 
-#: src/app/main.c:1147
+#: src/app/main.c:1173
 msgid ""
 "The question is shown by guardian-agent. The screen is locked if you do not "
 "respond."
 msgstr ""
 
-#: src/app/main.c:1165
+#: src/app/main.c:1191
 msgid "Protects this machine when you leave it."
 msgstr ""
 
 #. TRANSLATORS: Your name, and optionally your address. One per line.
-#: src/app/main.c:1171
+#: src/app/main.c:1197
 msgid "translator-credits"
 msgstr ""
 
-#: src/app/main.c:1182
+#: src/app/main.c:1208
 #, c-format
 msgid "Guardian version %s"
 msgstr ""
 
-#: src/app/main.c:1185
+#: src/app/main.c:1211
 msgid "Information"
 msgstr ""
 
-#: src/app/main.c:1187
+#: src/app/main.c:1214
+msgid ""
+"How Guardian protects this computer when you leave it, and what it cannot "
+"protect against"
+msgstr ""
+
+#: src/app/main.c:1218
 msgid "About Guardian"
 msgstr ""
 
-#: src/app/main.c:1212
+#: src/app/main.c:1244 src/app/main.c:1251
 msgid "Defaults"
 msgstr ""
 
-#: src/app/main.c:1217
+#: src/app/main.c:1247
+msgid ""
+"Fills in the default times for the screen lock, for you to save. Keys and "
+"the recovery code are kept"
+msgstr ""
+
+#: src/app/main.c:1256
 msgid "Restore the screen lock to defaults"
 msgstr ""
 
-#: src/app/main.c:1219
-msgid "Keys and the recovery code are kept"
-msgstr ""
-
-#: src/app/main.c:1240
+#: src/app/main.c:1275
 msgid "The settings have been changed and must be saved."
 msgstr ""
 
-#: src/app/main.c:1241
+#: src/app/main.c:1276
 msgid "_Save"
 msgstr ""
 
-#: src/app/main.c:1289
+#: src/app/main.c:1327
 msgid "Show controls for testing"
 msgstr ""
 
-#: src/app/recovery.c:25 src/ctl/main.c:186
+#: src/app/recovery.c:26 src/ctl/main.c:186
 msgid "There is no recovery code."
 msgstr ""
 
-#: src/app/recovery.c:29
+#: src/app/recovery.c:30
 #, c-format
 msgid "Valid. Created %s"
 msgstr ""
 
-#: src/app/recovery.c:66
+#: src/app/recovery.c:67
 msgid "The new recovery code is valid."
 msgstr ""
 
-#: src/app/recovery.c:67
+#: src/app/recovery.c:68
 msgid "The new code is not valid. Make another one."
 msgstr ""
 
-#: src/app/recovery.c:105
+#: src/app/recovery.c:106
 msgid "New Recovery Code"
 msgstr ""
 
-#: src/app/recovery.c:106
+#: src/app/recovery.c:107
 msgid ""
 "Write down the code, or copy it to a safe place away from this machine. It "
 "is only shown now."
 msgstr ""
 
-#: src/app/recovery.c:114
+#: src/app/recovery.c:115
 msgid "Copy the code"
 msgstr ""
 
-#: src/app/recovery.c:122
+#: src/app/recovery.c:123
 msgid "I Have Stored It"
 msgstr ""
 
-#: src/app/recovery.c:147
+#: src/app/recovery.c:148
 msgid "Could not make a new recovery code."
 msgstr ""
 
-#: src/app/recovery.c:169 src/app/recovery.c:175
+#: src/app/recovery.c:170 src/app/recovery.c:177
 msgid "Recovery code"
 msgstr ""
 
-#: src/app/recovery.c:172
+#: src/app/recovery.c:173
 msgid ""
 "For when your keys are lost. It cannot be used yet, since Guardian does not "
-"handle the login."
+"handle the login"
 msgstr ""
 
-#: src/app/recovery.c:176
+#: src/app/recovery.c:178
 msgid "Make a new code"
 msgstr ""
 

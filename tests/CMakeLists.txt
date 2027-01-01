@@ -49,6 +49,13 @@ target_compile_definitions(test_pin PRIVATE _GNU_SOURCE)
 target_link_libraries(test_pin PRIVATE guardian_settings guardian_hardening)
 add_test(NAME pin COMMAND test_pin)
 
+add_test(NAME help-pages COMMAND sh
+  "${CMAKE_CURRENT_SOURCE_DIR}/test_help_pages.sh" $<TARGET_FILE:help-pages>)
+add_executable(test_help_file test_help_file.c)
+target_compile_definitions(test_help_file PRIVATE _GNU_SOURCE)
+target_link_libraries(test_help_file PRIVATE guardian_help guardian_hardening)
+add_test(NAME help-file COMMAND test_help_file)
+
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
 foreach(name IN ITEMS service switch)
   add_test(NAME ${name}-run COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
