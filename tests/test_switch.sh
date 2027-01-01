@@ -55,3 +55,20 @@ expect status "A key is connected."
 mv "$usb/last" "$away/last"
 expect_locks 4
 refused camera maybe
+
+# Taking the key out and inserting it again is an answer to the question, since
+# somebody has to be there to do it.
+mv "$away/last" "$usb/last"
+expect status "A key is connected."
+$ctl set hard-lock-seconds 10
+$ctl set answer-seconds 5
+$ctl ask
+expect status "asked for a response"
+mv "$usb/last" "$away/last"
+expect status "about to be locked"
+expect status "asked for a response"
+mv "$away/last" "$usb/last"
+expect status "A key is connected."
+lacks status "asked for a response"
+sleep 5
+[ "$(locks)" = 4 ] || fail "locked although the key was inserted"

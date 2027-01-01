@@ -30,6 +30,7 @@ struct guardian_monitor {
     struct guardian_switch change;
     bool unsaved; /* A switch has changed in the settings. */
     unsigned lock_attempts_left;
+    bool key_inserted; /* Since the last poll. */
     bool lock_failed; /* The last lock was never confirmed. */
 };
 

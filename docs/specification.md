@@ -109,7 +109,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 |---|---|---|
 | **Entered by** | Key + PIN or PUK, with an enrolled face | PUK without a usable camera, or key + PIN when no camera is set up or the user has disabled it |
 | **Session is held open by** | The user's face **or** the inserted key | Keyboard activity (enabled by default) and, if the user enables it, mouse activity (see section 2.9) |
-| **Liveness test is passed by** | Gaze shift / liveness of the enrolled user | Click on the notice |
+| **Liveness test is passed by** | Gaze shift / liveness of the enrolled user | Click on the notice, or inserting a registered key |
 
 ### 2.4 Presence rules in face mode
 * **Face present, key removed:** The session stays open. The user may need the key for other purposes.
@@ -226,10 +226,10 @@ When the face is being tracked but appears static/passive beyond a defined thres
    * If the extension is not running, the message is shown as a notification in the message center. It then always appears at the same place, and a click is the only possible response.
    * The extension only shows what it is told to over D-Bus, and reports whether the message was clicked, expired or was cancelled. The service holds the deadline, and locks even if the extension fails.
    * *Face mode:* If the system detects an involuntary gaze shift (a saccade towards the message), a micro-expression/smile (e.g. AU6/AU12) or another natural response, and it is tied in time to the message (section 2.10), the message quietly fades out and the timer is reset.
-   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. Typing does not dismiss it (section 2.9). A jiggler only sends input and cannot see the screen, so it does not know where the message is. This does not hold in the message center, where a jiggler that clicks blindly at the right place could dismiss the message (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
+   * *Camera-less mode:* The user dismisses the notice by clicking it, or by taking the key out and inserting it again. Both confirm user presence: somebody is there, and is alive. Neither is user verification, since it does not show who it is. A user who leaves the machine with the key inserted has made a mistake that this check cannot correct. Once the session is open, only other methods can verify the user again, such as the face, the way of typing, or a security key with a fingerprint reader. This also applies when mouse activity is disabled as an activity source. Typing does not dismiss it (section 2.9). A jiggler only sends input and cannot see the screen, so it does not know where the message is. This does not hold in the message center, where a jiggler that clicks blindly at the right place could dismiss the message (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
 2. **Time to answer:**
    * When 20 % of the time has passed, a ring appears in the message. It empties in one round, and then the machine locks. The message center has no ring, since updating a notification makes it flicker.
-   * The user has the time to answer (default 45 seconds in all) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice in camera-less mode) before the machine locks.
+   * The user has the time to answer (default 45 seconds in all) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice or an inserted key in camera-less mode) before the machine locks.
 
 ---
 
@@ -345,12 +345,12 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Inactivity > no_camera_warn_threshold)              --> [NO_CAMERA_NOTICE]
 
 [NO_CAMERA_KEY_OUT] (presence_grace_time, default 7s; not stopped by input)
-  |-- (Key inserted and verified)                          --> [ACTIVE_NO_CAMERA] (inactivity timer not reset)
+  |-- (Key inserted and verified)                          --> [ACTIVE_NO_CAMERA] (reset inactivity timer)
   |-- (presence_grace_time expired)                        --> [LOCKED]
 
 [NO_CAMERA_NOTICE] (Humorous notice; time to answer, default 45s)
-  |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT]
-  |-- (Click on notice, or typing score reached)           --> [ACTIVE_NO_CAMERA]
+  |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT] (time to answer keeps running)
+  |-- (Click on notice, or key inserted and verified)      --> [ACTIVE_NO_CAMERA] (reset inactivity timer)
   |-- (Timer expired)                                      --> [LOCKED]
 ```
 

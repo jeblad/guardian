@@ -40,7 +40,7 @@ digraph guardian {
         qlock [label="to LOCKING", shape=plaintext, style=""];
         quiet -> asked [label="Ask Now"];
         quiet -> asked [label="no activity for 5 min", style=dashed, color="#c01c28", fontcolor="#c01c28"];
-        asked -> quiet [label="clicked"];
+        asked -> quiet [label="clicked, or\na key inserted"];
         asked -> qlock [label="time is up"];
     }
     subgraph cluster_switch {

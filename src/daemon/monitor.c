@@ -106,6 +106,16 @@ static bool set_connected(const struct guardian_keys *keys,
     return true;
 }
 
+static bool note_connected(struct guardian_monitor *monitor,
+                           const struct guardian_keys *keys,
+                           struct guardian_key *key, bool connected)
+{
+    const bool changed = set_connected(keys, key, connected);
+
+    monitor->key_inserted = monitor->key_inserted || (changed && connected);
+    return changed;
+}
+
 /* Ejects the stick once each time it is inserted. If the user mounts it again
  * to get at the files, it is left alone. */
 static void eject(const struct guardian_monitor *monitor,
@@ -140,8 +150,8 @@ static bool update_memory_keys(struct guardian_monitor *monitor)
         if (new_volumes) {
             key->refused = false;
         }
-        changed = set_connected(&monitor->memory_keys, key,
-                                find_key(monitor, key)) || changed;
+        changed = note_connected(monitor, &monitor->memory_keys, key,
+                                 find_key(monitor, key)) || changed;
         if (!key->connected) {
             key->held = false;
             key->ejects_left = 0;
@@ -160,8 +170,8 @@ static bool update_security_keys(struct guardian_monitor *monitor)
 
     for (guint i = 0; i < keys->len; i++) {
         struct guardian_key *key = g_ptr_array_index(keys, i);
-        changed = set_connected(
-            &monitor->security_keys, key,
+        changed = note_connected(
+            monitor, &monitor->security_keys, key,
             guardian_security_is_connected(&monitor->devices, key->id))
             || changed;
     }
@@ -349,6 +359,12 @@ bool guardian_monitor_poll(struct guardian_monitor *monitor)
     const bool memory_changed = update_memory_keys(monitor);
     const bool changed = update_security_keys(monitor) || memory_changed;
 
+    /* Somebody has to be there to insert a key, just as to click on the
+     * question. Neither of them tells who it is. */
+    if (monitor->key_inserted) {
+        monitor->key_inserted = false;
+        (void)guardian_monitor_answer(monitor);
+    }
     apply_switches(monitor);
     if (guardian_switch_must_lock(&monitor->change, now_ms())) {
         begin_lock(monitor);
