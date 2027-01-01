@@ -122,8 +122,8 @@
 <title>locked&#45;&gt;waiting</title>
 <path fill="none" stroke="#c64600" d="M323.14,-183.03C358.83,-243.28 450.68,-401.8 465,-460.6 480.6,-524.65 429.89,-587.84 388.2,-627.22"/>
 <polygon fill="#c64600" stroke="#c64600" points="385.84,-624.64 380.86,-633.99 390.58,-629.79 385.84,-624.64"/>
-<text xml:space="preserve" text-anchor="middle" x="500.59" y="-414.17" font-family="sans-serif" font-size="10.50" fill="#c64600">unlocked with the</text>
-<text xml:space="preserve" text-anchor="middle" x="500.59" y="-399.17" font-family="sans-serif" font-size="10.50" fill="#c64600">password, no key</text>
+<text xml:space="preserve" text-anchor="middle" x="520.84" y="-414.17" font-family="sans-serif" font-size="10.50" fill="#c64600">unlocked without a key</text>
+<text xml:space="preserve" text-anchor="middle" x="520.84" y="-399.17" font-family="sans-serif" font-size="10.50" fill="#c64600">(password now, PUK later)</text>
 </g>
 <!-- locked&#45;&gt;protected -->
 <g id="edge8" class="edge">

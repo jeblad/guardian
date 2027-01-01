@@ -29,6 +29,7 @@ A session can only be started or unlocked with one of the following strong facto
 * **Security key without a PIN:** The key and a touch (user presence) + the password of the user's account.
 * **Memory key:** An enrolled USB memory stick (section 2.2) + the password of the user's account.
 * **Account password:** It is checked by the system (PAM). Guardian never stores the password or a hash of it, so a changed password takes effect at once. It is never sufficient without a key.
+  * **For now:** The PUK is not part of the login yet, and the account password stands in for it. Unlocking with the password and no key therefore corresponds to a PUK login.
 * **Fallback:** PUK code, called *recovery code* in the user interface (25 characters with 125 bits of entropy, stored using a memory-hard KDF such as Argon2id, and protected by strict rate limiting).
   * It is made by the service and shown once. A new code becomes valid when the user confirms that it is stored, and the old one is valid until then.
 

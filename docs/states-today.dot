@@ -29,7 +29,7 @@ digraph guardian {
         locking -> locked [label="confirmed"];
         locking -> waiting [label="never confirmed: gives up,\nand tells the user why", color="#c64600", fontcolor="#c64600"];
         locked -> protected [label="unlocked,\nkey in"];
-        locked -> waiting [label="unlocked with the\npassword, no key", color="#c64600", fontcolor="#c64600"];
+        locked -> waiting [label="unlocked without a key\n(password now, PUK later)", color="#c64600", fontcolor="#c64600"];
         stopped -> locked [label="once, by systemd"];
         locked -> suspended [label="no login in time", style=dashed, color="#c01c28", fontcolor="#c01c28"];
     }

@@ -12,6 +12,7 @@
 ## Limits while the project is experimental
 
 - On a real machine, Guardian only locks the screen. No changes to login or PAM, no logout, no suspend, no discarding of keys, no USB blocking.
+- **The account password must always unlock the machine, exactly as it does without Guardian.** It stands in for the recovery code (PUK) while this is being built. Nothing may refuse, delay or reinterpret it, also when Guardian has failed, since John could otherwise be locked out. Only John decides when this ends.
 - Try anything beyond that in a virtual machine (GNOME Boxes) first. John decides when it is stable enough to move out of it.
 - Use `guardiand --session-bus --dry-run` when testing, so that the screen is not locked by surprise. Install the system service only in a virtual machine.
 
