@@ -13,7 +13,7 @@
 ## 1. General Principles
 
 1. **Low friction, high security:** The user shall remain logged in during low keyboard/mouse activity (e.g. reading) as long as physical presence is confirmed, while the machine locks quickly when the user leaves.
-2. **Separation of authentication and presence:** Strong authentication (key + PIN or password, or a long PUK) is used to open the session. Presence (the user's face or the inserted key) and, in camera-less mode, input activity only keep an open session open. They never unlock the machine.
+2. **Separation of authentication and presence:** Strong authentication (key + PIN or password, or a long PUK) is used to open the session. Presence (the user's face or the inserted key) and, in camera-less mode, input activity only keep an open session open. They never unlock the machine. Section 2 explains the difference.
 3. **Fail-closed:** In the event of a crash, process tampering, a missing camera or a security rule violation, the system shall always fail to a locked state.
 4. **Privacy (ephemeral biometrics):** The face reference (embedding) is created only at login, stored exclusively in volatile memory (RAM), and deleted immediately on every transition to the locked state and on logout. Methods that must learn over a long time, such as recognizing the user by typing (section 2.10), need a stored model. Such a model is biometric data: it is only created when the user turns the method on, it is encrypted, and what was typed cannot be recreated from it.
 5. **Low resource usage:** Continuous monitoring shall use lightweight tracking (bounding box / landmarks / eye movement). Heavier operations (face recognition and liveness checks) run only in response to events.
@@ -22,6 +22,20 @@
 ---
 
 ## 2. Login, Presence and Locking
+
+The rest of this document builds on the difference between knowing *who* the user is and knowing that *somebody* is there:
+
+* **User verification** tells who it is. It is required to open the machine, and comes from one of these:
+  * a security key and its PIN
+  * a memory key, or a security key without a PIN, and the password of the account
+  * the PUK
+  * the face and a PIN (not designed yet, see section 8)
+* **User presence** and **liveness** are in practice much the same: somebody is there, and is alive. Examples are a touch on the security key, a key that is inserted, and a click on the notice. They keep an earlier verification alive, but can never replace it.
+* **The user must be verified again** when the verification is lost. There are two ways to lose it, and the machine locks in both:
+  * **User away:** There is no longer any sign of presence, or the key has been removed.
+  * **User unknown:** Somebody is there, but it may be someone else. A method such as recognizing the user by typing (section 2.10), or the face of another person, can cause this. A sign of presence cannot prevent it, since anyone can give one.
+
+In practice, users take the key with them when they leave. When they come back, they insert it and enter the PIN, which verifies them. From then on, signs of presence are enough, until they leave again.
 
 ### 2.1 Login and unlocking
 A session can only be started or unlocked with one of the following strong factors:
@@ -195,7 +209,7 @@ Status: concept, nothing is implemented. The discussion behind it is summarized 
 * **Movement must be tied to an event:** Blinking and small head movements can come from a recording. An intruder could roll a transparent screen in front of the camera while the user sits there, and then remove the user. Movement by itself can therefore only slow the fading down, and only up to a maximum time. Only a reaction to something a recording cannot predict restores the belief, such as a gaze shift towards a message that appears at a random time and place. The reaction must come within the time a human needs, neither too early nor too late.
 * **Connected keys:** A machine without activity reaches a time limit even if a key is connected. This can be implemented by letting the opinion from the key fade while there is no activity. Whether a key should fade in any other way is not decided.
 * **Too much uncertainty:** The humorous notice (section 3.2) is shown as a last check, and the machine locks if the response is not as expected.
-* **Too much disbelief:** The machine locks without a notice, since anyone can click on it. The user logs in again as usual.
+* **Too much disbelief:** The user is *unknown* (section 2). The machine locks without a notice, since anyone can click on it, and the user must be verified again.
 * **Movement towards the notice:** A real user hesitates and corrects the movement before clicking. A pointer that moves without this is probably automated. This shows that there is a human, not which one.
 
 **Sensitive data**
@@ -372,6 +386,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
    * **PUK without the service:** When the service has stopped, the session is unlocked with the PUK (section 2.5). The login must then check it, and limit the attempts, by itself. How is this done? A user without a valid PUK would be locked out, so should Guardian require one before it takes part in the login?
+   * **Face and PIN:** Verifying the user by the face requires a stored reference to compare it with. Today the reference is only made at login and kept in RAM (section 1, and "Face identity" in section 2.1). Is a stored reference acceptable, and how is it protected? Which PIN is used, and who checks it and limits the attempts, when there is no security key to do it?
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
 9. **Turning Guardian off with several sessions:** When several users are logged in, or the login screen is open in the background, which session has to be unlocked?
 10. **Message center:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
