@@ -36,7 +36,8 @@
 
 struct app;
 
-/* A list of keys of one kind, or of cameras, with a plus sign and an editor. */
+/* A list of keys of one kind, or of other devices, with a plus sign and an
+ * editor. */
 struct key_group {
     struct app *app;
     const char *kind;     /* As in the lists from the service. */
@@ -59,7 +60,7 @@ struct key_group {
     bool only_key;
 };
 
-enum { MEMORY_KEYS, SECURITY_KEYS, CAMERAS, KEY_GROUPS };
+enum { MEMORY_KEYS, SECURITY_KEYS, CAMERAS, INPUTS, KEY_GROUPS };
 
 struct app {
     GDBusProxy *service;
@@ -74,6 +75,7 @@ struct app {
     bool loaded;
     GVariant *keys;
     GVariant *cameras;
+    GVariant *inputs;
     GVariant *devices;
 
     struct key_group groups[KEY_GROUPS];
@@ -149,11 +151,13 @@ static bool is_compatible(const struct app *app)
     GVariant *enabled = service_value(app, "Enabled", "b");
     GVariant *keys = service_value(app, "Keys", GUARDIAN_KEYS_TYPE);
     GVariant *cameras = service_value(app, "Cameras", GUARDIAN_CAMERAS_TYPE);
+    GVariant *inputs = service_value(app, "Inputs", GUARDIAN_INPUTS_TYPE);
     const bool compatible = length != NULL && question != NULL
-        && enabled != NULL && keys != NULL && cameras != NULL;
+        && enabled != NULL && keys != NULL && cameras != NULL && inputs != NULL;
 
     g_clear_pointer(&keys, g_variant_unref);
     g_clear_pointer(&cameras, g_variant_unref);
+    g_clear_pointer(&inputs, g_variant_unref);
     g_clear_pointer(&length, g_variant_unref);
     g_clear_pointer(&question, g_variant_unref);
     g_clear_pointer(&enabled, g_variant_unref);
@@ -163,6 +167,11 @@ static bool is_compatible(const struct app *app)
 static bool is_for_cameras(const struct key_group *group)
 {
     return group == &group->app->groups[CAMERAS];
+}
+
+static bool is_for_inputs(const struct key_group *group)
+{
+    return group == &group->app->groups[INPUTS];
 }
 
 static guint32 chosen_seconds(const struct app *app)
@@ -353,6 +362,7 @@ static void open_editor(struct key_group *group, const char *id,
     adw_preferences_row_set_title(
         ADW_PREFERENCES_ROW(group->editor),
         is_for_cameras(group) ? _("Name of the camera")
+            : is_for_inputs(group) ? _("Name of the device")
             : id != NULL ? _("Name of the key") : _("Name of the new key"));
     gtk_editable_set_text(GTK_EDITABLE(group->editor), name);
     show_use(group);
@@ -449,6 +459,37 @@ static void show_cameras(struct key_group *group)
         char *state = connected && is_closed(group->app, path)
             ? g_strdup_printf("%s · %s", _("Connected"), _("Closed"))
             : g_strdup(connected ? _("Connected") : _("Not connected"));
+        gtk_list_box_insert(group->list,
+                            key_row(group, id, name, detail, state),
+                            position++);
+        g_free(state);
+        edited_exists = edited_exists || g_strcmp0(id, group->edited_id) == 0;
+    }
+    if (group->edited_id != NULL && !edited_exists) {
+        close_editor(group);
+    }
+}
+
+static void show_inputs(struct key_group *group)
+{
+    GVariantIter iterator;
+    const char *id = NULL, *name = NULL, *detail = NULL;
+    gboolean connected = FALSE, keyboard = FALSE, mouse = FALSE;
+    bool edited_exists = false;
+    int position = 0;
+
+    clear_rows(group);
+    if (group->app->inputs == NULL) {
+        return;
+    }
+    g_variant_iter_init(&iterator, group->app->inputs);
+    while (g_variant_iter_next(&iterator, "(&s&s&sbbb)", &id, &name, &detail,
+                               &connected, &keyboard, &mouse)) {
+        char *state = g_strdup_printf(
+            "%s · %s",
+            keyboard && mouse ? _("Keyboard and mouse")
+                : keyboard ? _("Keyboard") : _("Mouse"),
+            connected ? _("Connected") : _("Not connected"));
         gtk_list_box_insert(group->list,
                             key_row(group, id, name, detail, state),
                             position++);
@@ -603,6 +644,8 @@ static void refresh(struct app *app)
         keep_value(&app->keys, service_value(app, "Keys", GUARDIAN_KEYS_TYPE));
     const bool new_cameras = keep_value(
         &app->cameras, service_value(app, "Cameras", GUARDIAN_CAMERAS_TYPE));
+    const bool new_inputs = keep_value(
+        &app->inputs, service_value(app, "Inputs", GUARDIAN_INPUTS_TYPE));
     const bool new_devices = keep_value(
         &app->devices, service_value(app, "Devices", GUARDIAN_DEVICES_TYPE));
     for (int i = 0; i < KEY_GROUPS; i++) {
@@ -611,6 +654,10 @@ static void refresh(struct app *app)
         if (is_for_cameras(group)) {
             if (new_cameras) {
                 show_cameras(group);
+            }
+        } else if (is_for_inputs(group)) {
+            if (new_inputs) {
+                show_inputs(group);
             }
         } else if (new_keys) {
             show_keys(group);
@@ -881,11 +928,12 @@ static gboolean on_editor_key(GtkEventControllerKey *controller, guint key,
     return GDK_EVENT_STOP;
 }
 
-/* A camera already has a name that is good enough, so it is added at once. */
+/* What is not a key already has a name that is good enough, so it is added at
+ * once. */
 static void add_device(struct key_group *group, const char *path,
                        const char *name)
 {
-    if (is_for_cameras(group)) {
+    if (is_for_cameras(group) || is_for_inputs(group)) {
         call_service(group->app, "AddKey",
                      g_variant_new("(sss)", path, name, ""));
     } else {
@@ -1079,6 +1127,8 @@ static void build_editor(struct key_group *group)
     group->trash = gtk_button_new_from_icon_name("user-trash-symbolic");
     gtk_widget_set_tooltip_text(group->trash, is_for_cameras(group)
                                     ? _("Remove the camera")
+                                    : is_for_inputs(group)
+                                    ? _("Remove the device")
                                     : _("Remove the key"));
     gtk_widget_set_valign(group->trash, GTK_ALIGN_CENTER);
     gtk_widget_add_css_class(group->trash, "flat");
@@ -1252,6 +1302,12 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
           "right way up"),
         _("Add a camera")
     };
+    const struct key_texts inputs = {
+        _("Keyboards and mice"),
+        _("The only ones that will count as a sign that you are there. None does "
+          "yet, and those that are not listed still work as usual"),
+        _("Add a keyboard or mouse")
+    };
 
     app->groups[MEMORY_KEYS] = (struct key_group){
         .app = app, .kind = GUARDIAN_KIND_MEMORY
@@ -1262,9 +1318,14 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
     app->groups[CAMERAS] = (struct key_group){
         .app = app, .kind = GUARDIAN_KIND_CAMERA
     };
+    app->groups[INPUTS] = (struct key_group){
+        .app = app, .kind = GUARDIAN_KIND_INPUT
+    };
     add_group(page, build_keys_group(&app->groups[CAMERAS], &cameras));
-    add_group(page, build_keys_group(&app->groups[MEMORY_KEYS], &memory));
+    /* build_window() places this one further down. */
+    build_keys_group(&app->groups[INPUTS], &inputs);
     add_group(page, build_keys_group(&app->groups[SECURITY_KEYS], &security));
+    add_group(page, build_keys_group(&app->groups[MEMORY_KEYS], &memory));
     guardian_help_add_link(
         ADW_PREFERENCES_GROUP(app->groups[MEMORY_KEYS].group), "Memory-Keys");
     guardian_help_add_link(
@@ -1272,6 +1333,8 @@ static void add_key_groups(struct app *app, AdwPreferencesPage *page)
         "Security-Keys");
     guardian_help_add_link(ADW_PREFERENCES_GROUP(app->groups[CAMERAS].group),
                            "Cameras");
+    guardian_help_add_link(ADW_PREFERENCES_GROUP(app->groups[INPUTS].group),
+                           "Keyboards-and-Mice");
     add_pin_settings(
         app, ADW_PREFERENCES_GROUP(app->groups[SECURITY_KEYS].group));
 }
@@ -1462,6 +1525,8 @@ static void build_window(struct app *app, GtkApplication *application)
     add_group(groups, build_status(app));
     add_key_groups(app, groups);
     add_group(groups, guardian_recovery_build(&app->recovery, app->toasts));
+    /* The least reliable signs of life come after everything else. */
+    add_group(groups, app->groups[INPUTS].group);
     add_group(groups, build_lock_group(app));
     add_group(groups, build_messages_group(app));
     add_group(groups, build_information_group(app));

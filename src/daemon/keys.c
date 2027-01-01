@@ -216,7 +216,7 @@ static bool load_kind(enum guardian_key_kind kind, GKeyFile *file,
         return true;
     case GUARDIAN_SECURITY_KEY:
         return load_credential(file, key);
-    case GUARDIAN_CAMERA:
+    case GUARDIAN_PERIPHERAL:
         return load_device_id(file, key);
     }
     return false;
@@ -344,7 +344,7 @@ bool guardian_keys_save(const struct guardian_keys *keys,
     g_key_file_set_int64(file, GROUP, "last-used", key->last_used);
     if (keys->kind == GUARDIAN_SECURITY_KEY) {
         save_credential(file, key);
-    } else if (keys->kind == GUARDIAN_CAMERA) {
+    } else if (keys->kind == GUARDIAN_PERIPHERAL) {
         g_key_file_set_string(file, GROUP, "device-id", key->device_id);
     } else {
         g_key_file_set_boolean(file, GROUP, "only-key", key->only_key);

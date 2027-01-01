@@ -74,7 +74,7 @@ target_link_libraries(fake_idle_monitor
   PRIVATE guardian_hardening PkgConfig::GIO)
 
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
-foreach(name IN ITEMS service cameras switch stopped lock_failed idle)
+foreach(name IN ITEMS service cameras inputs switch stopped lock_failed idle)
   add_test(NAME ${name}-run COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
     sh "${CMAKE_CURRENT_SOURCE_DIR}/test_${name}.sh"
     $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl>

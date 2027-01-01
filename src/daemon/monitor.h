@@ -5,8 +5,8 @@
 #define GUARDIAN_DAEMON_MONITOR_H
 
 #include "core/key_watch.h"
-#include "daemon/cameras.h"
 #include "daemon/keys.h"
+#include "daemon/peripherals.h"
 #include "daemon/security.h"
 #include "core/question.h"
 #include "core/switch.h"
@@ -14,6 +14,15 @@
 #include "daemon/volumes.h"
 
 #include <stdbool.h>
+
+/* Devices of one kind: those the user has registered, and no others may be used, and
+ * those that are connected. */
+struct guardian_allowlist {
+    struct guardian_keys allowed;
+    struct guardian_peripherals connected;
+};
+
+enum { GUARDIAN_CAMERAS, GUARDIAN_INPUTS, GUARDIAN_ALLOWLISTS };
 
 /* Follows the keys, and locks the screen when all of them have been gone too
  * long. The session is held open as long as at least one is connected. */
@@ -26,8 +35,7 @@ struct guardian_monitor {
     struct guardian_volumes volumes;
     struct guardian_keys security_keys;
     struct guardian_security_devices devices;
-    struct guardian_keys allowed_cameras; /* Registered by the user. */
-    struct guardian_cameras cameras;      /* Connected. */
+    struct guardian_allowlist lists[GUARDIAN_ALLOWLISTS];
     struct guardian_key_watch watch;
     struct guardian_question question;
     struct guardian_switch change;
@@ -40,12 +48,13 @@ struct guardian_monitor {
 void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings);
 
-/* Finds a key or a camera, and optionally the list it is in. */
+/* Finds a key or a peripheral, and optionally the list it is in. */
 struct guardian_key *guardian_monitor_find_key(struct guardian_monitor *monitor,
                                                const char *id,
                                                struct guardian_keys **list);
 
-/* Forgets a key or a camera. This never locks the screen: it is a deliberate change. */
+/* Forgets a key or a peripheral. This never locks the screen: it is a deliberate
+ * change. */
 bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
                                  const char *id);
 

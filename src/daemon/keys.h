@@ -22,8 +22,9 @@
 enum guardian_key_kind {
     GUARDIAN_MEMORY_KEY,  /* A memory stick with a secret file. */
     GUARDIAN_SECURITY_KEY, /* A FIDO2 device. */
-    /* Not a key, but registered in the same way. It never counts as one. */
-    GUARDIAN_CAMERA
+    /* Not a key but a camera, keyboard or mouse. They are registered in the same
+     * way, and never count as keys. */
+    GUARDIAN_PERIPHERAL
 };
 
 /* A registered key. */
@@ -46,7 +47,7 @@ struct guardian_key {
     bool has_pin_bits;
     struct guardian_pin_bits pin_bits;
 
-    /* Cameras only: recognizes the device. */
+    /* Peripherals only: recognizes the device. */
     char device_id[GUARDIAN_DEVICE_ID_SIZE];
 
     /* Not stored. */

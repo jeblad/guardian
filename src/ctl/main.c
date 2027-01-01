@@ -129,6 +129,25 @@ static void show_cameras(GVariant *values)
     g_variant_iter_free(cameras);
 }
 
+static void show_inputs(GVariant *values)
+{
+    GVariantIter *inputs = NULL;
+    const char *id = NULL, *name = NULL, *detail = NULL;
+    gboolean connected = FALSE, keyboard = FALSE, mouse = FALSE;
+
+    if (!g_variant_lookup(values, "Inputs", GUARDIAN_INPUTS_TYPE, &inputs)) {
+        return;
+    }
+    while (g_variant_iter_next(inputs, "(&s&s&sbbb)", &id, &name, &detail,
+                               &connected, &keyboard, &mouse)) {
+        g_print("  %s  %s  %s  %s  %s\n", id, name, detail,
+                keyboard && mouse ? _("Keyboard and mouse")
+                    : keyboard ? _("Keyboard") : _("Mouse"),
+                connected ? _("Connected") : _("Not connected"));
+    }
+    g_variant_iter_free(inputs);
+}
+
 static int show_status(GDBusConnection *bus)
 {
     gboolean present = FALSE, armed = FALSE, dry_run = FALSE;
@@ -211,6 +230,8 @@ static int show_status(GDBusConnection *bus)
     show_keys(values, GUARDIAN_KIND_SECURITY);
     g_print("%s\n", _("Cameras that may be used:"));
     show_cameras(values);
+    g_print("%s\n", _("Keyboards and mice that may be used. None is used yet:"));
+    show_inputs(values);
     g_variant_unref(values);
     return EXIT_SUCCESS;
 }

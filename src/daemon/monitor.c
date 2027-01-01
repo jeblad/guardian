@@ -178,17 +178,16 @@ static bool update_security_keys(struct guardian_monitor *monitor)
     return changed;
 }
 
-/* Cameras are not keys, so this never counts as an inserted key. */
-static bool update_cameras(struct guardian_monitor *monitor)
+/* Peripherals are not keys, so this never counts as an inserted key. */
+static bool update_allowlist(struct guardian_allowlist *list)
 {
-    const GPtrArray *allowed = monitor->allowed_cameras.list;
-    bool changed = guardian_cameras_update(&monitor->cameras);
+    bool changed = guardian_peripherals_update(&list->connected);
 
-    for (guint i = 0; i < allowed->len; i++) {
-        struct guardian_key *camera = g_ptr_array_index(allowed, i);
+    for (guint i = 0; i < list->allowed.list->len; i++) {
+        struct guardian_key *device = g_ptr_array_index(list->allowed.list, i);
         changed = set_connected(
-            &monitor->allowed_cameras, camera,
-            guardian_cameras_find_device(&monitor->cameras, camera->device_id)
+            &list->allowed, device,
+            guardian_peripherals_find_id(&list->connected, device->device_id)
                 != NULL)
             || changed;
     }
@@ -223,8 +222,8 @@ struct guardian_key *guardian_monitor_find_key(struct guardian_monitor *monitor,
         keys = &monitor->security_keys;
         key = guardian_keys_find(keys, id);
     }
-    if (key == NULL) {
-        keys = &monitor->allowed_cameras;
+    for (int i = 0; key == NULL && i < GUARDIAN_ALLOWLISTS; i++) {
+        keys = &monitor->lists[i].allowed;
         key = guardian_keys_find(keys, id);
     }
     if (list != NULL) {
@@ -294,7 +293,7 @@ bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
     if (!guardian_keys_remove(keys, key)) {
         return false;
     }
-    if (keys == &monitor->allowed_cameras) {
+    if (keys->kind == GUARDIAN_PERIPHERAL) {
         return true;
     }
     guardian_security_forget(&monitor->devices, id);
@@ -394,8 +393,11 @@ bool guardian_monitor_poll(struct guardian_monitor *monitor)
     const enum guardian_switch_stage stage = monitor->change.stage;
     const bool memory_changed = update_memory_keys(monitor);
     const bool security_changed = update_security_keys(monitor);
-    const bool changed =
-        update_cameras(monitor) || security_changed || memory_changed;
+    bool changed = security_changed || memory_changed;
+
+    for (int i = 0; i < GUARDIAN_ALLOWLISTS; i++) {
+        changed = update_allowlist(&monitor->lists[i]) || changed;
+    }
 
     /* Somebody has to be there to insert a key, just as to click on the
      * question. Neither of them tells who it is. */

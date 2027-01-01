@@ -80,7 +80,7 @@ gnome-extensions enable guardian@jeblad.github.io
 
 A copy in `~/.local/share/gnome-shell/extensions` is used instead of this one, and must be removed.
 
-To test without memory sticks, add `--simulate-drives DIRECTORY` to the service. Each directory in it then counts as a memory stick. With `--simulate-security-keys DIRECTORY`, each file counts as a security key with the PIN 1234. With `--simulate-cameras DIRECTORY`, each file counts as a camera, which is recognized by the contents of the file and shows a moving pattern. If the file is executable, the privacy shutter of the camera is closed.
+To test without memory sticks, add `--simulate-drives DIRECTORY` to the service. Each directory in it then counts as a memory stick. With `--simulate-security-keys DIRECTORY`, each file counts as a security key with the PIN 1234. With `--simulate-cameras DIRECTORY`, each file counts as a camera, which is recognized by the contents of the file and shows a moving pattern. If the file is executable, the privacy shutter of the camera is closed. With `--simulate-inputs DIRECTORY`, each file counts as a keyboard or mouse. Its contents must end with `:keyboard`, `:mouse` or `:keyboard+mouse`.
 
 ## Installing the packages
 
