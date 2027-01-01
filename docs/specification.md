@@ -165,7 +165,7 @@ Input can show that something is wrong, but never prove that the user is present
 * **Mouse (disabled by default):** The movements of the connected mouse can be tracked if the user enables it. The system must then try to detect whether the mouse has been cloned or is acting as a jiggler, based on its movement patterns. Suspicious movement does not extend the session.
 
 ### 2.10 Recognizing the user by typing
-Status: concept, nothing is implemented. Section 2.9 asks whether the input looks like language. This section asks whether it looks like *this user*. Everyone has a particular way of typing, and a clear change from it, an **anomaly**, indicates that someone else has taken over. The method is not sufficient by itself. It is one of several measures that together decide whether to lock.
+Status: concept, nothing is implemented. The discussion behind it is summarized in [a separate note](concept-keyboard-check.md). Section 2.9 asks whether the input looks like language. This section asks whether it looks like *this user*. Everyone has a particular way of typing, and a clear change from it, an **anomaly**, indicates that someone else has taken over. The method is not sufficient by itself. It is one of several measures that together decide whether to lock.
 
 **What is measured**
 * **Dwell time:** From key down to key up for one key.

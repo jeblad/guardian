@@ -1,6 +1,7 @@
 # Guardian: project conventions
 
-- The specification is `specification.md`. It is a draft, not authoritative. Question it, and point out gaps instead of filling them silently.
+- The specification is `docs/specification.md`. It is a draft, not authoritative. Question it, and point out gaps instead of filling them silently.
+- Background notes and concepts are also in `docs/`. They record discussions. Where they differ from the specification, the specification applies.
 - Scope: defense of a workstation during physical intrusion. Network attacks are out of scope.
 - C17, CMake and CTest. First target: Ubuntu 26.10 with GNOME.
 - Oldest version to support: Ubuntu 26.04 LTS with GNOME 50. It has not been tested yet, so `shell-version` in `extension/metadata.json` lists only 51 until it has.
