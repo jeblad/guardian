@@ -40,6 +40,21 @@
 - Wipe secrets with `sodium_memzero()` or `explicit_bzero()`. Never log keystrokes, secrets or biometric data.
 - Use established cryptographic libraries, never home-made algorithms.
 
+## Words and help
+
+The settings window has short texts only. Concepts are explained on help pages, opened from "Read more" in a group, in the same window, with Back and Forward in the title bar and no sidebar. Difficult words have a popover with their entry in the glossary. This is planned, not built, and follows gAudit (`github.com/jeblad/gaudit`).
+
+- The pages are the GitHub wiki of the project, which is to be a submodule in `wiki/`. Until then, the drafts there are not committed in this repository.
+- **The reader** is an ordinary user, or the one in the family who looks after the computers. The tone takes them seriously and never talks down. Much of what Guardian does can seem frightening, so a page answers the worry first, and then explains why.
+- **Write for people:** flowing prose that explains how things hang together, not a row of statements. Plain is never vague, and each term means one thing.
+- **A text is read in order.** Every sentence must be true and not misleading with only the text before it as context. A reservation belongs in the sentence it concerns.
+- **Only what works today.** Say so where something is missing. Check every claim against the code, also after the language has been revised by a person or another AI.
+- **What cannot be undone** is said before the step, never after.
+- **The glossary settles the words.** Each entry has a key that is the same in every language (`<!-- term: security-key -->`). Words shared with gAudit mean the same in both.
+- **Short texts in the program:** term links only in the description of a group, never on rows.
+- **American English** in all texts: color, behavior, center, recognize, canceled.
+- **Markdown in the pages:** `##` and `###` headings, paragraphs, lists of at most two levels, tables, code, bold, italics, `[[Label|Page]]`, `[[label|Glossary#key]]` and links with http or https. No `#` heading, block quotes or HTML, except the comments in the glossary.
+
 ## Build and test
 
     cmake --preset default
