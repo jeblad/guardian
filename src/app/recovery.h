@@ -15,6 +15,7 @@ struct guardian_recovery_row {
     char *code;          /* A new code, while it is shown. */
     bool busy;
     AdwActionRow *row;
+    GtkButton *button;
 };
 
 GtkWidget *guardian_recovery_build(struct guardian_recovery_row *recovery,

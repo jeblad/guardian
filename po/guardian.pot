@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 19:51+0100\n"
+"POT-Creation-Date: 2027-01-01 19:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -262,7 +262,7 @@ msgstr ""
 msgid "The value is not valid."
 msgstr ""
 
-#: src/app/main.c:772 src/app/recovery.c:147 src/ctl/main.c:32
+#: src/app/main.c:772 src/app/recovery.c:150 src/ctl/main.c:32
 msgid "The change was not authorized."
 msgstr ""
 
@@ -305,7 +305,7 @@ msgstr ""
 msgid "Register"
 msgstr ""
 
-#: src/app/main.c:931 src/app/recovery.c:122
+#: src/app/main.c:931 src/app/recovery.c:125
 msgid "Cancel"
 msgstr ""
 
@@ -574,48 +574,53 @@ msgstr ""
 msgid "Valid. Created %s"
 msgstr ""
 
-#: src/app/recovery.c:67
+#: src/app/recovery.c:43
+msgid "Create…"
+msgstr ""
+
+#: src/app/recovery.c:43
+msgid "Replace…"
+msgstr ""
+
+#: src/app/recovery.c:69
 msgid "The new recovery code is valid."
 msgstr ""
 
-#: src/app/recovery.c:68
+#: src/app/recovery.c:70
 msgid "The new code is not valid. Make another one."
 msgstr ""
 
-#: src/app/recovery.c:106
+#: src/app/recovery.c:108
 msgid "New Recovery Code"
 msgstr ""
 
-#: src/app/recovery.c:107
+#: src/app/recovery.c:109
 msgid ""
-"Write down the code, or copy it to a safe place away from this machine. It "
-"is only shown now."
+"Write down the code, and keep it away from this computer. If you copy it, "
+"paste it before you close this. It is only shown now. If you cancel, nothing "
+"is changed."
 msgstr ""
 
-#: src/app/recovery.c:115
+#: src/app/recovery.c:118
 msgid "Copy the code"
 msgstr ""
 
-#: src/app/recovery.c:123
+#: src/app/recovery.c:126
 msgid "I Have Stored It"
 msgstr ""
 
-#: src/app/recovery.c:148
+#: src/app/recovery.c:151
 msgid "Could not make a new recovery code."
 msgstr ""
 
-#: src/app/recovery.c:170 src/app/recovery.c:177
+#: src/app/recovery.c:174 src/app/recovery.c:181
 msgid "Recovery code"
 msgstr ""
 
-#: src/app/recovery.c:173
+#: src/app/recovery.c:177
 msgid ""
 "For when your keys are lost. It cannot be used yet, since Guardian does not "
 "handle the login"
-msgstr ""
-
-#: src/app/recovery.c:178
-msgid "Make a new code"
 msgstr ""
 
 #: src/ctl/main.c:34

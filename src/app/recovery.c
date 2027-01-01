@@ -39,6 +39,8 @@ static void show_state(struct guardian_recovery_row *recovery)
     char *text = describe(recovery);
 
     adw_action_row_set_subtitle(recovery->row, text);
+    gtk_button_set_label(recovery->button, recovery->created == 0
+                                               ? _("Create…") : _("Replace…"));
     gtk_widget_set_sensitive(GTK_WIDGET(recovery->row),
                              recovery->service != NULL && !recovery->busy);
     g_free(text);
@@ -104,8 +106,9 @@ static void show_code(struct guardian_recovery_row *recovery)
 {
     AdwDialog *dialog = adw_alert_dialog_new(
         _("New Recovery Code"),
-        _("Write down the code, or copy it to a safe place away from this "
-          "machine. It is only shown now."));
+        _("Write down the code, and keep it away from this computer. If you copy "
+          "it, paste it before you close this. It is only shown now. If you "
+          "cancel, nothing is changed."));
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     GtkWidget *code = gtk_label_new(recovery->code);
     GtkWidget *copy = gtk_button_new_from_icon_name("edit-copy-symbolic");
@@ -162,10 +165,11 @@ GtkWidget *guardian_recovery_build(struct guardian_recovery_row *recovery,
                                    AdwToastOverlay *toasts)
 {
     GtkWidget *group = adw_preferences_group_new();
-    GtkWidget *renew = gtk_button_new_from_icon_name("view-refresh-symbolic");
+    GtkWidget *button = gtk_button_new();
 
     recovery->toasts = toasts;
     recovery->row = ADW_ACTION_ROW(adw_action_row_new());
+    recovery->button = GTK_BUTTON(button);
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group),
                                     _("Recovery code"));
     adw_preferences_group_set_description(
@@ -175,11 +179,9 @@ GtkWidget *guardian_recovery_build(struct guardian_recovery_row *recovery,
     guardian_help_add_link(ADW_PREFERENCES_GROUP(group), "Recovery-Code");
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(recovery->row),
                                   _("Recovery code"));
-    gtk_widget_set_tooltip_text(renew, _("Make a new code"));
-    gtk_widget_set_valign(renew, GTK_ALIGN_CENTER);
-    gtk_widget_add_css_class(renew, "flat");
-    g_signal_connect_swapped(renew, "clicked", G_CALLBACK(on_renew), recovery);
-    adw_action_row_add_suffix(recovery->row, renew);
+    gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
+    g_signal_connect_swapped(button, "clicked", G_CALLBACK(on_renew), recovery);
+    adw_action_row_add_suffix(recovery->row, button);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(group),
                               GTK_WIDGET(recovery->row));
     show_state(recovery);
