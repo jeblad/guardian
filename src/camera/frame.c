@@ -3,6 +3,11 @@
 
 #include "camera/frame.h"
 
+#include <string.h>
+
+/* Black is 16. */
+#define DARK 32U
+
 bool guardian_frame_size_is_valid(struct guardian_frame_size size)
 {
     /* Two pixels share their color. */
@@ -52,13 +57,37 @@ static void put_pixel(uint8_t *rgb, int y, int u, int v)
     rgb[2] = clamp(light + 516 * (u - 128));
 }
 
-bool guardian_frame_to_rgb(const uint8_t *data, size_t length, size_t stride,
-                           struct guardian_frame_size size, uint8_t *rgb)
+static bool has_lines(size_t length, size_t stride,
+                      struct guardian_frame_size size)
 {
     const size_t line = (size_t)size.width * 2;
 
-    if (!guardian_frame_size_is_valid(size) || stride < line || length < line
-        || (length - line) / stride < size.height - 1) {
+    return guardian_frame_size_is_valid(size) && stride >= line
+        && length >= line && (length - line) / stride >= size.height - 1;
+}
+
+bool guardian_frame_is_blank(const uint8_t *data, size_t length, size_t stride,
+                             struct guardian_frame_size size)
+{
+    if (!has_lines(length, stride, size) || data[0] > DARK
+        || data[2] != data[0]) {
+        return false;
+    }
+    for (size_t row = 0; row < size.height; row++) {
+        const uint8_t *in = data + row * stride;
+        for (size_t x = 0; x < size.width; x += 2) {
+            if (memcmp(in + x * 2, data, 4) != 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool guardian_frame_to_rgb(const uint8_t *data, size_t length, size_t stride,
+                           struct guardian_frame_size size, uint8_t *rgb)
+{
+    if (!has_lines(length, stride, size)) {
         return false;
     }
     for (size_t row = 0; row < size.height; row++) {

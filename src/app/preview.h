@@ -24,6 +24,9 @@ struct guardian_preview {
     struct guardian_capture *capture;
     guint source;       /* Waits for pictures. */
     guint retry;
+    bool closed;        /* The privacy shutter, when last seen. */
+    void (*changed)(gpointer data); /* Called when closed has changed. */
+    gpointer data;
 };
 
 GtkWidget *guardian_preview_build(struct guardian_preview *preview,

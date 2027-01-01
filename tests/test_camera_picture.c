@@ -7,7 +7,10 @@
 #include "check.h"
 
 #include <poll.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static void check_sizes(void)
 {
@@ -44,6 +47,27 @@ static void check_conversion(void)
     CHECK(!guardian_frame_to_rgb(data, sizeof data, 0, size, rgb));
 }
 
+static void check_blank(void)
+{
+    const struct guardian_frame_size size = {2, 2};
+    uint8_t data[] = {16, 128, 16, 128, 9, 9, 16, 128, 16, 128};
+
+    CHECK(guardian_frame_is_blank(data, sizeof data, 6, size));
+    CHECK(!guardian_frame_is_blank(data, sizeof data - 1, 6, size));
+    data[8] = 17; /* Noise. */
+    CHECK(!guardian_frame_is_blank(data, sizeof data, 6, size));
+    memset(data, 200, sizeof data); /* Uniform, but not dark. */
+    CHECK(!guardian_frame_is_blank(data, sizeof data, 6, size));
+}
+
+static void next_picture(struct guardian_capture *capture, uint8_t *rgb)
+{
+    struct pollfd wait = {.fd = guardian_capture_fd(capture), .events = POLLIN};
+
+    CHECK(poll(&wait, 1, 2000) == 1);
+    CHECK(guardian_capture_read(capture, rgb) == GUARDIAN_PICTURE_NEW);
+}
+
 static void check_capture(const char *path)
 {
     static uint8_t rgb[GUARDIAN_FRAME_WIDTH * GUARDIAN_FRAME_HEIGHT * 3];
@@ -57,17 +81,33 @@ static void check_capture(const char *path)
     CHECK(capture == NULL);
     CHECK(guardian_capture_open(path, true, &capture) == GUARDIAN_CAPTURE_OPEN);
     CHECK(guardian_capture_read(capture, rgb) == GUARDIAN_PICTURE_NONE);
-    struct pollfd wait = {.fd = guardian_capture_fd(capture), .events = POLLIN};
-    CHECK(poll(&wait, 1, 2000) == 1);
-    CHECK(guardian_capture_read(capture, rgb) == GUARDIAN_PICTURE_NEW);
+    next_picture(capture, rgb);
+    CHECK(!guardian_capture_is_closed(capture));
+    guardian_capture_close(capture);
+
+    /* One black picture is not enough to tell that the shutter is closed. */
+    CHECK(chmod(path, 0700) == 0);
+    CHECK(guardian_capture_open(path, true, &capture) == GUARDIAN_CAPTURE_OPEN);
+    next_picture(capture, rgb);
+    CHECK(!guardian_capture_is_closed(capture));
+    for (int i = 0; i < 4; i++) {
+        next_picture(capture, rgb);
+    }
+    CHECK(guardian_capture_is_closed(capture));
     guardian_capture_close(capture);
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    (void)argc;
+    char path[] = "camera-XXXXXX";
+    const int file = mkstemp(path);
+
+    CHECK(file >= 0);
+    (void)close(file);
     check_sizes();
     check_conversion();
-    check_capture(argv[0]);
+    check_blank();
+    check_capture(path);
+    (void)unlink(path);
     return 0;
 }

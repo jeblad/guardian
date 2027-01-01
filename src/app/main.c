@@ -424,10 +424,17 @@ static void clear_rows(const struct key_group *group)
     }
 }
 
+/* Whether the camera with this video device has its privacy shutter closed. This is
+ * only known for the camera whose picture is shown. */
+static bool is_closed(const struct app *app, const char *path)
+{
+    return app->preview.closed && g_strcmp0(path, app->preview.path) == 0;
+}
+
 static void show_cameras(struct key_group *group)
 {
     GVariantIter iterator;
-    const char *id = NULL, *name = NULL, *detail = NULL;
+    const char *id = NULL, *name = NULL, *detail = NULL, *path = NULL;
     gboolean connected = FALSE;
     bool edited_exists = false;
     int position = 0;
@@ -437,18 +444,27 @@ static void show_cameras(struct key_group *group)
         return;
     }
     g_variant_iter_init(&iterator, group->app->cameras);
-    while (g_variant_iter_next(&iterator, "(&s&s&sbs)", &id, &name, &detail,
-                               &connected, NULL)) {
+    while (g_variant_iter_next(&iterator, "(&s&s&sb&s)", &id, &name, &detail,
+                               &connected, &path)) {
+        char *state = connected && is_closed(group->app, path)
+            ? g_strdup_printf("%s · %s", _("Connected"), _("Closed"))
+            : g_strdup(connected ? _("Connected") : _("Not connected"));
         gtk_list_box_insert(group->list,
-                            key_row(group, id, name, detail,
-                                    connected ? _("Connected")
-                                              : _("Not connected")),
+                            key_row(group, id, name, detail, state),
                             position++);
+        g_free(state);
         edited_exists = edited_exists || g_strcmp0(id, group->edited_id) == 0;
     }
     if (group->edited_id != NULL && !edited_exists) {
         close_editor(group);
     }
+}
+
+static void on_shutter(gpointer data)
+{
+    struct app *app = data;
+
+    show_cameras(&app->groups[CAMERAS]);
 }
 
 /* The camera in use is the first one on the list that is connected. */
@@ -1120,6 +1136,8 @@ static GtkWidget *build_keys_group(struct key_group *group,
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     build_device_menu(group);
     if (is_for_cameras(group)) {
+        group->app->preview.changed = on_shutter;
+        group->app->preview.data = group->app;
         gtk_box_append(GTK_BOX(box),
                        guardian_preview_build(&group->app->preview,
                                               group->app->window));

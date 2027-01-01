@@ -33,4 +33,10 @@ bool guardian_frame_size_is_valid(struct guardian_frame_size size);
 bool guardian_frame_to_rgb(const uint8_t *data, size_t length, size_t stride,
                            struct guardian_frame_size size, uint8_t *rgb);
 
+/* Whether a picture in the format YUYV is dark, and exactly the same all over. A
+ * picture of a dark room has some noise, so this means that a shutter in front of
+ * the lens is closed. Returns false if there are too few data. */
+bool guardian_frame_is_blank(const uint8_t *data, size_t length, size_t stride,
+                             struct guardian_frame_size size);
+
 #endif

@@ -40,6 +40,14 @@ static void stop(struct guardian_preview *preview)
     }
 }
 
+static void note_closed(struct guardian_preview *preview, bool closed)
+{
+    if (preview->closed != closed) {
+        preview->closed = closed;
+        preview->changed(preview->data);
+    }
+}
+
 static gboolean on_retry(gpointer data)
 {
     struct guardian_preview *preview = data;
@@ -53,6 +61,7 @@ static gboolean on_retry(gpointer data)
 static void fail(struct guardian_preview *preview, const char *text)
 {
     stop(preview);
+    note_closed(preview, false);
     gtk_label_set_text(preview->label, text);
     preview->retry = g_timeout_add_seconds(RETRY_SECONDS, on_retry, preview);
 }
@@ -73,8 +82,13 @@ static gboolean on_picture(gint fd, GIOCondition condition, gpointer data)
         GBytes *bytes = g_bytes_new_take(rgb, stride * size.height);
         GdkTexture *texture = gdk_memory_texture_new(
             (int)size.width, (int)size.height, GDK_MEMORY_R8G8B8, bytes, stride);
-        gtk_picture_set_paintable(preview->picture, GDK_PAINTABLE(texture));
-        gtk_label_set_text(preview->label, "");
+        /* The camera stays on, to see when the shutter is opened again. */
+        const bool closed = guardian_capture_is_closed(preview->capture);
+        gtk_picture_set_paintable(preview->picture,
+                                  closed ? NULL : GDK_PAINTABLE(texture));
+        gtk_label_set_text(preview->label,
+                           closed ? _("The privacy shutter is closed.") : "");
+        note_closed(preview, closed);
         g_object_unref(texture);
         g_bytes_unref(bytes);
         return G_SOURCE_CONTINUE;
@@ -227,6 +241,7 @@ void guardian_preview_show(struct guardian_preview *preview, const char *path,
     preview->simulated = simulated;
     if (changed) {
         g_clear_handle_id(&preview->retry, g_source_remove);
+        note_closed(preview, false);
     }
     if (path == NULL || changed) {
         gtk_label_set_text(preview->label, text != NULL ? text : "");

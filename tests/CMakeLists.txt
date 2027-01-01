@@ -29,6 +29,7 @@ target_link_libraries(test_question PRIVATE guardian_core guardian_hardening)
 add_test(NAME question COMMAND test_question)
 
 add_executable(test_camera_picture test_camera_picture.c)
+target_compile_definitions(test_camera_picture PRIVATE _GNU_SOURCE)
 target_link_libraries(test_camera_picture PRIVATE guardian_camera guardian_hardening)
 add_test(NAME camera-picture COMMAND test_camera_picture)
 

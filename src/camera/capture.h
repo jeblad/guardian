@@ -26,7 +26,7 @@ enum guardian_capture_picture {
 };
 
 /* May take a second. If simulated is set, the path is an ordinary file, and the
- * pictures are a pattern that moves. Otherwise, it must be a video device. */
+ * pictures are a pattern that moves. The shutter is closed if it is executable. Otherwise, it must be a video device. */
 enum guardian_capture_result
 guardian_capture_open(const char *path, bool simulated,
                       struct guardian_capture **capture);
@@ -40,5 +40,9 @@ guardian_capture_size(const struct guardian_capture *capture);
 /* The result must have room for 3 * width * height bytes. */
 enum guardian_capture_picture
 guardian_capture_read(struct guardian_capture *capture, uint8_t *rgb);
+
+/* Whether the privacy shutter was closed in the last pictures. Some cameras tell,
+ * and others send pictures that are completely black. */
+bool guardian_capture_is_closed(const struct guardian_capture *capture);
 
 #endif

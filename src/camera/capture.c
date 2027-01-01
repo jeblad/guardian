@@ -20,13 +20,18 @@
 /* A limit for how many sizes and speeds a camera can list. */
 #define MAX_CHOICES 256U
 #define VIDEO_MAJOR 81U
+/* A camera may send some black pictures when it starts. */
+#define BLANK_PICTURES 5U
 
 struct guardian_capture {
     int fd;
     bool simulated;
     unsigned step; /* Simulated only. */
+    bool closed;   /* Simulated only. */
     struct guardian_frame_size size;
     size_t stride;
+    bool has_shutter; /* The camera can tell whether it is closed. */
+    unsigned blank;   /* The number of black pictures in a row. */
     unsigned count;
     struct {
         void *data;
@@ -175,6 +180,15 @@ static bool map_buffers(struct guardian_capture *capture)
     return capture->count > 0;
 }
 
+static bool is_shutter_closed(const struct guardian_capture *capture,
+                              bool *known)
+{
+    struct v4l2_control shutter = {.id = V4L2_CID_PRIVACY};
+
+    *known = control(capture->fd, VIDIOC_G_CTRL, &shutter) == 0;
+    return *known && shutter.value != 0;
+}
+
 static bool start_camera(struct guardian_capture *capture)
 {
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
@@ -183,6 +197,7 @@ static bool start_camera(struct guardian_capture *capture)
         return false;
     }
     set_speed(capture);
+    (void)is_shutter_closed(capture, &capture->has_shutter);
     return map_buffers(capture)
         && control(capture->fd, VIDIOC_STREAMON, &type) == 0;
 }
@@ -210,6 +225,7 @@ guardian_capture_open(const char *path, bool simulated,
         return GUARDIAN_CAPTURE_FAILED;
     }
     new->simulated = simulated;
+    new->closed = simulated && access(path, X_OK) == 0;
     new->fd = !simulated
         ? open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOCTTY)
         : access(path, R_OK) == 0
@@ -247,8 +263,22 @@ guardian_capture_size(const struct guardian_capture *capture)
     return capture->size;
 }
 
+static void note_shutter(struct guardian_capture *capture, bool closed)
+{
+    if (!closed) {
+        capture->blank = 0;
+    } else if (capture->blank < BLANK_PICTURES) {
+        capture->blank++;
+    }
+}
+
+bool guardian_capture_is_closed(const struct guardian_capture *capture)
+{
+    return capture->blank == BLANK_PICTURES;
+}
+
 static enum guardian_capture_picture read_camera(
-    const struct guardian_capture *capture, uint8_t *rgb)
+    struct guardian_capture *capture, uint8_t *rgb)
 {
     struct v4l2_buffer buffer = {
         .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP
@@ -265,6 +295,14 @@ static enum guardian_capture_picture read_camera(
     const bool ok = (buffer.flags & V4L2_BUF_FLAG_ERROR) == 0
         && guardian_frame_to_rgb(capture->buffers[buffer.index].data, length,
                                  capture->stride, capture->size, rgb);
+    if (ok) {
+        bool known = false;
+        note_shutter(capture,
+                     (capture->has_shutter && is_shutter_closed(capture, &known))
+                         || guardian_frame_is_blank(
+                             capture->buffers[buffer.index].data, length,
+                             capture->stride, capture->size));
+    }
     if (control(capture->fd, VIDIOC_QBUF, &buffer) != 0) {
         return GUARDIAN_PICTURE_LOST;
     }
@@ -280,6 +318,7 @@ static enum guardian_capture_picture read_pattern(
         return errno == EAGAIN ? GUARDIAN_PICTURE_NONE : GUARDIAN_PICTURE_LOST;
     }
     capture->step += 8;
+    note_shutter(capture, capture->closed);
     for (unsigned y = 0; y < capture->size.height; y++) {
         for (unsigned x = 0; x < capture->size.width; x++, rgb += 3) {
             rgb[0] = (uint8_t)(x + capture->step);
