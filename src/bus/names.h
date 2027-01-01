@@ -40,6 +40,18 @@
  * path, label, details, whether it has a PIN. */
 #define GUARDIAN_DEVICES_TYPE "a(ssssb)"
 
+/* The values of the properties HardLock and AnswerTime. Fast is half as long as the
+ * normal time, and slow is twice as long. */
+enum guardian_pace {
+    GUARDIAN_FAST,
+    GUARDIAN_NORMAL,
+    GUARDIAN_SLOW,
+    GUARDIAN_PACES
+};
+#define GUARDIAN_PACE_NAMES \
+    {[GUARDIAN_FAST] = "fast", [GUARDIAN_NORMAL] = "normal", \
+     [GUARDIAN_SLOW] = "slow"}
+
 /* The type of the property Question: when the user was asked for a response, and
  * when the screen will be locked. Milliseconds of CLOCK_BOOTTIME, or 0 if there
  * is no question. */

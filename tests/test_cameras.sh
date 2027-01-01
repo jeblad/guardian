@@ -49,7 +49,7 @@ expect status "Office  046d:0001:A1  Connected"
 # Removing a camera does not stop a lock that is about to happen.
 mkdir "$usb/blue"
 expect devices "$usb/blue"
-$ctl set hard-lock-seconds 2
+$ctl set hard-lock-normal 2
 $ctl add "$usb/blue" Blue
 mv "$usb/blue" "$away/blue"
 expect status "The screen is about to be locked."

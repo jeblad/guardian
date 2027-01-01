@@ -45,8 +45,15 @@ static const char interface_xml[] =
     "<property name='EnabledNext' type='b' access='read'/>"
     "<property name='CameraNext' type='b' access='read'/>"
     "<property name='Switching' type='b' access='read'/>"
+    /* The time before hard locking, and the time to answer, as they are now. They
+     * follow from the settings below. */
     "<property name='HardLockSeconds' type='u' access='read'/>"
     "<property name='AnswerSeconds' type='u' access='read'/>"
+    /* "fast", "normal" or "slow", and how many seconds the normal time is. */
+    "<property name='HardLock' type='s' access='read'/>"
+    "<property name='HardLockNormal' type='u' access='read'/>"
+    "<property name='AnswerTime' type='s' access='read'/>"
+    "<property name='AnswerNormal' type='u' access='read'/>"
     /* Whether new security keys get check bits for the PIN. Otherwise, the PIN
      * must be shorter than PasswordLength, which is 0 if it is not known. */
     "<property name='PinBits' type='b' access='read'/>"
@@ -70,7 +77,7 @@ static const char interface_xml[] =
     "<method name='SetEnabled'><arg type='b' direction='in'/></method>"
     "<method name='SetCamera'><arg type='b' direction='in'/></method>"
     /* Takes the new values of the settings, which are the properties from
-     * HardLockSeconds to PasswordLength.
+     * HardLock to PasswordLength.
      * Values that are left out are kept. Either all values are changed, or none. */
     "<method name='Change'><arg type='a{sv}' direction='in'/></method>"
     /* Takes the path of a device, a name for it, and the PIN if it is a security
@@ -300,10 +307,26 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
         return g_variant_new_boolean(guardian_monitor_wanted(monitor).camera);
     }
     if (g_str_equal(name, "HardLockSeconds")) {
-        return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
+        return g_variant_new_uint32(
+            guardian_wait_seconds(&monitor->settings.hard_lock));
     }
     if (g_str_equal(name, "AnswerSeconds")) {
-        return g_variant_new_uint32(monitor->settings.answer_seconds);
+        return g_variant_new_uint32(
+            guardian_wait_seconds(&monitor->settings.answer));
+    }
+    if (g_str_equal(name, "HardLock")) {
+        return g_variant_new_string(
+            guardian_pace_name(monitor->settings.hard_lock.pace));
+    }
+    if (g_str_equal(name, "HardLockNormal")) {
+        return g_variant_new_uint32(monitor->settings.hard_lock.normal);
+    }
+    if (g_str_equal(name, "AnswerTime")) {
+        return g_variant_new_string(
+            guardian_pace_name(monitor->settings.answer.pace));
+    }
+    if (g_str_equal(name, "AnswerNormal")) {
+        return g_variant_new_uint32(monitor->settings.answer.normal);
     }
     if (g_str_equal(name, "Question")) {
         return g_variant_new(GUARDIAN_QUESTION_TYPE, monitor->question.asked_ms,
@@ -351,7 +374,8 @@ static void announce_change(const struct service *service)
 {
     static const char *const names[] = {
         "Enabled", "Camera", "EnabledNext", "CameraNext", "Switching",
-        "HardLockSeconds", "AnswerSeconds", "Question", "PinBits", "PasswordLength",
+        "HardLockSeconds", "AnswerSeconds", "HardLock", "HardLockNormal",
+        "AnswerTime", "AnswerNormal", "Question", "PinBits", "PasswordLength",
         "RecoveryCreated", "KeyPresent", "Armed", "LockFailed", "DryRun",
         "Keys", "Cameras", "Inputs", "Devices"
     };
@@ -386,18 +410,27 @@ static bool read_changes(GVariant *arguments,
         if (g_str_equal(name, "PinBits")
             && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
             settings->pin_bits = g_variant_get_boolean(value);
-        } else if (g_str_equal(name, "AnswerSeconds")
+        } else if (g_str_equal(name, "AnswerNormal")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
-            valid = guardian_settings_set_answer_seconds(
+            valid = guardian_settings_set_answer_normal(
                         settings, g_variant_get_uint32(value)) && valid;
         } else if (g_str_equal(name, "PasswordLength")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
             valid = guardian_settings_set_password_length(
                         settings, g_variant_get_uint32(value)) && valid;
-        } else if (g_str_equal(name, "HardLockSeconds")
+        } else if (g_str_equal(name, "HardLockNormal")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
-            valid = guardian_settings_set_hard_lock_seconds(
+            valid = guardian_settings_set_hard_lock_normal(
                 settings, g_variant_get_uint32(value)) && valid;
+        } else if (g_str_equal(name, "HardLock")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_STRING)) {
+            valid = guardian_wait_set_pace(
+                &settings->hard_lock, g_variant_get_string(value, NULL))
+                && valid;
+        } else if (g_str_equal(name, "AnswerTime")
+                   && g_variant_is_of_type(value, G_VARIANT_TYPE_STRING)) {
+            valid = guardian_wait_set_pace(
+                &settings->answer, g_variant_get_string(value, NULL)) && valid;
         } else {
             valid = false;
         }

@@ -9,7 +9,6 @@
 #include "app/preview.h"
 #include "app/recovery.h"
 #include "bus/names.h"
-#include "daemon/settings.h"
 
 #include <adwaita.h>
 #include <gcr/gcr.h>
@@ -62,26 +61,14 @@ struct key_group {
 
 enum { MEMORY_KEYS, SECURITY_KEYS, CAMERAS, INPUTS, KEY_GROUPS };
 
-/* A row for choosing how long to wait. */
-struct time_choice {
-    AdwComboRow *row;
-    guint32 normal; /* Seconds. */
-    /* The choice that was last shown by the program, and the exact time. It may
-     * have been set from the command line, and is then shown as the nearest one. */
-    guint shown;
-    guint32 seconds;
-};
-
-enum { TIME_FAST, TIME_NORMAL, TIME_SLOW };
-
 struct app {
     GDBusProxy *service;
     bool busy;     /* Waiting for the service to carry out a change. */
     bool updating; /* The controls are being set by the program. */
 
     /* The settings of the service, as last seen. */
-    guint32 saved_seconds;
-    guint32 saved_answer;
+    guint saved_hard_lock; /* See enum guardian_pace, also for the next one. */
+    guint saved_answer;
     guint32 saved_length; /* 0 if not set. */
     bool saved_pin_bits;
     bool loaded;
@@ -98,8 +85,8 @@ struct app {
     AdwToastOverlay *toasts;
     AdwToast *touch; /* Asks the user to touch the key, while it waits. */
     GtkWidget *status;
-    struct time_choice hard_lock;
-    struct time_choice answer;
+    AdwComboRow *hard_lock;
+    AdwComboRow *answer;
     GtkWidget *defaults;
     GtkWidget *try_asking;
     GDBusProxy *agent; /* Shows earlier messages again. */
@@ -162,11 +149,13 @@ static bool is_compatible(const struct app *app)
     GVariant *length = service_value(app, "PasswordLength", "u");
     GVariant *question = service_value(app, "Question", GUARDIAN_QUESTION_TYPE);
     GVariant *enabled = service_value(app, "Enabled", "b");
+    GVariant *hard_lock = service_value(app, "HardLock", "s");
     GVariant *keys = service_value(app, "Keys", GUARDIAN_KEYS_TYPE);
     GVariant *cameras = service_value(app, "Cameras", GUARDIAN_CAMERAS_TYPE);
     GVariant *inputs = service_value(app, "Inputs", GUARDIAN_INPUTS_TYPE);
     const bool compatible = length != NULL && question != NULL
-        && enabled != NULL && keys != NULL && cameras != NULL && inputs != NULL;
+        && enabled != NULL && keys != NULL && cameras != NULL && inputs != NULL
+        && hard_lock != NULL;
 
     g_clear_pointer(&keys, g_variant_unref);
     g_clear_pointer(&cameras, g_variant_unref);
@@ -174,6 +163,7 @@ static bool is_compatible(const struct app *app)
     g_clear_pointer(&length, g_variant_unref);
     g_clear_pointer(&question, g_variant_unref);
     g_clear_pointer(&enabled, g_variant_unref);
+    g_clear_pointer(&hard_lock, g_variant_unref);
     return compatible;
 }
 
@@ -187,27 +177,33 @@ static bool is_for_inputs(const struct key_group *group)
     return group == &group->app->groups[INPUTS];
 }
 
-static guint32 chosen_time(const struct time_choice *choice)
+/* The choices in a row for choosing how long to wait have the same order as the
+ * names. */
+static guint saved_pace(const struct app *app, const char *property)
 {
-    const guint selected = adw_combo_row_get_selected(choice->row);
+    static const char *const names[GUARDIAN_PACES] = GUARDIAN_PACE_NAMES;
+    GVariant *value = service_value(app, property, "s");
+    guint pace = GUARDIAN_NORMAL;
 
-    if (selected == choice->shown) {
-        return choice->seconds;
+    for (guint i = 0; value != NULL && i < GUARDIAN_PACES; i++) {
+        if (g_str_equal(g_variant_get_string(value, NULL), names[i])) {
+            pace = i;
+        }
     }
-    switch (selected) {
-    case TIME_FAST: return choice->normal / 2;
-    case TIME_SLOW: return choice->normal * 2;
-    default: return choice->normal;
-    }
+    g_clear_pointer(&value, g_variant_unref);
+    return pace;
 }
 
-static void show_time(struct time_choice *choice, guint32 seconds)
+static void add_pace(GVariantBuilder *changes, const char *property,
+                     AdwComboRow *row)
 {
-    /* The limits are halfway between the choices. */
-    choice->shown = seconds * 4 < choice->normal * 3 ? TIME_FAST
-        : seconds * 2 < choice->normal * 3 ? TIME_NORMAL : TIME_SLOW;
-    choice->seconds = seconds;
-    adw_combo_row_set_selected(choice->row, choice->shown);
+    static const char *const names[GUARDIAN_PACES] = GUARDIAN_PACE_NAMES;
+    const guint pace = adw_combo_row_get_selected(row);
+
+    if (pace < GUARDIAN_PACES) {
+        g_variant_builder_add(changes, "{sv}", property,
+                              g_variant_new_string(names[pace]));
+    }
 }
 
 static guint32 chosen_length(const struct app *app)
@@ -227,14 +223,14 @@ static bool chosen_pin_bits(const struct app *app)
 
 static bool has_defaults(const struct app *app)
 {
-    return chosen_time(&app->hard_lock) == GUARDIAN_HARD_LOCK_DEFAULT
-        && chosen_time(&app->answer) == GUARDIAN_ANSWER_DEFAULT;
+    return adw_combo_row_get_selected(app->hard_lock) == GUARDIAN_NORMAL
+        && adw_combo_row_get_selected(app->answer) == GUARDIAN_NORMAL;
 }
 
 static bool is_changed(const struct app *app)
 {
-    return chosen_time(&app->hard_lock) != app->saved_seconds
-        || chosen_time(&app->answer) != app->saved_answer
+    return adw_combo_row_get_selected(app->hard_lock) != app->saved_hard_lock
+        || adw_combo_row_get_selected(app->answer) != app->saved_answer
         || chosen_length(app) != app->saved_length
         || chosen_pin_bits(app) != app->saved_pin_bits;
 }
@@ -704,21 +700,19 @@ static void show_recovery(struct app *app)
  * left alone. */
 static void refresh(struct app *app)
 {
-    GVariant *seconds = service_value(app, "HardLockSeconds", "u");
     GVariant *length = service_value(app, "PasswordLength", "u");
-    GVariant *answer = service_value(app, "AnswerSeconds", "u");
 
-    if (seconds != NULL && length != NULL && answer != NULL) {
+    if (length != NULL) {
         const bool edited = app->loaded && is_changed(app);
-        app->saved_seconds = g_variant_get_uint32(seconds);
-        app->saved_answer = g_variant_get_uint32(answer);
+        app->saved_hard_lock = saved_pace(app, "HardLock");
+        app->saved_answer = saved_pace(app, "AnswerTime");
         app->saved_length = g_variant_get_uint32(length);
         app->saved_pin_bits = service_boolean(app, "PinBits");
         app->loaded = true;
         if (!edited) {
             app->updating = true;
-            show_time(&app->hard_lock, app->saved_seconds);
-            show_time(&app->answer, app->saved_answer);
+            adw_combo_row_set_selected(app->hard_lock, app->saved_hard_lock);
+            adw_combo_row_set_selected(app->answer, app->saved_answer);
             adw_spin_row_set_value(app->password_length,
                                    app->saved_length == 0
                                        ? LENGTH_NOT_SET : app->saved_length);
@@ -728,8 +722,6 @@ static void refresh(struct app *app)
             app->updating = false;
         }
     }
-    g_clear_pointer(&seconds, g_variant_unref);
-    g_clear_pointer(&answer, g_variant_unref);
     g_clear_pointer(&length, g_variant_unref);
     const bool new_keys =
         keep_value(&app->keys, service_value(app, "Keys", GUARDIAN_KEYS_TYPE));
@@ -831,13 +823,11 @@ static void on_save(struct app *app)
     GVariantBuilder changes;
 
     g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    if (chosen_time(&app->hard_lock) != app->saved_seconds) {
-        g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
-                              g_variant_new_uint32(chosen_time(&app->hard_lock)));
+    if (adw_combo_row_get_selected(app->hard_lock) != app->saved_hard_lock) {
+        add_pace(&changes, "HardLock", app->hard_lock);
     }
-    if (chosen_time(&app->answer) != app->saved_answer) {
-        g_variant_builder_add(&changes, "{sv}", "AnswerSeconds",
-                              g_variant_new_uint32(chosen_time(&app->answer)));
+    if (adw_combo_row_get_selected(app->answer) != app->saved_answer) {
+        add_pace(&changes, "AnswerTime", app->answer);
     }
     if (chosen_length(app) != app->saved_length) {
         g_variant_builder_add(&changes, "{sv}", "PasswordLength",
@@ -1114,29 +1104,27 @@ static void on_try_asking(struct app *app)
                       on_asked, app);
 }
 
-static void add_time(struct app *app, GtkWidget *group,
-                     struct time_choice *choice, const char *title,
-                     const char *subtitle, guint32 normal)
+static AdwComboRow *add_pace_row(struct app *app, GtkWidget *group,
+                                 const char *title, const char *subtitle)
 {
     const char *const names[] = {
-        [TIME_FAST] = _("Fast"),
-        [TIME_NORMAL] = _("Normal"),
-        [TIME_SLOW] = _("Slow"),
-        NULL
+        [GUARDIAN_FAST] = _("Fast"),
+        [GUARDIAN_NORMAL] = _("Normal"),
+        [GUARDIAN_SLOW] = _("Slow"),
+        [GUARDIAN_PACES] = NULL
     };
     GtkStringList *list = gtk_string_list_new(names);
+    GtkWidget *row = adw_combo_row_new();
 
-    choice->normal = normal;
-    choice->row = ADW_COMBO_ROW(adw_combo_row_new());
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(choice->row), title);
-    adw_action_row_set_subtitle(ADW_ACTION_ROW(choice->row), subtitle);
-    adw_combo_row_set_model(choice->row, G_LIST_MODEL(list));
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(row), subtitle);
+    adw_combo_row_set_model(ADW_COMBO_ROW(row), G_LIST_MODEL(list));
+    adw_combo_row_set_selected(ADW_COMBO_ROW(row), GUARDIAN_NORMAL);
     g_object_unref(list);
-    show_time(choice, normal);
-    g_signal_connect_swapped(choice->row, "notify::selected",
-                             G_CALLBACK(on_edited), app);
-    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group),
-                              GTK_WIDGET(choice->row));
+    g_signal_connect_swapped(row, "notify::selected", G_CALLBACK(on_edited),
+                             app);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(group), row);
+    return ADW_COMBO_ROW(row);
 }
 
 static GtkWidget *build_lock_group(struct app *app)
@@ -1152,12 +1140,11 @@ static GtkWidget *build_lock_group(struct app *app)
           "it locks the screen"));
     guardian_help_add_link(ADW_PREFERENCES_GROUP(group),
                            "When-the-Screen-Locks");
-    add_time(app, group, &app->hard_lock, _("Hard locking"),
-             _("Time to come back after you have left"),
-             GUARDIAN_HARD_LOCK_DEFAULT);
-    add_time(app, group, &app->answer, _("Time to answer"),
-             _("Before the screen is dimmed and then locked"),
-             GUARDIAN_ANSWER_DEFAULT);
+    app->hard_lock = add_pace_row(app, group, _("Hard locking"),
+                                  _("Time to come back after you have left"));
+    app->answer = add_pace_row(
+        app, group, _("Time to answer"),
+        _("Before the screen is dimmed and then locked"));
     return group;
 }
 
@@ -1581,13 +1568,12 @@ static GtkWidget *build_information_group(struct app *app)
     return group;
 }
 
-/* The user sees the defaults first, and saves them like any other change. */
+/* The user sees the defaults first, and saves them like any other change. How long
+ * the normal time is stays as it is. */
 static void on_defaults(struct app *app)
 {
-    show_time(&app->hard_lock, GUARDIAN_HARD_LOCK_DEFAULT);
-    show_time(&app->answer, GUARDIAN_ANSWER_DEFAULT);
-    /* The choices may look the same, and only the exact times differ. */
-    on_edited(app);
+    adw_combo_row_set_selected(app->hard_lock, GUARDIAN_NORMAL);
+    adw_combo_row_set_selected(app->answer, GUARDIAN_NORMAL);
 }
 
 static GtkWidget *build_defaults_group(struct app *app)

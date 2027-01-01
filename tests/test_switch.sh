@@ -12,7 +12,7 @@ expect status "No keys are registered."
 
 # Turning Guardian off: the screen is locked once, and it then takes effect. A key
 # that disappears and a question no longer lock the screen.
-$ctl set hard-lock-seconds 1
+$ctl set hard-lock-normal 1
 $ctl add "$usb/copy" Last
 expect status "A key is connected."
 refused on
@@ -60,8 +60,9 @@ refused camera maybe
 # somebody has to be there to do it.
 mv "$away/last" "$usb/last"
 expect status "A key is connected."
-$ctl set hard-lock-seconds 10
-$ctl set answer-seconds 5
+$ctl set hard-lock-normal 10
+$ctl set answer-normal 10
+$ctl set answer-time fast
 $ctl ask
 expect status "asked for a response"
 mv "$usb/last" "$away/last"

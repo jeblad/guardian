@@ -56,6 +56,7 @@ The settings window has short texts only. Concepts are explained on help pages i
 - **A text is read in order.** Every sentence must be true and not misleading with only the text before it as context. A reservation belongs in the sentence it concerns.
 - **Only what works today.** Say so where something is missing. Check every claim against the code, also after the language has been revised by a person or another AI.
 - **What cannot be undone** is said before the step, never after.
+- **No implementation details that can change.** Do not tell what choices such as Fast, Normal and Slow are in seconds, neither in the help nor in the specification. Such numbers must be maintained, and are only defined in the code.
 - **The glossary settles the words.** Each entry has a key that is the same in every language (`<!-- term: security-key -->`). Words shared with gAudit mean the same in both.
 - **One landing page for each group**, opened by its "Read more". It is about the problem that the group is there to solve, not about the controls. What can be settled in a sentence or two is settled there. Problems that need more, or that are not visible in the group, have secondary pages that the landing page links to, such as "What Guardian Stores".
 - **Short texts in the program:** every group has a description of one or two lines. Links to help pages are "Read more" at the end of it. Rows never lead to a help page, and an arrow on a row means something else, such as a dialog.

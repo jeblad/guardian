@@ -4,30 +4,36 @@
 #ifndef GUARDIAN_DAEMON_SETTINGS_H
 #define GUARDIAN_DAEMON_SETTINGS_H
 
+#include "bus/names.h"
 #include "core/switch.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
-/* The normal times. The settings application also offers a fast one, which is half
- * as long, and a slow one, which is twice as long. Others can be set from the
- * command line. */
+/* The normal times, in seconds. The limits leave room for the slow and the fast
+ * ones. They are only defined here, and not told to the user. */
 #define GUARDIAN_HARD_LOCK_DEFAULT 14U
 #define GUARDIAN_HARD_LOCK_MIN 1U
-#define GUARDIAN_HARD_LOCK_MAX 60U
+#define GUARDIAN_HARD_LOCK_MAX 30U
 #define GUARDIAN_ANSWER_DEFAULT 30U
-#define GUARDIAN_ANSWER_MIN 5U
-#define GUARDIAN_ANSWER_MAX 120U
+#define GUARDIAN_ANSWER_MIN 10U
+#define GUARDIAN_ANSWER_MAX 60U
+
+/* What the user has chosen, and how long the normal time is. */
+struct guardian_wait {
+    enum guardian_pace pace;
+    uint32_t normal;
+};
 
 struct guardian_settings {
     /* The camera is only used for the picture in the settings so far. */
     struct guardian_switches switches;
     /* The time before hard locking, which happens almost at once when there is
      * good reason to believe that the user has left. */
-    uint32_t hard_lock_seconds;
+    struct guardian_wait hard_lock;
     /* Soft locking: the time to respond. When to ask follows from this and from
      * when the desktop dims the screen. */
-    uint32_t answer_seconds;
+    struct guardian_wait answer;
     /* How to recognize the PIN of keys that are registered from now on: by check
      * bits, or by being shorter than a password. */
     bool pin_bits;
@@ -37,12 +43,17 @@ struct guardian_settings {
 
 void guardian_settings_defaults(struct guardian_settings *settings);
 
-/* The value comes from outside the service, and is checked here. */
-bool guardian_settings_set_hard_lock_seconds(struct guardian_settings *settings,
-                                             uint32_t seconds);
+/* How long to wait. At least a second. */
+uint32_t guardian_wait_seconds(const struct guardian_wait *wait);
+/* The name of a pace, such as "fast". The opposite fails for unknown names. */
+const char *guardian_pace_name(enum guardian_pace pace);
+bool guardian_wait_set_pace(struct guardian_wait *wait, const char *name);
 
-bool guardian_settings_set_answer_seconds(struct guardian_settings *settings,
-                                          uint32_t seconds);
+/* The values come from outside the service, and are checked here. */
+bool guardian_settings_set_hard_lock_normal(struct guardian_settings *settings,
+                                            uint32_t seconds);
+bool guardian_settings_set_answer_normal(struct guardian_settings *settings,
+                                         uint32_t seconds);
 bool guardian_settings_set_password_length(struct guardian_settings *settings,
                                            uint32_t length);
 

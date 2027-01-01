@@ -13,15 +13,26 @@ expect status "No keys are registered."
 expect devices "$usb/red"
 
 # Settings: invalid values are refused, and one of them refuses the whole call.
-$ctl set hard-lock-seconds 1
-refused set hard-lock-seconds 0
-refused set hard-lock-seconds 61
+$ctl set hard-lock-normal 1
+refused set hard-lock-normal 0
+refused set hard-lock-normal 31
+refused set hard-lock quick
 ! gdbus call --session --dest io.github.jeblad.Guardian \
     --object-path /io/github/jeblad/Guardian \
     --method io.github.jeblad.Guardian.Change \
-    "{'HardLockSeconds': <uint32 9>, 'Unknown': <true>}" >/dev/null 2>&1 \
+    "{'HardLockNormal': <uint32 9>, 'Unknown': <true>}" >/dev/null 2>&1 \
     || fail "unknown setting accepted"
 expect status "hard locking: 1"
+
+# The choice and the normal time are independent of each other.
+$ctl set hard-lock slow
+expect status "hard locking: 2"
+$ctl set hard-lock-normal 10
+expect status "hard locking: 20"
+$ctl set hard-lock fast
+expect status "hard locking: 5"
+$ctl set hard-lock normal
+$ctl set hard-lock-normal 1
 
 # A recovery code is not valid until the user has confirmed that it is stored.
 expect status "There is no recovery code."
@@ -179,8 +190,9 @@ answer() {
         --object-path /io/github/jeblad/Guardian \
         --method io.github.jeblad.Guardian.Answer >/dev/null 2>&1
 }
-refused set answer-seconds 4
-$ctl set answer-seconds 5
+refused set answer-normal 9
+$ctl set answer-normal 10
+$ctl set answer-time fast
 ! answer || fail "answered without a question"
 $ctl ask
 expect status "asked for a response"

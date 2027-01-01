@@ -25,21 +25,25 @@ int main(void)
 
     /* A missing file gives the defaults. */
     CHECK(guardian_settings_load("settings", &settings));
-    CHECK(settings.hard_lock_seconds == GUARDIAN_HARD_LOCK_DEFAULT);
+    CHECK(guardian_wait_seconds(&settings.hard_lock) == GUARDIAN_HARD_LOCK_DEFAULT);
     CHECK(settings.switches.enabled);
 
     /* Invalid values are refused, and change nothing. */
-    CHECK(!guardian_settings_set_hard_lock_seconds(&settings, 0));
-    CHECK(!guardian_settings_set_hard_lock_seconds(&settings,
-                                                  GUARDIAN_HARD_LOCK_MAX + 1));
-    CHECK(settings.hard_lock_seconds == GUARDIAN_HARD_LOCK_DEFAULT);
+    CHECK(!guardian_settings_set_hard_lock_normal(&settings, 0));
+    CHECK(!guardian_settings_set_hard_lock_normal(&settings,
+                                                 GUARDIAN_HARD_LOCK_MAX + 1));
+    CHECK(guardian_wait_seconds(&settings.hard_lock) == GUARDIAN_HARD_LOCK_DEFAULT);
 
     /* Saved values come back, in a file that only the owner can access. */
-    CHECK(guardian_settings_set_hard_lock_seconds(&settings, 12));
+    CHECK(guardian_settings_set_hard_lock_normal(&settings, 12));
+    CHECK(!guardian_wait_set_pace(&settings.hard_lock, "quick"));
+    CHECK(guardian_wait_set_pace(&settings.hard_lock, "slow"));
     CHECK(guardian_settings_save("settings", &settings));
     CHECK(stat("settings", &info) == 0 && (info.st_mode & 0777) == 0600);
     CHECK(guardian_settings_load("settings", &loaded));
-    CHECK(loaded.hard_lock_seconds == 12);
+    CHECK(loaded.hard_lock.normal == 12);
+    CHECK(guardian_wait_seconds(&loaded.hard_lock) == 24);
+    CHECK(loaded.answer.pace == GUARDIAN_NORMAL);
 
     /* Others can access the file. */
     CHECK(chmod("settings", 0644) == 0);
@@ -50,14 +54,14 @@ int main(void)
     CHECK(!guardian_settings_load("settings", &loaded));
     write_file("nonsense");
     CHECK(!guardian_settings_load("settings", &loaded));
-    write_file("[guardian]\npin-bits=true\n");
+    write_file("[guardian]\nhard-lock=quick\n");
     CHECK(!guardian_settings_load("settings", &loaded));
-    write_file("[guardian]\npin-bits=true\nhard-lock-seconds=9999\n");
+    write_file("[guardian]\npin-bits=true\nhard-lock-normal=9999\n");
     CHECK(!guardian_settings_load("settings", &loaded));
-    write_file("[guardian]\npin-bits=perhaps\nhard-lock-seconds=7\n");
+    write_file("[guardian]\npin-bits=perhaps\nhard-lock-normal=7\n");
     CHECK(!guardian_settings_load("settings", &loaded));
 
-    write_file("[guardian]\nhard-lock-seconds=7\nanswer-seconds=4\n");
+    write_file("[guardian]\nhard-lock-normal=7\nanswer-normal=4\n");
     CHECK(!guardian_settings_load("settings", &loaded));
 
     /* The limit for a PIN, where 0 means that it is not known. */
@@ -72,7 +76,8 @@ int main(void)
     /* Settings from earlier versions are ignored. */
     write_file("[guardian]\nmemory-keys=false\nhard-lock-seconds=9\n");
     CHECK(guardian_settings_load("settings", &loaded));
-    CHECK(loaded.hard_lock_seconds == 9 && !loaded.pin_bits);
+    CHECK(loaded.hard_lock.normal == GUARDIAN_HARD_LOCK_DEFAULT
+          && !loaded.pin_bits);
 
     CHECK(unlink("settings") == 0);
     CHECK(chdir("..") == 0 && rmdir(directory) == 0);

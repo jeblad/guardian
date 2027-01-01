@@ -273,7 +273,8 @@ void guardian_monitor_apply(struct guardian_monitor *monitor,
                             const struct guardian_settings *settings)
 {
     monitor->settings = *settings;
-    monitor->watch.grace_ms = (uint64_t)settings->hard_lock_seconds * 1000U;
+    monitor->watch.grace_ms =
+        (uint64_t)guardian_wait_seconds(&settings->hard_lock) * 1000U;
 }
 
 bool guardian_monitor_remove_key(struct guardian_monitor *monitor,
@@ -365,7 +366,8 @@ bool guardian_monitor_ask(struct guardian_monitor *monitor)
     }
     guardian_question_ask(
         &monitor->question,
-        monitor->settings.answer_seconds + GUARDIAN_DIMMING_SECONDS, now_ms());
+        guardian_wait_seconds(&monitor->settings.answer)
+            + GUARDIAN_DIMMING_SECONDS, now_ms());
     return true;
 }
 

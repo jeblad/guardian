@@ -260,33 +260,41 @@ static int show_devices(GDBusConnection *bus)
 
 static GVariant *setting(const char *name, const char *text)
 {
+    static const struct {
+        const char *name, *property;
+    } numbers[] = {
+        {"hard-lock-normal", "HardLockNormal"},
+        {"answer-normal", "AnswerNormal"},
+        {"password-length", "PasswordLength"}
+    };
     guint64 number = 0;
-    GVariantBuilder changes;
+    const char *property = NULL;
+    GVariant *value = NULL;
 
-    g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    if (g_str_equal(name, "answer-seconds")
-        && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
-                                      NULL)) {
-        g_variant_builder_add(&changes, "{sv}", "AnswerSeconds",
-                              g_variant_new_uint32((guint32)number));
-    } else if (g_str_equal(name, "password-length")
-        && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
-                                      NULL)) {
-        g_variant_builder_add(&changes, "{sv}", "PasswordLength",
-                              g_variant_new_uint32((guint32)number));
-    } else if (g_str_equal(name, "recognize-pin")
-               && (g_str_equal(text, "length") || g_str_equal(text, "bits"))) {
-        g_variant_builder_add(&changes, "{sv}", "PinBits",
-                              g_variant_new_boolean(g_str_equal(text, "bits")));
-    } else if (g_str_equal(name, "hard-lock-seconds")
-        && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
-                                      NULL)) {
-        g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
-                              g_variant_new_uint32((guint32)number));
-    } else {
-        g_variant_builder_clear(&changes);
+    for (size_t i = 0; i < G_N_ELEMENTS(numbers); i++) {
+        if (g_str_equal(name, numbers[i].name)
+            && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
+                                          NULL)) {
+            property = numbers[i].property;
+            value = g_variant_new_uint32((guint32)number);
+        }
+    }
+    if (g_str_equal(name, "recognize-pin")
+        && (g_str_equal(text, "length") || g_str_equal(text, "bits"))) {
+        property = "PinBits";
+        value = g_variant_new_boolean(g_str_equal(text, "bits"));
+    } else if (g_str_equal(name, "hard-lock")
+               || g_str_equal(name, "answer-time")) {
+        /* The service checks the value. */
+        property = g_str_equal(name, "hard-lock") ? "HardLock" : "AnswerTime";
+        value = g_variant_new_string(text);
+    }
+    if (value == NULL) {
         return NULL;
     }
+    GVariantBuilder changes;
+    g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
+    g_variant_builder_add(&changes, "{sv}", property, value);
     return g_variant_new("(a{sv})", &changes);
 }
 
@@ -470,8 +478,8 @@ int main(int argc, char **argv)
         "  remove ID\n"
         "  new-recovery-code\n"
         "  ask\n"
-        "  set hard-lock-seconds SECONDS\n"
-        "  set answer-seconds SECONDS\n"
+        "  set hard-lock|answer-time fast|normal|slow\n"
+        "  set hard-lock-normal|answer-normal SECONDS\n"
         "  set recognize-pin length|bits\n"
         "  set password-length LENGTH");
     g_option_context_add_main_entries(context, options, GUARDIAN_TEXT_DOMAIN);

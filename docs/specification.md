@@ -138,7 +138,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 * **Face present, key removed:** The session stays open. The user may need the key for other purposes.
 * **Face absent, key inserted:** The key holds the session open for a limited time, e.g. while the user bends down to plug something in.
 * **Another face appears while the user's face is absent:** The machine locks **immediately**, even if the key is inserted. This rule is essential.
-* **Face and key are both absent:** The machine locks after `presence_grace_time` (default 14 seconds), counted from when the last of them disappeared. The order and the interval between them do not matter.
+* **Face and key are both absent:** The machine locks after `presence_grace_time` (Normal by default), counted from when the last of them disappeared. The order and the interval between them do not matter.
   * The session stays open if the face returns or the key is inserted within this time.
   * If another face appears during this time, the machine still locks immediately.
   * The system does not try to distinguish a user who removes the key and bends down from one who removes the key and leaves.
@@ -148,7 +148,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 ### 2.5 Hard and soft locking
 * **Hard locking:** The system has good reason to believe that the user has left, e.g. the key and the face are both absent. The machine locks almost at once, after `presence_grace_time`, without a warning. If another face appears while the user's face is absent, there is no delay at all.
 * **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice, and the machine locks if it fails.
-* **Choices:** The settings offer Fast, Normal and Slow for both hard locking and the time to answer. Fast is half of Normal, and Slow is twice as long. Hard locking takes 7, 14 or 28 seconds, and the time to answer is 15, 30 or 60 seconds. Normal is the default. Other times can be set from the command line, and the settings then show the nearest choice.
+* **Choices:** The settings offer Fast, Normal and Slow for both hard locking and the time to answer. Fast is half of Normal, and Slow is twice as long. Normal is the default. What they are in seconds is only defined in the code (`src/daemon/settings.h`), and is not told to the user. Those who need something more specific can change how long Normal is from the command line, and Fast and Slow follow. This is a protected setting like the others, and not a GSettings key: any program in the session could change such a key without a password, and keep the screen unlocked.
 * The two have separate settings. Hard locking has memory keys and security keys as its first triggers. More will follow. Soft locking applies when the screen has been unlocked without a key, i.e. with the recovery code, or with the password while this is being built. The service holds the deadline and locks even if the notice cannot be shown.
 * **When to ask** follows from the desktop, and is not a setting of its own. The question is asked when the user has been inactive for the time before the screen blanks, minus the time to answer. The time to answer is then over when the desktop begins to dim the screen. The notice stays while the screen is dimmed, which takes 10 seconds in GNOME, and the screen is locked when it is black. To the user, this is one continuous process. If the screen never blanks, 5 minutes are used. If it blanks so soon that there is no time to answer first, the question is asked halfway.
 * **Limits today:** Inactivity is measured by GNOME, which counts the keyboard and the mouse alike, so a jiggler prevents the question. The agent in the session must be running, since the service cannot see activity itself.
@@ -204,7 +204,7 @@ Input can show that something is wrong, but never prove that the user is present
   * Input with a low score does not extend the session, but does not lock the machine by itself. Shortcuts, code and passwords do not resemble ordinary words.
   * Keystrokes are never stored or logged. Only the last few characters needed to form a trigram, the score, and a limited record of recent trigrams for detecting repetition are held in RAM.
   * The check can reveal meaningless or automated input. It does not show *who* is typing. Section 2.10 describes a method for that.
-* **Key removal:** If the user logged in with the key, the machine locks `presence_grace_time` (default 14 seconds) after the key is removed, unless it is reinserted. Input activity does not stop this. The rule does not apply after a PUK login.
+* **Key removal:** If the user logged in with the key, the machine locks `presence_grace_time` (Normal by default) after the key is removed, unless it is reinserted. Input activity does not stop this. The rule does not apply after a PUK login.
 * **Mouse (disabled by default):** The movements of the connected mouse can be tracked if the user enables it. The system must then try to detect whether the mouse has been cloned or is acting as a jiggler, based on its movement patterns. Suspicious movement does not extend the session.
 
 ### 2.10 Recognizing the user by typing
@@ -269,7 +269,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
    * *Camera-less mode:* The user dismisses the notice by clicking it, or by taking the key out and inserting it again. Both confirm user presence: somebody is there, and is alive. Neither is user verification, since it does not show who it is. A user who leaves the machine with the key inserted has made a mistake that this check cannot correct. Once the session is open, only other methods can verify the user again, such as the face, the way of typing, or a security key with a fingerprint reader. This also applies when mouse activity is disabled as an activity source. Typing does not dismiss it (section 2.9). A jiggler only sends input and cannot see the screen, so it does not know where the message is. This does not hold in the message center, where a jiggler that clicks blindly at the right place could dismiss the message (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
 2. **Time to answer:**
    * When 20 % of the time has passed, a ring appears in the message. It empties in one round, and then the machine locks. The message center has no ring, since updating a notification makes it flicker.
-   * The user has the time to answer (default 30 seconds in all) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice or an inserted key in camera-less mode) before the machine locks.
+   * The user has the time to answer (Normal by default) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice or an inserted key in camera-less mode) before the machine locks.
 
 ---
 
@@ -350,7 +350,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Face returns)                                       --> [REVERIFY_FACE]
   |-- (key_hold_timer expired)                             --> [LIVENESS_NOTICE]
 
-[PRESENCE_LOST] (Face absent, key out; input blocked; presence_grace_time, default 14s)
+[PRESENCE_LOST] (Face absent, key out; input blocked; presence_grace_time)
   |-- (Another face appears)                               --> [LOCKED]
   |-- (Key inserted and verified)                          --> [KEY_HOLD]
   |-- (Face returns)                                       --> [REVERIFY_FACE] (input stays blocked until verified)
@@ -362,7 +362,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Face lost again & key inserted)                     --> [KEY_HOLD]
   |-- (Face lost again & key out)                          --> [PRESENCE_LOST] (grace timer not reset)
 
-[LIVENESS_NOTICE] (Humorous notice; time to answer, default 45s)
+[LIVENESS_NOTICE] (Humorous notice; time to answer)
   |-- (Another face present & user's face absent)          --> [LOCKED]
   |-- (Neither face nor key present)                       --> [PRESENCE_LOST] (time to answer keeps running)
   |-- (>= 2 faces, including the user's)                   --> [PRIVACY_DIMMED]
@@ -384,11 +384,11 @@ When the face is being tracked but appears static/passive beyond a defined thres
   |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT]
   |-- (Inactivity > blank delay - time to answer)          --> [NO_CAMERA_NOTICE]
 
-[NO_CAMERA_KEY_OUT] (presence_grace_time, default 14s; not stopped by input)
+[NO_CAMERA_KEY_OUT] (presence_grace_time; not stopped by input)
   |-- (Key inserted and verified)                          --> [ACTIVE_NO_CAMERA] (reset inactivity timer)
   |-- (presence_grace_time expired)                        --> [LOCKED]
 
-[NO_CAMERA_NOTICE] (Humorous notice; time to answer, default 45s)
+[NO_CAMERA_NOTICE] (Humorous notice; time to answer)
   |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT] (time to answer keeps running)
   |-- (Click on notice, or key inserted and verified)      --> [ACTIVE_NO_CAMERA] (reset inactivity timer)
   |-- (Timer expired)                                      --> [LOCKED]
