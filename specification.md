@@ -15,7 +15,7 @@
 1. **Low friction, high security:** The user shall remain logged in during low keyboard/mouse activity (e.g. reading) as long as physical presence is confirmed, while the machine locks quickly when the user leaves.
 2. **Separation of authentication and presence:** Strong authentication (key + PIN or password, or a long PUK) is used to open the session. Presence (the user's face or the inserted key) and, in camera-less mode, input activity only keep an open session open. They never unlock the machine.
 3. **Fail-closed:** In the event of a crash, process tampering, a missing camera or a security rule violation, the system shall always fail to a locked state.
-4. **Privacy (ephemeral biometrics):** The face reference (embedding) is created only at login, stored exclusively in volatile memory (RAM), and deleted immediately on every transition to the locked state and on logout. No permanent biometric database shall exist.
+4. **Privacy (ephemeral biometrics):** The face reference (embedding) is created only at login, stored exclusively in volatile memory (RAM), and deleted immediately on every transition to the locked state and on logout. Methods that must learn over a long time, such as recognizing the user by typing (section 2.10), need a stored model. Such a model is biometric data: it is only created when the user turns the method on, it is encrypted, and what was typed cannot be recreated from it.
 5. **Low resource usage:** Continuous monitoring shall use lightweight tracking (bounding box / landmarks / eye movement). Heavier operations (face recognition and liveness checks) run only in response to events.
 6. **Improve, do not dictate:** The system shall improve the situation the user is in, using the equipment the user already has. It shall not require the user to work in a specific way.
 
@@ -108,7 +108,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 |---|---|---|
 | **Entered by** | Key + PIN or PUK, with an enrolled face | PUK without a usable camera, or key + PIN when no camera is set up or the user has disabled it |
 | **Session is held open by** | The user's face **or** the inserted key | Keyboard activity (enabled by default) and, if the user enables it, mouse activity (see section 2.9) |
-| **Liveness test is passed by** | Gaze shift / liveness of the enrolled user | Click on the notice, or a sufficient typing score |
+| **Liveness test is passed by** | Gaze shift / liveness of the enrolled user | Click on the notice |
 
 ### 2.4 Presence rules in face mode
 * **Face present, key removed:** The session stays open. The user may need the key for other purposes.
@@ -160,9 +160,45 @@ Input can show that something is wrong, but never prove that the user is present
   * Repeated sequences give little or no additional score, so that a repeated sequence cannot hold the session open.
   * Input with a low score does not extend the session, but does not lock the machine by itself. Shortcuts, code and passwords do not resemble ordinary words.
   * Keystrokes are never stored or logged. Only the last few characters needed to form a trigram, the score, and a limited record of recent trigrams for detecting repetition are held in RAM.
-  * The check can reveal meaningless or automated input. It does not show *who* is typing.
+  * The check can reveal meaningless or automated input. It does not show *who* is typing. Section 2.10 describes a method for that.
 * **Key removal:** If the user logged in with the key, the machine locks `presence_grace_time` (default 7 seconds) after the key is removed, unless it is reinserted. Input activity does not stop this. The rule does not apply after a PUK login.
 * **Mouse (disabled by default):** The movements of the connected mouse can be tracked if the user enables it. The system must then try to detect whether the mouse has been cloned or is acting as a jiggler, based on its movement patterns. Suspicious movement does not extend the session.
+
+### 2.10 Recognizing the user by typing
+Status: concept, nothing is implemented. Section 2.9 asks whether the input looks like language. This section asks whether it looks like *this user*. Everyone has a particular way of typing, and a clear change from it, an **anomaly**, indicates that someone else has taken over. The method is not sufficient by itself. It is one of several measures that together decide whether to lock.
+
+**What is measured**
+* **Dwell time:** From key down to key up for one key.
+* **Flight time:** From key up on the first key to key down on the second. It is negative when the keys overlap.
+* **Trigram rhythm:** $(t_2 - t_1) / (t_3 - t_1)$ for three keys in a row, with all times taken from the same kind of event and sorted by time. The value is then always between 0 and 1, and does not depend on the typing speed. Sequences where $t_3 = t_1$ are skipped.
+* **Personal slips:** Keys that often change places, such as "ikek" for "ikke", are typical of a user. They are a feature, not noise.
+* Dwell and flight times are normalized, for example by the median of a recent window.
+* **Starting over:** A sequence ends at separators and punctuation, and at whatever else breaks the flow, such as a long pause, a correction, a shortcut or a mouse click.
+
+**The model**
+* There is a model for each key and combination of keys, with the amount of data behind it. What is measured in short windows is compared with the model. Little data, in the window or in the model, gives little confidence.
+* Rare combinations fall back on broader groups. The groups are not fixed zones of the keyboard, since many users do not use the same finger for the same key each time. They are clusters in time, found from the data, and one combination can belong to several.
+* **Slow learning:** The model changes slowly, so that an attacker cannot retrain it in a short time. Only data from periods when the user is verified in another way is used. If there is reason to believe that the data is wrong, it is discarded.
+* **No dialog:** The user is never asked to type anything to train the model, and is not disturbed by it.
+
+**Keyboards**
+* A model can be specific to a keyboard. When there is some data for a new keyboard, it can be combined with what is known from the others.
+* A keyboard without a model gives no confidence that the user is present, and starts no model on its own. Otherwise an attacker could connect a new keyboard and train a model for themselves. Learning requires that the user is verified in another way.
+
+**Combining the measures**
+* The measures are combined with subjective logic (Audun Jøsang). Each mechanism gives an opinion with three parts that add up to one: *belief* that the user is present, *disbelief*, and *uncertainty*. This keeps "we do not know" apart from "this looks like someone else". The opinion is discounted by how much the mechanism is trusted.
+* **Everything fades:** Opinions lose their weight over time and turn into uncertainty, so that a high value never becomes permanent.
+* **Camera image without change:** The opinion from the camera fades while there is no significant change in the image, even if the face is recognized. This leads to a new liveness check, and is the same rule as for a stale face in section 3.2.
+* **Movement must be tied to an event:** Blinking and small head movements can come from a recording. An intruder could roll a transparent screen in front of the camera while the user sits there, and then remove the user. Movement by itself can therefore only slow the fading down, and only up to a maximum time. Only a reaction to something a recording cannot predict restores the belief, such as a gaze shift towards a message that appears at a random time and place. The reaction must come within the time a human needs, neither too early nor too late.
+* **Connected keys:** A machine without activity reaches a time limit even if a key is connected. This can be implemented by letting the opinion from the key fade while there is no activity. Whether a key should fade in any other way is not decided.
+* **Too much uncertainty:** The humorous notice (section 3.2) is shown as a last check, and the machine locks if the response is not as expected.
+* **Too much disbelief:** The machine locks without a notice, since anyone can click on it. The user logs in again as usual.
+* **Movement towards the notice:** A real user hesitates and corrects the movement before clicking. A pointer that moves without this is probably automated. This shows that there is a human, not which one.
+
+**Sensitive data**
+* The user turns the method on, and it is off by default. The user is told that it stores biometric data. Nothing else is required of the user.
+* The model is stored on disk, but only as statistics. Key sequences are not stored, and it must not be possible to recreate them. A password that is typed every day could stand out as rare combinations with high counts, so a combination is only stored after it has been seen in many different contexts.
+* The keys are read, and the model is built, in a separate small process with as few privileges as possible. It hands over opinions only, never keys or times.
 
 ---
 
@@ -186,11 +222,11 @@ When the face is being tracked but appears static/passive beyond a defined thres
    * Earlier messages can be shown again from the settings application, in case the user did not finish reading. They are only kept in memory. This is not possible while there is a question.
    * If the extension is not running, the message is shown as a notification in the message center. It then always appears at the same place, and a click is the only possible response.
    * The extension only shows what it is told to over D-Bus, and reports whether the message was clicked, expired or was cancelled. The service holds the deadline, and locks even if the extension fails.
-   * *Face mode:* If the system detects an involuntary gaze shift (a saccade towards the message), a micro-expression/smile (e.g. AU6/AU12) or a natural liveness response, the message quietly fades out and the timer is reset.
-   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. A sufficient typing score (section 2.9) also dismisses it, but a single key press does not. A jiggler only sends input and cannot see the screen, so it does not know where the message is. This does not hold in the message center, where a jiggler that clicks blindly at the right place could dismiss the message (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
+   * *Face mode:* If the system detects an involuntary gaze shift (a saccade towards the message), a micro-expression/smile (e.g. AU6/AU12) or another natural response, and it is tied in time to the message (section 2.10), the message quietly fades out and the timer is reset.
+   * *Camera-less mode:* The user dismisses the notice by clicking it, which confirms user presence. This also applies when mouse activity is disabled as an activity source. Typing does not dismiss it (section 2.9). A jiggler only sends input and cannot see the screen, so it does not know where the message is. This does not hold in the message center, where a jiggler that clicks blindly at the right place could dismiss the message (see section 8). Random mouse movement (*wobbling* / *mouse jiggler*) does **not** dismiss the notice.
 2. **Time to answer:**
    * When 20 % of the time has passed, a ring appears in the message. It empties in one round, and then the machine locks. The message center has no ring, since updating a notification makes it flicker.
-   * The user has the time to answer (default 45 seconds in all) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice or a sufficient typing score in camera-less mode) before the machine locks.
+   * The user has the time to answer (default 45 seconds in all) to give a clear response signal (gaze towards the notice / liveness in face mode, or a click on the notice in camera-less mode) before the machine locks.
 
 ---
 
@@ -334,6 +370,14 @@ When the face is being tracked but appears static/passive beyond a defined thres
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
 9. **Turning Guardian off with several sessions:** When several users are logged in, or the login screen is open in the background, which session has to be unlocked?
 10. **Message center:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
+11. **Recognizing the user by typing (section 2.10):**
+   * **Connected keys:** Should the opinion from a connected key fade only while there is no activity, or also in other ways?
+   * **Other typists:** What is the model compared with? An estimate of how other people type is needed to tell an anomaly from ordinary variation.
+   * **Dependent data:** Key presses that follow each other are not independent. How is overconfidence avoided?
+   * **Speed and errors:** How many key presses are needed to detect another user, and how often is the right user locked out?
+   * **Events without a notice:** Can ordinary work serve as the event, for example that the gaze follows a window that opens, or the pointer before a click? This would disturb the user less often.
+   * **Screen in front of the camera:** Can the moment it is put in place be detected, as a sudden change in the image, and lock the machine?
+   * **Language check:** Is the scoring in section 2.9 still needed, for example until there is a model?
 
 ## 9. Ideas
 
