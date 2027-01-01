@@ -44,6 +44,8 @@
 
 The settings window has short texts only. Concepts are explained on help pages in the same window, with Back and Forward in the title bar and no sidebar. This follows gAudit (`github.com/jeblad/gaudit`).
 
+- **Why it is done this way:** people do not like to ask for help, so the program must not make them do it. It invites them to explore instead, and while they explore, they learn why things are as they are. There is therefore no "Help" button or row.
+- **Exploring must be safe.** Back and Forward never move, and what a click cannot undo is said before the click. Readers arrive at any page in any order, so each page must make sense by itself.
 - **The explanation is where the question arises.** The user should not have to look for it: "Read more" in the description of the group, and the meaning of a difficult word when the pointer is over it.
 - The build turns the pages into files of their own (`src/tool/help_pages.c`), installed beside the program. Only their checksums are compiled in. A page that has been changed since is never shown; the wiki is opened in the browser instead.
 - The build stops at a link to a page or term that does not exist, and at Markdown that is not supported.
