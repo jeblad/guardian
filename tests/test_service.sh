@@ -145,6 +145,28 @@ expect status "Pin  SIM  Connected  Verification"
 expect status "There is a valid recovery code."
 expect status "recognized by check bits"
 
+# A stick that is only a key is ejected when it has been checked, and holds the
+# session open until it is pulled out. It is left alone if it is mounted again.
+refused only-key "$(id_of Pin)" on
+refused only-key 0123456789abcdef on
+$ctl only-key "$(id_of Blue)" on
+expect status "Only a key"
+mv "$away/blue" "$usb/blue"
+expect status "Blue  SIM-blue  Connected"
+for _ in $(seq 30); do [ ! -e "$usb/blue/.ejected" ] || break; sleep 0.1; done
+[ -e "$usb/blue/.ejected" ] || fail "not ejected"
+sleep 1
+expect status "Blue  SIM-blue  Connected"
+rm "$usb/blue/.ejected"
+sleep 1
+[ ! -e "$usb/blue/.ejected" ] || fail "ejected again"
+lacks devices "$usb/blue"
+mv "$usb/blue" "$away/blue"
+for _ in $(seq 30); do
+    case $($ctl status) in *"Blue  SIM-blue  Connected"*) sleep 0.1 ;; *) break ;; esac
+done
+lacks status "Blue  SIM-blue  Connected"
+
 # Without registered keys, there is nothing to lock for.
 for name in Blue Plain Pin; do $ctl remove "$(id_of $name)"; done
 expect status "No keys are registered."

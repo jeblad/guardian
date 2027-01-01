@@ -28,7 +28,15 @@ ctest --preset default
 
 A memory key is a memory stick with a 16 MiB file made by Guardian. The rest of the stick can be used as before. You can register several keys. The screen is locked when the last connected key has been removed, so do not leave a spare key in the machine.
 
-A memory key is an ordinary memory stick to the rest of the system, and should be ejected in the file manager before it is removed. This is easy to forget when you take it with you every time you leave. Guardian only reads from the stick when it is inserted, so its own file is safe. The risk is to other files that have just been saved to the stick, for up to about half a minute, and the system may complain that the stick was not removed properly. Use a stick that you do not need for anything else, or a security key, which has nothing to eject.
+A memory key is an ordinary memory stick to the rest of the system, and should be ejected before it is removed. This is easy to forget when you take it with you every time you leave. Guardian only reads from the stick when it is inserted, so its own file is safe. The risk is to other files that have just been saved to the stick, for up to about half a minute, and the system may complain that the stick was not removed properly.
+
+If you do not use the stick for anything else, turn on **Only used as a key** for it. Guardian then ejects it as soon as it has been checked, and you can pull it out at any time. The session is held open until you do. Click on the stick in the file manager if you need the files on it; eject it yourself afterwards. From the command line:
+
+```sh
+guardianctl only-key ID on
+```
+
+If the service is restarted while such a stick is inserted, insert it again.
 
 ## Security keys
 

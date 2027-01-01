@@ -5,6 +5,8 @@
 
 #include "daemon/keys.h"
 
+#include <fcntl.h>
+#include <gio/gio.h>
 #include <libudev.h>
 #include <mntent.h>
 #include <stdio.h>
@@ -15,6 +17,8 @@
 #include <unistd.h>
 
 #define MOUNT_TABLE "/proc/self/mounts"
+#define EJECTED ".ejected"
+#define BLOCK_DEVICES "/org/freedesktop/UDisks2/block_devices/"
 
 static void free_volume(gpointer data)
 {
@@ -35,6 +39,32 @@ static bool device_exists(dev_t device)
     g_snprintf(path, sizeof path, "/sys/dev/block/%u:%u", major(device),
                minor(device));
     return access(path, F_OK) == 0;
+}
+
+/* The kernel numbers the disks as they appear. Without the number, only the
+ * device can be compared. */
+static uint64_t device_sequence(dev_t device)
+{
+    static const char *const files[] = {"diskseq", "../diskseq"};
+    uint64_t sequence = 0;
+
+    /* A partition does not have a number of its own. */
+    for (size_t i = 0; i < G_N_ELEMENTS(files) && sequence == 0; i++) {
+        char *text = NULL;
+        char *path = g_strdup_printf("/sys/dev/block/%u:%u/%s", major(device),
+                                     minor(device), files[i]);
+        if (g_file_get_contents(path, &text, NULL, NULL)) {
+            sequence = g_ascii_strtoull(text, NULL, 10);
+        }
+        g_free(text);
+        g_free(path);
+    }
+    return sequence;
+}
+
+bool guardian_device_is_attached(dev_t device, uint64_t sequence)
+{
+    return device_exists(device) && device_sequence(device) == sequence;
 }
 
 static void add_usb_volume(GPtrArray *list, struct udev *udev,
@@ -65,6 +95,7 @@ static void add_usb_volume(GPtrArray *list, struct udev *udev,
             udev_device_get_property_value(device, "ID_SERIAL_SHORT"));
         volume->label = guardian_clean_text(label);
         volume->device = info.st_dev;
+        volume->sequence = device_sequence(info.st_dev);
         volume->writable = hasmntopt(mount, MNTOPT_RO) == NULL;
         g_ptr_array_add(list, volume);
     }
@@ -98,7 +129,11 @@ static char *read_simulated(const char *directory)
     const char *entry;
 
     while (entries != NULL && (entry = g_dir_read_name(entries)) != NULL) {
-        g_string_append_printf(names, "%s\n", entry);
+        char *ejected = g_build_filename(directory, entry, EJECTED, NULL);
+        if (access(ejected, F_OK) != 0) {
+            g_string_append_printf(names, "%s\n", entry);
+        }
+        g_free(ejected);
     }
     g_clear_pointer(&entries, g_dir_close);
     return g_string_free(names, FALSE);
@@ -184,6 +219,62 @@ guardian_volumes_find(const struct guardian_volumes *volumes, const char *path)
         }
     }
     return NULL;
+}
+
+/* The name of a block device, such as "sdc1", or NULL. */
+static char *device_name(dev_t device)
+{
+    char *path = g_strdup_printf("/sys/dev/block/%u:%u", major(device),
+                                 minor(device));
+    char *target = g_file_read_link(path, NULL);
+    char *name = target != NULL ? g_path_get_basename(target) : NULL;
+
+    /* Other characters are written differently in a D-Bus path. */
+    for (const char *c = name; c != NULL && *c != '\0'; c++) {
+        if (!g_ascii_isalnum(*c)) {
+            g_clear_pointer(&name, g_free);
+            break;
+        }
+    }
+    g_free(target);
+    g_free(path);
+    return name;
+}
+
+static void eject_simulated(const struct guardian_volume *volume)
+{
+    char *path = g_build_filename(volume->path, EJECTED, NULL);
+    const int fd = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+
+    if (fd >= 0) {
+        close(fd);
+    }
+    g_free(path);
+}
+
+void guardian_volume_eject(const struct guardian_volumes *volumes,
+                           const struct guardian_volume *volume)
+{
+    if (volumes->simulated != NULL) {
+        eject_simulated(volume);
+        return;
+    }
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, NULL);
+    char *name = device_name(volume->device);
+    if (bus != NULL && name != NULL) {
+        GVariantBuilder options;
+        char *path = g_strconcat(BLOCK_DEVICES, name, NULL);
+        g_variant_builder_init(&options, G_VARIANT_TYPE("a{sv}"));
+        g_variant_builder_add(&options, "{sv}", "auth.no_user_interaction",
+                              g_variant_new_boolean(TRUE));
+        g_dbus_connection_call(bus, "org.freedesktop.UDisks2", path,
+                               "org.freedesktop.UDisks2.Filesystem", "Unmount",
+                               g_variant_new("(a{sv})", &options), NULL,
+                               G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
+        g_free(path);
+    }
+    g_free(name);
+    g_clear_object(&bus);
 }
 
 bool guardian_volume_has_room(const struct guardian_volume *volume,

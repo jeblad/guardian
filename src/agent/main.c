@@ -157,8 +157,9 @@ static guint connected_keys(GDBusProxy *service, GString *names)
     if (keys != NULL
         && g_variant_is_of_type(keys, G_VARIANT_TYPE(GUARDIAN_KEYS_TYPE))) {
         g_variant_iter_init(&iterator, keys);
-        while (g_variant_iter_next(&iterator, "(&s&s&s&sxbb)", NULL, NULL,
-                                   &name, NULL, NULL, &connected, NULL)) {
+        while (g_variant_iter_next(&iterator, "(&s&s&s&sxbbb)", NULL, NULL,
+                                   &name, NULL, NULL, &connected, NULL,
+                                   NULL)) {
             if (connected) {
                 g_string_append_printf(names, "%s%s", count > 0 ? ", " : "",
                                        name);

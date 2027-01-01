@@ -71,6 +71,11 @@ static const char interface_xml[] =
     /* Takes the ID of the key and the new name. */
     "<method name='RenameKey'><arg type='s' direction='in'/>"
     "<arg type='s' direction='in'/></method>"
+    /* Takes the ID of a memory key, and whether the stick is only used as a key.
+     * If it is, it is ejected when it has been checked, from the next time it is
+     * inserted. */
+    "<method name='SetKeyOnly'><arg type='s' direction='in'/>"
+    "<arg type='b' direction='in'/></method>"
     "<method name='RemoveKey'><arg type='s' direction='in'/></method>"
     /* Returns a new recovery code. It becomes valid when the same program calls
      * ConfirmRecoveryCode with it, after the user has stored it. */
@@ -121,9 +126,9 @@ static void add_keys(GVariantBuilder *list, const char *kind,
 {
     for (guint i = 0; i < keys->list->len; i++) {
         const struct guardian_key *key = g_ptr_array_index(keys->list, i);
-        g_variant_builder_add(list, "(ssssxbb)", kind, key->id, key->name,
+        g_variant_builder_add(list, "(ssssxbbb)", kind, key->id, key->name,
                               key->detail, (gint64)key->last_used,
-                              key->connected, key->pin);
+                              key->connected, key->pin, key->only_key);
     }
 }
 
@@ -147,7 +152,8 @@ static bool is_suitable(const struct guardian_monitor *monitor,
             g_ptr_array_index(monitor->memory_keys.list, i);
         if (key->connected) {
             char *directory = g_path_get_dirname(key->path);
-            const bool same = g_str_equal(directory, volume->path);
+            const bool same = g_str_equal(directory, volume->path)
+                || (volume->device != 0 && volume->device == key->device);
             g_free(directory);
             if (same) {
                 return false;
@@ -574,6 +580,28 @@ static void rename_key(struct service *service,
     finish(service, invocation, guardian_keys_save(keys, key));
 }
 
+static void set_key_only(struct service *service,
+                         GDBusMethodInvocation *invocation, GVariant *arguments)
+{
+    const char *id = NULL;
+    gboolean only = FALSE;
+
+    g_variant_get(arguments, "(&sb)", &id, &only);
+    struct guardian_keys *keys = &service->monitor.memory_keys;
+    struct guardian_key *key = guardian_keys_find(keys, id);
+    if (key == NULL) {
+        return_error(invocation, GUARDIAN_ERROR_INVALID);
+        return;
+    }
+    const bool before = key->only_key;
+    key->only_key = only;
+    const bool saved = guardian_keys_save(keys, key);
+    if (!saved) {
+        key->only_key = before;
+    }
+    finish(service, invocation, saved);
+}
+
 static void remove_key(struct service *service,
                        GDBusMethodInvocation *invocation, GVariant *arguments)
 {
@@ -640,6 +668,8 @@ static void perform(struct service *service, GDBusMethodInvocation *invocation)
         add_key(service, invocation, arguments);
     } else if (g_str_equal(method, "RenameKey")) {
         rename_key(service, invocation, arguments);
+    } else if (g_str_equal(method, "SetKeyOnly")) {
+        set_key_only(service, invocation, arguments);
     } else if (g_str_equal(method, "RemoveKey")) {
         remove_key(service, invocation, arguments);
     } else if (g_str_equal(method, "NewRecoveryCode")) {

@@ -20,6 +20,10 @@
  * over again, and the user could not get in. */
 #define LOCK_ATTEMPTS 20U
 
+/* How many polls to try to eject a stick. It is often in use just after it has
+ * been inserted, for example by the file manager. */
+#define EJECT_ATTEMPTS 20U
+
 /* Includes time spent suspended. */
 static uint64_t now_ms(void)
 {
@@ -31,11 +35,27 @@ static uint64_t now_ms(void)
     return (uint64_t)now.tv_sec * 1000U + (uint64_t)now.tv_nsec / 1000000U;
 }
 
+/* Whether the stick of a key that has been checked is still in place. */
+static bool is_attached(const struct guardian_key *key)
+{
+    if (key->device != 0) {
+        return guardian_device_is_attached(key->device, key->sequence);
+    }
+    char *directory = g_path_get_dirname(key->path); /* Simulated. */
+    const bool exists = g_file_test(directory, G_FILE_TEST_IS_DIR);
+    g_free(directory);
+    return exists;
+}
+
 /* A key that stays in place is verified only when it appears. */
 static bool find_key(const struct guardian_monitor *monitor,
                      struct guardian_key *key)
 {
     const GPtrArray *volumes = monitor->volumes.list;
+
+    if (key->connected && key->held) {
+        return is_attached(key);
+    }
     char *name = guardian_key_file_name(key->id);
     char *state = guardian_keys_state_path(&monitor->memory_keys, key->id);
     bool found = false;
@@ -52,6 +72,11 @@ static bool find_key(const struct guardian_monitor *monitor,
                 const enum guardian_token_result result =
                     guardian_token_verify(path, state);
                 found = result == GUARDIAN_TOKEN_ACCEPTED;
+                if (found) {
+                    key->device = volume->device;
+                    key->sequence = volume->sequence;
+                    key->ejects_left = key->only_key ? EJECT_ATTEMPTS : 0;
+                }
                 /* An error may be temporary, so try again next time. */
                 key->refused = !found && result != GUARDIAN_TOKEN_ERROR;
             }
@@ -81,6 +106,29 @@ static bool set_connected(const struct guardian_keys *keys,
     return true;
 }
 
+/* Ejects the stick once each time it is inserted. If the user mounts it again
+ * to get at the files, it is left alone. */
+static void eject(const struct guardian_monitor *monitor,
+                  struct guardian_key *key)
+{
+    char *directory = g_path_get_dirname(key->path);
+    const struct guardian_volume *volume =
+        guardian_volumes_find(&monitor->volumes, directory);
+
+    g_free(directory);
+    if (volume == NULL) {
+        key->ejects_left = 0;
+        return;
+    }
+    /* From now on, the file may be gone at any time. */
+    key->held = true;
+    guardian_volume_eject(&monitor->volumes, volume);
+    if (--key->ejects_left == 0) {
+        g_printerr(_("Could not eject %s. A program may be using it.\n"),
+                   key->name);
+    }
+}
+
 static bool update_memory_keys(struct guardian_monitor *monitor)
 {
     const bool new_volumes = guardian_volumes_update(&monitor->volumes);
@@ -94,6 +142,12 @@ static bool update_memory_keys(struct guardian_monitor *monitor)
         }
         changed = set_connected(&monitor->memory_keys, key,
                                 find_key(monitor, key)) || changed;
+        if (!key->connected) {
+            key->held = false;
+            key->ejects_left = 0;
+        } else if (key->ejects_left > 0) {
+            eject(monitor, key);
+        }
     }
     return changed;
 }

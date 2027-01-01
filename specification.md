@@ -89,6 +89,7 @@ Wherever this document says that the key is inserted, it means the key enrolled 
   * **A raw partition** without a file system, for a dedicated stick. The system reads it directly and mounts nothing.
 
   The format is the same in both cases. The current and the previous record are each stored in one encrypted block within it.
+  * If a stick with a regular file is not used for anything else, the user can choose to have it ejected (unmounted) as soon as the file has been checked. It can then be pulled out at any time without harming the file system. The stick counts as connected until the device itself is gone. A device that has been inserted again has another sequence number from the kernel, and must be checked anew. The stick is ejected once each time it is inserted, so that the user can mount it again.
   * Copying files from the stick does not include a raw partition. A block-level copy of the whole device (e.g. with `dd`) does. The raw partition is therefore an obstacle to casual copying, not a security boundary.
   * **Position:** The position of a block is derived with a keyed hash (e.g. HMAC) from a secret held by the machine and the sequence number. It therefore changes at each login, and only the machine can predict it.
   * **Content:** Each block contains a format version, a sequence number and a random value. It is encrypted with authenticated encryption, using a key held by the machine and bound to the position and sequence number. Without the key, a block cannot be read, altered unnoticed, or distinguished from the surrounding random data.

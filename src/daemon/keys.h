@@ -31,6 +31,10 @@ struct guardian_key {
                                             * information only. */
     int64_t last_used;                     /* Seconds since 1970. */
 
+    /* Memory keys only: the stick has no other use, so it is ejected as soon as
+     * it has been checked, and can be pulled out at any time. */
+    bool only_key;
+
     /* Security keys only. Neither is secret. */
     GBytes *credential;
     uint8_t public_key[GUARDIAN_PUBLIC_KEY_SIZE];
@@ -45,6 +49,13 @@ struct guardian_key {
      * file is while the key is connected. */
     bool refused;
     char *path;
+    /* Memory keys only: the device that the file was found on. If the key is
+     * held, it counts as connected until the device is gone, whether or not the
+     * file system is mounted. */
+    dev_t device;
+    uint64_t sequence;
+    bool held;
+    unsigned ejects_left;
 };
 
 /* The registered keys of one kind. Each has a file ID.conf in the directory. A

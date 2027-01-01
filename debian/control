@@ -35,6 +35,7 @@ Recommends:
  fortunes,
  gnome-shell (>= 51~),
  guardian-settings,
+ udisks2,
 Suggests:
  libpam-pwquality,
 Description: lock the screen when the user leaves the workstation

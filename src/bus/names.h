@@ -25,8 +25,8 @@
 #define GUARDIAN_KIND_SECURITY "security"
 
 /* The type of the property Keys: kind, ID, name, details about the device, last
- * used, connected, registered with a PIN. */
-#define GUARDIAN_KEYS_TYPE "a(ssssxbb)"
+ * used, connected, registered with a PIN, only used as a key. */
+#define GUARDIAN_KEYS_TYPE "a(ssssxbbb)"
 /* The type of the property Devices, which lists what can be registered as a key:
  * kind, path, label, details, whether it has a PIN. */
 #define GUARDIAN_DEVICES_TYPE "a(ssssb)"

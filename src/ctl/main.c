@@ -85,13 +85,13 @@ static void show_keys(GVariant *values, const char *wanted)
     GVariantIter *keys = NULL;
     const char *kind = NULL, *id = NULL, *name = NULL, *detail = NULL;
     gint64 last_used = 0;
-    gboolean connected = FALSE, pin = FALSE;
+    gboolean connected = FALSE, pin = FALSE, only = FALSE;
 
     if (!g_variant_lookup(values, "Keys", GUARDIAN_KEYS_TYPE, &keys)) {
         return;
     }
-    while (g_variant_iter_next(keys, "(&s&s&s&sxbb)", &kind, &id, &name,
-                               &detail, &last_used, &connected, &pin)) {
+    while (g_variant_iter_next(keys, "(&s&s&s&sxbbb)", &kind, &id, &name,
+                               &detail, &last_used, &connected, &pin, &only)) {
         if (!g_str_equal(kind, wanted)) {
             continue;
         }
@@ -102,6 +102,8 @@ static void show_keys(GVariant *values, const char *wanted)
         if (g_str_equal(kind, GUARDIAN_KIND_SECURITY)) {
             g_print("  %s", pin ? _("Verification")
                                 : _("Presence"));
+        } else if (only) {
+            g_print("  %s", _("Only a key"));
         }
         g_print("\n");
         g_free(when);
@@ -353,7 +355,10 @@ static bool valid_command(int count, char **words)
                                    || g_str_equal(words[1], "off")))))
         || (count == 3 && (g_str_equal(words[0], "set")
                            || g_str_equal(words[0], "add")
-                           || g_str_equal(words[0], "rename")));
+                           || g_str_equal(words[0], "rename")
+                           || (g_str_equal(words[0], "only-key")
+                               && (g_str_equal(words[2], "on")
+                                   || g_str_equal(words[2], "off")))));
 }
 
 static int run(GDBusConnection *bus, char **words, bool use_pin)
@@ -383,6 +388,11 @@ static int run(GDBusConnection *bus, char **words, bool use_pin)
     }
     if (g_str_equal(words[0], "remove")) {
         return change(bus, "RemoveKey", g_variant_new("(s)", words[1]));
+    }
+    if (g_str_equal(words[0], "only-key")) {
+        return change(bus, "SetKeyOnly",
+                      g_variant_new("(sb)", words[1],
+                                    g_str_equal(words[2], "on")));
     }
     if (g_str_equal(words[0], "add")) {
         return add_key(bus, words[1], words[2], use_pin);
@@ -417,6 +427,7 @@ int main(int argc, char **argv)
         "  devices\n"
         "  add DEVICE NAME\n"
         "  rename ID NAME\n"
+        "  only-key ID on|off\n"
         "  remove ID\n"
         "  new-recovery-code\n"
         "  ask\n"

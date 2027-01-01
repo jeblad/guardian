@@ -207,6 +207,8 @@ static struct guardian_key *load_key(const struct guardian_keys *keys,
         }
         if (key != NULL) {
             g_strlcpy(key->id, id, sizeof key->id);
+            key->only_key =
+                g_key_file_get_boolean(file, GROUP, "only-key", NULL);
             key->last_used =
                 g_key_file_get_int64(file, GROUP, "last-used", NULL);
         }
@@ -310,6 +312,8 @@ bool guardian_keys_save(const struct guardian_keys *keys,
     g_key_file_set_int64(file, GROUP, "last-used", key->last_used);
     if (keys->kind == GUARDIAN_SECURITY_KEY) {
         save_credential(file, key);
+    } else {
+        g_key_file_set_boolean(file, GROUP, "only-key", key->only_key);
     }
     const bool ok = guardian_save_private(path, file);
     g_free(path);
