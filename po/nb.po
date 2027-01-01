@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 12:13+0100\n"
+"POT-Creation-Date: 2027-01-01 13:57+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -437,10 +437,6 @@ msgid ""
 msgstr ""
 "Spørsmålet vises av guardian-agent. Skjermen låses hvis du ikke svarer."
 
-#: src/app/main.c:1191
-msgid "Protects this machine when you leave it."
-msgstr "Beskytter maskinen når du går fra den."
-
 #. TRANSLATORS: Your name, and optionally your address. One per line.
 #: src/app/main.c:1197
 msgid "translator-credits"
@@ -724,20 +720,20 @@ msgstr "Tilkoblet: %s\n"
 msgid "Removed: %s\n"
 msgstr "Tatt ut: %s\n"
 
-#: src/daemon/monitor.c:127
+#: src/daemon/monitor.c:137
 #, c-format
 msgid "Could not eject %s. A program may be using it.\n"
 msgstr "Kunne ikke løse ut %s. Et program bruker den kanskje.\n"
 
-#: src/daemon/monitor.c:214
+#: src/daemon/monitor.c:224
 msgid "The screen would have been locked now."
 msgstr "Skjermen ville ha blitt låst nå."
 
-#: src/daemon/monitor.c:221
+#: src/daemon/monitor.c:231
 msgid "The screen is locked."
 msgstr "Skjermen er låst."
 
-#: src/daemon/monitor.c:231
+#: src/daemon/monitor.c:241
 msgid "Could not confirm that the screen was locked."
 msgstr "Kunne ikke bekrefte at skjermen ble låst."
 
@@ -792,6 +788,9 @@ msgstr "Prøvekjøring"
 #: extension/switch.js:145
 msgid "Locking"
 msgstr "Låser"
+
+#~ msgid "Protects this machine when you leave it."
+#~ msgstr "Beskytter maskinen når du går fra den."
 
 #~ msgid "Memory sticks that you carry with you"
 #~ msgstr "Minnepinner som du har med deg"

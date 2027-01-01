@@ -1187,8 +1187,8 @@ static void on_about(struct app *app)
     adw_about_dialog_set_version(about, GUARDIAN_VERSION);
     adw_about_dialog_set_developer_name(about, developers[0]);
     adw_about_dialog_set_developers(about, (const char **)(uintptr_t)developers);
-    adw_about_dialog_set_comments(
-        about, _("Protects this machine when you leave it."));
+    /* Without a description or other links, the website is shown on the first
+     * page, and there is no page with details. */
     adw_about_dialog_set_website(about, GUARDIAN_WEBSITE);
     adw_about_dialog_set_issue_url(about, GUARDIAN_WEBSITE "/issues");
     adw_about_dialog_set_copyright(about, "© 2026 John Erling Blad");

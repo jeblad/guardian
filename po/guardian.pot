@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 12:13+0100\n"
+"POT-Creation-Date: 2027-01-01 13:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -418,10 +418,6 @@ msgid ""
 "respond."
 msgstr ""
 
-#: src/app/main.c:1191
-msgid "Protects this machine when you leave it."
-msgstr ""
-
 #. TRANSLATORS: Your name, and optionally your address. One per line.
 #: src/app/main.c:1197
 msgid "translator-credits"
@@ -692,20 +688,20 @@ msgstr ""
 msgid "Removed: %s\n"
 msgstr ""
 
-#: src/daemon/monitor.c:127
+#: src/daemon/monitor.c:137
 #, c-format
 msgid "Could not eject %s. A program may be using it.\n"
 msgstr ""
 
-#: src/daemon/monitor.c:214
+#: src/daemon/monitor.c:224
 msgid "The screen would have been locked now."
 msgstr ""
 
-#: src/daemon/monitor.c:221
+#: src/daemon/monitor.c:231
 msgid "The screen is locked."
 msgstr ""
 
-#: src/daemon/monitor.c:231
+#: src/daemon/monitor.c:241
 msgid "Could not confirm that the screen was locked."
 msgstr ""
 
