@@ -15,7 +15,7 @@
 1. **Low friction, high security:** The user shall remain logged in during low keyboard/mouse activity (e.g. reading) as long as physical presence is confirmed, while the machine locks quickly when the user leaves.
 2. **Separation of authentication and presence:** Strong authentication (key + PIN or password, or a long PUK) is used to open the session. Presence (the user's face or the inserted key) and, in camera-less mode, input activity only keep an open session open. They never unlock the machine. Section 2 explains the difference.
 3. **Fail-closed:** In the event of a crash, process tampering, a missing camera or a security rule violation, the system shall always fail to a locked state.
-4. **Privacy (ephemeral biometrics):** The face reference (embedding) is created only at login, stored exclusively in volatile memory (RAM), and deleted immediately on every transition to the locked state and on logout. Methods that must learn over a long time, such as recognizing the user by typing (section 2.10), need a stored model. Such a model is biometric data: it is only created when the user turns the method on, it is encrypted, and what was typed cannot be recreated from it.
+4. **Privacy (ephemeral biometrics):** Unless the user turns on "Store biometrics" for the camera (section 2), the face reference (embedding) is created only at login, stored exclusively in volatile memory (RAM), and deleted immediately on every transition to the locked state and on logout. Methods that must learn over a long time, such as recognizing the user by typing (section 2.10), need a stored model. Such a model is biometric data: it is only created when the user turns the method on, it is encrypted, and what was typed cannot be recreated from it.
 5. **Low resource usage:** Continuous monitoring shall use lightweight tracking (bounding box / landmarks / eye movement). Heavier operations (face recognition and liveness checks) run only in response to events.
 6. **Improve, do not dictate:** The system shall improve the situation the user is in, using the equipment the user already has. It shall not require the user to work in a specific way.
 
@@ -34,6 +34,15 @@ The rest of this document builds on the difference between knowing *who* the use
 * **The user must be verified again** when the verification is lost. There are two ways to lose it, and the machine locks in both:
   * **User away:** There is no longer any sign of presence, or the key has been removed.
   * **User unknown:** Somebody is there, but it may be someone else. A method such as recognizing the user by typing (section 2.10), or the face of another person, can cause this. A sign of presence cannot prevent it, since anyone can give one.
+
+**Stored biometrics.** What a method can show depends on whether it has something stored to compare with:
+
+| Method | Nothing stored | Stored, if the user turns it on |
+|---|---|---|
+| **Camera** | The face is followed from when the machine was unlocked. This is mostly user presence, but another face still means *user unknown*. | The face can be compared with the user's own. |
+| **Keyboard** | Typing is only activity (section 2.9). | An anomaly in the way of typing means *user unknown* (section 2.10). |
+
+The two are not symmetric. A face can be learned in a moment when the machine is unlocked, but the way of typing takes a long time to learn, so that method does not work without a stored model. The camera therefore gets a separate switch, "Store biometrics", which is off by default. For the keyboard, turning on the method is the same as allowing the model to be stored, and the user is told so.
 
 In practice, users take the key with them when they leave. When they come back, they insert it and enter the PIN, which verifies them. From then on, signs of presence are enough, until they leave again.
 
@@ -387,8 +396,8 @@ When the face is being tracked but appears static/passive beyond a defined thres
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.
    * **PUK without the service:** When the service has stopped, the session is unlocked with the PUK (section 2.5). The login must then check it, and limit the attempts, by itself. How is this done? A user without a valid PUK would be locked out, so should Guardian require one before it takes part in the login?
    * **The face at login:** Should the face be used to log in at all? If so, it would take the place of a memory key, together with the password of the account. There are two kinds of reference to compare the face with:
-     * **The face seen when the machine was unlocked** is kept in RAM only. It shows that the person is still the one who was verified then, and reveals it if somebody else takes over. It cannot be used to log in, since there is nothing to compare with before that. This is what the rest of this document assumes.
-     * **A stored face** could show who it is at login. It is biometric data on disk, which the user cannot replace if it leaks, and an ordinary camera may be deceived by a picture. How would it be protected?
+     * **The face seen when the machine was unlocked** is kept in RAM only. It shows that the person is still the one who was verified then, and reveals it if somebody else takes over. It cannot be used to log in, since there is nothing to compare with before that. This is what the rest of this document assumes, and how it works when "Store biometrics" is off.
+     * **A stored face** could show who it is at login. It is biometric data on disk, which the user cannot replace if it leaks, and an ordinary camera may be deceived by a picture. It is only kept if the user turns on "Store biometrics". How would it be protected, and should it be used for login or only to recognize the user in an open session?
 8. **Coercion:** What should happen if the user is forced to unlock the machine?
 9. **Turning Guardian off with several sessions:** When several users are logged in, or the login screen is open in the background, which session has to be unlocked?
 10. **Message center:** Notifications always appear at the same place. Is it a problem that a jiggler can click there without seeing the screen?
