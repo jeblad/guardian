@@ -9,10 +9,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define GUARDIAN_HARD_LOCK_DEFAULT 7U
+/* The normal times. The settings application also offers a fast one, which is half
+ * as long, and a slow one, which is twice as long. Others can be set from the
+ * command line. */
+#define GUARDIAN_HARD_LOCK_DEFAULT 14U
 #define GUARDIAN_HARD_LOCK_MIN 1U
 #define GUARDIAN_HARD_LOCK_MAX 60U
-#define GUARDIAN_ANSWER_DEFAULT 45U
+#define GUARDIAN_ANSWER_DEFAULT 30U
 #define GUARDIAN_ANSWER_MIN 5U
 #define GUARDIAN_ANSWER_MAX 120U
 

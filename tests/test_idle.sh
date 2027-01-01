@@ -34,10 +34,10 @@ GSETTINGS_BACKEND=keyfile "$agent" --session-bus >>"$dir/log" 2>&1 &
 agent_pid=$!
 trap 'kill "$fake_pid" "$agent_pid" 2>/dev/null || :; cleanup' EXIT
 
-# The time to answer, 45 seconds, is over when the screen is dimmed.
-watches 555000
-$ctl set answer-seconds 30
+# The time to answer, 30 seconds, is over when the screen is dimmed.
 watches 570000
+$ctl set answer-seconds 60
+watches 540000
 sleep 1.5
 lacks status "asked for a response"
 
