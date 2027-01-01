@@ -340,9 +340,21 @@ bool guardian_monitor_ask(struct guardian_monitor *monitor)
     if (!monitor->settings.switches.enabled) {
         return false;
     }
-    guardian_question_ask(&monitor->question, monitor->settings.answer_seconds,
-                          now_ms());
+    guardian_question_ask(
+        &monitor->question,
+        monitor->settings.answer_seconds + GUARDIAN_DIMMING_SECONDS, now_ms());
     return true;
+}
+
+bool guardian_monitor_ask_idle(struct guardian_monitor *monitor)
+{
+    /* The key watch is armed while it waits for a key to come back. */
+    if (guardian_monitor_has_key(monitor) || monitor->watch.armed
+        || (!monitor->dry_run
+            && guardian_screen_is_locked(monitor->all_sessions))) {
+        return false;
+    }
+    return guardian_monitor_ask(monitor);
 }
 
 bool guardian_monitor_answer(struct guardian_monitor *monitor)

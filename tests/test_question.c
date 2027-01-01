@@ -29,5 +29,14 @@ int main(void)
     guardian_question_ask(&question, 5, 20000);
     CHECK(!guardian_question_answer(&question, 19999));
     CHECK(guardian_question_expired(&question, 19999));
+
+    /* The time to answer ends when the screen is dimmed. */
+    CHECK(guardian_question_wait(600, 45) == 555);
+    CHECK(guardian_question_wait(300, 120) == 180);
+    /* The screen is never dimmed, or too soon. */
+    CHECK(guardian_question_wait(0, 45) == 255);
+    CHECK(guardian_question_wait(60, 120) == 30);
+    CHECK(guardian_question_wait(1, 5) == 1);
+    CHECK(guardian_question_wait(UINT32_MAX, 5) == UINT32_MAX - 5);
     return EXIT_SUCCESS;
 }

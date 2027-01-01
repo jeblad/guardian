@@ -70,5 +70,5 @@ expect status "asked for a response"
 mv "$away/last" "$usb/last"
 expect status "A key is connected."
 lacks status "asked for a response"
-sleep 5
+sleep 15
 [ "$(locks)" = 4 ] || fail "locked although the key was inserted"

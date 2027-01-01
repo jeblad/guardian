@@ -12,6 +12,7 @@
 #include "agent/text.h"
 #include "bus/names.h"
 #include "core/process.h"
+#include "core/question.h"
 
 #include <gio/gdesktopappinfo.h>
 #include <gio/gio.h>
@@ -43,6 +44,12 @@
 #define INHIBIT_IDLE 8U
 #define MAX_INHIBITORS 3 /* More do not fit in the message. */
 #define MAX_REASON 60    /* Characters. */
+
+/* When the desktop dims the screen, and how long the user has been inactive. */
+#define SESSION_SCHEMA "org.gnome.desktop.session"
+#define BLANK_KEY "idle-delay"
+#define IDLE_NAME "org.gnome.Mutter.IdleMonitor"
+#define IDLE_PATH "/org/gnome/Mutter/IdleMonitor/Core"
 
 /* Values from the specification of desktop notifications. */
 #define URGENCY_NORMAL 1
@@ -90,6 +97,10 @@ struct agent {
     bool has_messages;     /* As last announced. */
     guint32 earlier; /* The earlier message in the extension, or 0. */
     guint32 notice; /* The question in the extension, 0 if not shown there. */
+    GSettings *session_settings;  /* NULL if the desktop has none. */
+    bool has_idle;                /* The desktop tells about inactivity. */
+    guint32 idle_watch;           /* 0 if there is none. */
+    guint32 wait_seconds;         /* Of the watch. */
     guint64 deadline_ms;          /* Of the question, 0 if there is none. */
     const char *question_text;    /* As last shown. */
     guint32 shown[MESSAGE_COUNT]; /* Notification IDs, 0 if not shown. */
@@ -314,9 +325,10 @@ static guint32 show_in_extension(const struct agent *agent, const char *text,
 static bool ask_in_extension(struct agent *agent)
 {
     const guint64 now = now_ms();
+    /* The ring is empty when the screen starts to dim. The message stays. */
+    const guint64 end = agent->deadline_ms - GUARDIAN_DIMMING_SECONDS * 1000U;
     const guint32 total =
-        now < agent->deadline_ms
-            ? (guint32)MIN(agent->deadline_ms - now, G_MAXUINT32) : 0;
+        now < end ? (guint32)MIN(end - now, G_MAXUINT32) : 0;
     char *text = check_text(read_message(agent->messages_dir));
 
     if (text == NULL) {
@@ -616,25 +628,147 @@ static void update_turned_off(struct agent *agent, bool on)
     agent->was_on = on;
 }
 
+/* Returns NULL if the desktop has no such setting. */
+static GSettings *open_settings(const char *name, const char *key)
+{
+    GSettingsSchemaSource *source = g_settings_schema_source_get_default();
+    GSettingsSchema *schema = source != NULL
+        ? g_settings_schema_source_lookup(source, name, TRUE) : NULL;
+    GSettings *settings = NULL;
+
+    if (schema == NULL) {
+        return NULL;
+    }
+    if (g_settings_schema_has_key(schema, key)) {
+        settings = g_settings_new_full(schema, NULL, NULL);
+    }
+    g_settings_schema_unref(schema);
+    return settings;
+}
+
 /* Whether locking is turned off in the desktop, for example by an
  * administrator. */
 static bool locking_is_disabled(void)
 {
-    GSettingsSchemaSource *source = g_settings_schema_source_get_default();
-    GSettingsSchema *schema = source != NULL
-        ? g_settings_schema_source_lookup(source, LOCKDOWN_SCHEMA, TRUE) : NULL;
-    bool disabled = false;
+    GSettings *settings = open_settings(LOCKDOWN_SCHEMA, LOCKDOWN_KEY);
+    const bool disabled =
+        settings != NULL && g_settings_get_boolean(settings, LOCKDOWN_KEY);
 
-    if (schema == NULL) {
-        return false;
-    }
-    if (g_settings_schema_has_key(schema, LOCKDOWN_KEY)) {
-        GSettings *settings = g_settings_new_full(schema, NULL, NULL);
-        disabled = g_settings_get_boolean(settings, LOCKDOWN_KEY);
-        g_object_unref(settings);
-    }
-    g_settings_schema_unref(schema);
+    g_clear_object(&settings);
     return disabled;
+}
+
+static GVariant *call_idle(const struct agent *agent, const char *method,
+                           GVariant *arguments, const char *type)
+{
+    GError *error = NULL;
+    GVariant *reply = g_dbus_connection_call_sync(
+        agent->session, IDLE_NAME, IDLE_PATH, IDLE_NAME, method, arguments,
+        type != NULL ? G_VARIANT_TYPE(type) : NULL,
+        G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL, &error);
+
+    if (reply == NULL) {
+        g_printerr("%s: %s\n", method, error->message);
+        g_error_free(error);
+    }
+    return reply;
+}
+
+/* Waits for the user to be inactive, so long that the time to answer is over when
+ * the desktop starts to dim the screen. */
+static void update_idle_watch(struct agent *agent)
+{
+    GVariant *value =
+        g_dbus_proxy_get_cached_property(agent->service, "AnswerSeconds");
+    const bool known = value != NULL
+        && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32);
+    const guint32 answer = known ? g_variant_get_uint32(value) : 0;
+    const guint32 blank = agent->session_settings != NULL
+        ? g_settings_get_uint(agent->session_settings, BLANK_KEY) : 0;
+    const guint32 wait = guardian_question_wait(blank, answer);
+
+    g_clear_pointer(&value, g_variant_unref);
+    if (!agent->has_idle || !known
+        || (agent->idle_watch != 0 && wait == agent->wait_seconds)) {
+        return;
+    }
+    if (agent->idle_watch != 0) {
+        GVariant *reply = call_idle(agent, "RemoveWatch",
+                                    g_variant_new("(u)", agent->idle_watch), NULL);
+        g_clear_pointer(&reply, g_variant_unref);
+        agent->idle_watch = 0;
+    }
+    GVariant *reply = call_idle(agent, "AddIdleWatch",
+                                g_variant_new("(t)", (guint64)wait * 1000U),
+                                "(u)");
+    if (reply != NULL) {
+        g_variant_get(reply, "(u)", &agent->idle_watch);
+        g_variant_unref(reply);
+        agent->wait_seconds = wait;
+    }
+}
+
+/* The user has been inactive. The service knows whether to ask, and refuses if a
+ * key is connected or the screen is locked. */
+static void on_idle(GDBusConnection *session, const char *sender,
+                    const char *path, const char *interface, const char *signal,
+                    GVariant *arguments, gpointer data)
+{
+    const struct agent *agent = data;
+    guint32 id = 0;
+
+    (void)session;
+    (void)sender;
+    (void)path;
+    (void)interface;
+    (void)signal;
+    if (!g_variant_is_of_type(arguments, G_VARIANT_TYPE("(u)"))) {
+        return;
+    }
+    g_variant_get(arguments, "(u)", &id);
+    if (id != 0 && id == agent->idle_watch) {
+        g_dbus_proxy_call(agent->service, "AskIdle", NULL,
+                          G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL,
+                          NULL, NULL);
+    }
+}
+
+static void on_idle_appeared(GDBusConnection *session, const char *name,
+                             const char *owner, gpointer data)
+{
+    struct agent *agent = data;
+
+    (void)session;
+    (void)name;
+    (void)owner;
+    agent->has_idle = true;
+    update_idle_watch(agent);
+}
+
+static void on_idle_vanished(GDBusConnection *session, const char *name,
+                             gpointer data)
+{
+    struct agent *agent = data;
+
+    (void)session;
+    (void)name;
+    agent->has_idle = false;
+    agent->idle_watch = 0;
+}
+
+static void watch_inactivity(struct agent *agent)
+{
+    agent->session_settings = open_settings(SESSION_SCHEMA, BLANK_KEY);
+    if (agent->session_settings != NULL) {
+        g_signal_connect_swapped(agent->session_settings, "changed::" BLANK_KEY,
+                                 G_CALLBACK(update_idle_watch), agent);
+    }
+    g_dbus_connection_signal_subscribe(
+        agent->session, IDLE_NAME, IDLE_NAME, "WatchFired", IDLE_PATH, NULL,
+        G_DBUS_SIGNAL_FLAGS_NONE, on_idle, agent, NULL);
+    g_bus_watch_name_on_connection(
+        agent->session, IDLE_NAME, G_BUS_NAME_WATCHER_FLAGS_NONE,
+        on_idle_appeared, on_idle_vanished, agent, NULL);
 }
 
 /* GNOME Shell shows the lock screen for an account without a password, but
@@ -813,6 +947,7 @@ static void on_change(GDBusProxy *service, struct agent *agent)
     }
     update_question(service, agent);
     update_lock_failed(service, agent);
+    update_idle_watch(agent);
 
     if (off) {
         withdraw(agent, MESSAGE_KEY_STILL_CONNECTED);
@@ -910,6 +1045,7 @@ int main(int argc, char **argv)
         agent.session, GUARDIAN_NOTICE_NAME, G_BUS_NAME_WATCHER_FLAGS_NONE,
         on_extension_appeared, on_extension_vanished, &agent, NULL);
     export_history(&agent);
+    watch_inactivity(&agent);
 
     GMainLoop *loop = g_main_loop_new(NULL, FALSE);
     on_change(service, &agent);
@@ -920,6 +1056,7 @@ int main(int argc, char **argv)
     g_main_loop_run(loop);
     g_main_loop_unref(loop);
     guardian_history_clear(&agent.history);
+    g_clear_object(&agent.session_settings);
     g_clear_pointer(&agent.node, g_dbus_node_info_unref);
     g_object_unref(service);
     g_object_unref(agent.session);

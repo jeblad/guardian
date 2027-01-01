@@ -13,7 +13,6 @@ void guardian_settings_defaults(struct guardian_settings *settings)
     *settings = (struct guardian_settings){
         .switches = {.enabled = true, .camera = true},
         .hard_lock_seconds = GUARDIAN_HARD_LOCK_DEFAULT,
-        .ask_minutes = GUARDIAN_ASK_DEFAULT,
         .answer_seconds = GUARDIAN_ANSWER_DEFAULT,
         .password_length = guardian_password_length()
     };
@@ -37,16 +36,6 @@ bool guardian_settings_set_password_length(struct guardian_settings *settings,
         return false;
     }
     settings->password_length = length;
-    return true;
-}
-
-bool guardian_settings_set_ask_minutes(struct guardian_settings *settings,
-                                       uint32_t minutes)
-{
-    if (minutes < GUARDIAN_ASK_MIN || minutes > GUARDIAN_ASK_MAX) {
-        return false;
-    }
-    settings->ask_minutes = minutes;
     return true;
 }
 
@@ -112,8 +101,6 @@ bool guardian_settings_load(const char *path,
         && load_boolean(file, "pin-bits", &settings->pin_bits)
         && load_number(file, "password-length", settings,
                        guardian_settings_set_password_length)
-        && load_number(file, "ask-minutes", settings,
-                       guardian_settings_set_ask_minutes)
         && load_number(file, "answer-seconds", settings,
                        guardian_settings_set_answer_seconds);
     const guint64 seconds =
@@ -135,7 +122,6 @@ bool guardian_settings_save(const char *path,
     g_key_file_set_boolean(file, GROUP, "enabled", settings->switches.enabled);
     g_key_file_set_boolean(file, GROUP, "camera", settings->switches.camera);
     g_key_file_set_boolean(file, GROUP, "pin-bits", settings->pin_bits);
-    g_key_file_set_uint64(file, GROUP, "ask-minutes", settings->ask_minutes);
     g_key_file_set_uint64(file, GROUP, "answer-seconds",
                           settings->answer_seconds);
     g_key_file_set_uint64(file, GROUP, "password-length",

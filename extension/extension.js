@@ -24,7 +24,8 @@ const BUS_PATH = '/io/github/jeblad/Guardian/Notice';
  * ring appears and in all. A new message replaces the previous one. A message
  * that can be browsed has two arrows instead of the ring. The last two arguments
  * tell which of them can be used. Browsed tells which one was clicked, and the
- * message stays until it is replaced.
+ * message stays until it is replaced. A message with a ring stays when the time
+ * is over, since the screen is dimmed then, and goes away with Cancel.
  * Closed: the reason is "clicked", "expired" or "cancelled". */
 const INTERFACE = `<node><interface name="${BUS_NAME}">
   <method name="Show">
@@ -53,6 +54,8 @@ const INTERFACE = `<node><interface name="${BUS_NAME}">
 const MARGIN = 48;
 const VARIATION = 120; /* The place is moved by up to this many pixels. */
 const FRAME_MS = 50;
+/* How long a message with a ring may stay after the time is over. */
+const STAY_MS = 30000;
 const RING_WIDTH = 5;
 
 const now = () => GLib.get_monotonic_time() / 1000;
@@ -114,7 +117,9 @@ class Notice {
             this._place(x, y);
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRAME_MS, () => {
             const time = now() - this._start;
-            if (time >= this._total) {
+            /* Nobody may be left to cancel it. */
+            const end = this._ring ? this._total + STAY_MS : this._total;
+            if (time >= end) {
                 this._timer = 0;
                 this.close('expired');
                 return GLib.SOURCE_REMOVE;

@@ -13,7 +13,7 @@ digraph guardian {
     subgraph cluster_main {
         label="The keys (main sequence)"; style=rounded; color="#aaaaaa";
         off       [label="OFF\nGuardian does nothing"];
-        waiting   [label="WAITING\nno key connected\nnothing locks by itself", fillcolor="#ffe3b3"];
+        waiting   [label="WAITING\nno key connected\nasks when the user is inactive", fillcolor="#fff3b0"];
         protected [label="PROTECTED\nat least one key connected", fillcolor="#cdebd0"];
         grace     [label="KEY OUT\n7 s, no warning", fillcolor="#fff3b0"];
         locking   [label="LOCKING\nasks the desktop, up to 20 times in 10 s"];
@@ -29,17 +29,17 @@ digraph guardian {
         locking -> locked [label="confirmed"];
         locking -> waiting [label="never confirmed: gives up,\nand tells the user why", color="#c64600", fontcolor="#c64600"];
         locked -> protected [label="unlocked,\nkey in"];
-        locked -> waiting [label="unlocked without a key\n(password now, PUK later)", color="#c64600", fontcolor="#c64600"];
+        locked -> waiting [label="unlocked without a key\n(password now, PUK later)"];
         stopped -> locked [label="once, by systemd"];
         locked -> suspended [label="no login in time", style=dashed, color="#c01c28", fontcolor="#c01c28"];
     }
     subgraph cluster_question {
         label="The question (runs beside the keys)"; style=rounded; color="#aaaaaa";
         quiet [label="NOT ASKED"];
-        asked [label="ASKED\n45 s", fillcolor="#fff3b0"];
+        asked [label="ASKED\n45 s, and 10 s while\nthe screen is dimmed", fillcolor="#fff3b0"];
         qlock [label="to LOCKING", shape=plaintext, style=""];
         quiet -> asked [label="Ask Now"];
-        quiet -> asked [label="no activity for 5 min", style=dashed, color="#c01c28", fontcolor="#c01c28"];
+        quiet -> asked [label="no key, and inactive until\n45 s before the screen dims"];
         asked -> quiet [label="clicked, or\na key inserted"];
         asked -> qlock [label="time is up"];
     }

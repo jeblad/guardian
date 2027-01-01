@@ -148,7 +148,9 @@ Wherever this document says that the key is inserted, it means the key enrolled 
 ### 2.5 Hard and soft locking
 * **Hard locking:** The system has good reason to believe that the user has left, e.g. the key and the face are both absent. The machine locks almost at once, after `presence_grace_time`, without a warning. If another face appears while the user's face is absent, there is no delay at all.
 * **Soft locking:** The system is only uncertain, e.g. because of inactivity. The liveness test (section 3.2) comes first, with its notice, and the machine locks if it fails.
-* The two have separate settings. Hard locking has memory keys and security keys as its first triggers. More will follow. Soft locking has a preliminary implementation, where the question is only asked by a test button. The service holds the deadline and locks even if the notice cannot be shown.
+* The two have separate settings. Hard locking has memory keys and security keys as its first triggers. More will follow. Soft locking applies when the screen has been unlocked without a key, i.e. with the recovery code, or with the password while this is being built. The service holds the deadline and locks even if the notice cannot be shown.
+* **When to ask** follows from the desktop, and is not a setting of its own. The question is asked when the user has been inactive for the time before the screen blanks, minus the time to answer. The time to answer is then over when the desktop begins to dim the screen. The notice stays while the screen is dimmed, which takes 10 seconds in GNOME, and the screen is locked when it is black. To the user, this is one continuous process. If the screen never blanks, 5 minutes are used. If it blanks so soon that there is no time to answer first, the question is asked halfway.
+* **Limits today:** Inactivity is measured by GNOME, which counts the keyboard and the mouse alike, so a jiggler prevents the question. The agent in the session must be running, since the service cannot see activity itself.
 * **Several keys:** A user can register several keys of both kinds, each with a name of the user's choice. The session is held open as long as at least one of them is connected. When a key is removed while another is still connected, the user is warned in the message center, since the machine will then not be locked when the user leaves.
 * **No switch for keys:** Keys are in use when at least one is registered.
 * **Switches:** Guardian and the camera can be turned on and off from the quick settings of the desktop. The camera has a switch of its own, since it may be needed for video meetings, but nothing uses it yet. An indicator is shown while Guardian is on.
@@ -180,7 +182,7 @@ Input can show that something is wrong, but never prove that the user is present
   * **General rules (baseline):** Simple rules that work for large groups of languages without a language-specific table. Examples are the alternation between vowels and consonants, and limits on runs of identical letters. The rules and their limits are defined per language group, since they do not apply unchanged to all languages.
   * **Specific models (optional):** Trigram tables for a language or written variety. Each trigram is weighted by its specificity: how much more likely it is in the language than in random typing. The user can enable several tables, and the best-scoring one counts.
   * **Scoring the stream:** The input is read as a stream of code points. Delimiters, such as spaces and punctuation, show where a word may begin. From there, the most probable n-gram that matches the stream is chosen, and then the most probable next one given what was found before. The accumulated probability tells whether the stream appears to be in the given language.
-  * **When the score falls:** If the accumulated probability falls below a given level, Guardian waits for the configured time ("Minutes before asking") and then makes a liveness check. If the score recovers in the meantime, the check is not needed.
+  * **When the score falls:** If the accumulated probability falls below a given level, Guardian waits for the time described in section 2.5 and then makes a liveness check. If the score recovers in the meantime, the check is not needed.
   * The first version supports languages written with the Latin alphabet only. Other writing systems are deferred until there is a demand for them.
   * A specific model is used where one is available and enabled. Otherwise the general rules apply.
   * Repeated sequences give little or no additional score, so that a repeated sequence cannot hold the session open.
@@ -365,7 +367,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
 [ACTIVE_NO_CAMERA] (Keyboard activity; mouse activity only if enabled)
   |-- (Typing score reached, or approved mouse activity)   --> [ACTIVE_NO_CAMERA] (reset inactivity timer)
   |-- (Key login & key removed)                            --> [NO_CAMERA_KEY_OUT]
-  |-- (Inactivity > no_camera_warn_threshold)              --> [NO_CAMERA_NOTICE]
+  |-- (Inactivity > blank delay - time to answer)          --> [NO_CAMERA_NOTICE]
 
 [NO_CAMERA_KEY_OUT] (presence_grace_time, default 7s; not stopped by input)
   |-- (Key inserted and verified)                          --> [ACTIVE_NO_CAMERA] (reset inactivity timer)
@@ -390,7 +392,7 @@ When the face is being tracked but appears static/passive beyond a defined thres
 2. **Verifying the key:** Silent authentication has been tested with one FIDO2 key (YubiKey firmware 5.2.7, registered both through CTAP1 and with its PIN, about 0.16 s). Other keys, and U2F-only keys in particular, have not been tested.
 3. **USB memory stick as key:** Is the account password strong enough in practice, and how are failed attempts limited? What replaces the touch for sharing mode (section 4) and for approving unknown USB devices (section 5)? Will other operating systems offer to format the raw partition?
 4. **Default timer values:** `stale_threshold`, `key_hold_timer`, the camera-less timers, the maximum sharing time and the suspend timer. Should upper limits prevent settings that disable the protection in practice?
-   * **Programs that keep the screen awake:** Should soft locking ask the user even if a program does this, for example in the middle of a film?
+   * **Programs that keep the screen awake:** Should soft locking ask the user even if a program does this, for example in the middle of a film? It does today. The screen is then not dimmed before it is locked.
 5. **Discarding the disk key on suspend:** Feasibility, choice of encryption, and the handling of decrypted data that remains in RAM.
 6. **Protected settings:** Where to store settings and secrets that are needed before login, such as the camera choice, allowlists and the memory stick secrets.
 7. **PIN guessing on a stolen key:** FIDO2 keys block the PIN after a limited number of failed attempts (at most 8). The resulting recovery procedure is not defined.

@@ -187,7 +187,8 @@ expect status "asked for a response"
 answer || fail "the answer was refused"
 lacks status "asked for a response"
 $ctl ask
-sleep 4
+# 5 seconds to answer, and 10 while the screen is dimmed.
+sleep 13
 [ "$(locks)" = 2 ] || fail "locked before the time was up"
 expect_locks 3
 sleep 1

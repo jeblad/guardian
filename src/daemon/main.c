@@ -46,7 +46,6 @@ static const char interface_xml[] =
     "<property name='CameraNext' type='b' access='read'/>"
     "<property name='Switching' type='b' access='read'/>"
     "<property name='HardLockSeconds' type='u' access='read'/>"
-    "<property name='AskMinutes' type='u' access='read'/>"
     "<property name='AnswerSeconds' type='u' access='read'/>"
     /* Whether new security keys get check bits for the PIN. Otherwise, the PIN
      * must be shorter than PasswordLength, which is 0 if it is not known. */
@@ -90,6 +89,9 @@ static const char interface_xml[] =
     "<method name='ConfirmRecoveryCode'><arg type='s' direction='in'/></method>"
     /* For testing: asks the user for a response, as in soft locking. */
     "<method name='Ask'/>"
+    /* The user has been inactive. Asks for a response unless a key is connected
+     * or the screen is locked. */
+    "<method name='AskIdle'/>"
     /* The user responded to the question. */
     "<method name='Answer'/>"
     "</interface></node>";
@@ -229,9 +231,6 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     if (g_str_equal(name, "HardLockSeconds")) {
         return g_variant_new_uint32(monitor->settings.hard_lock_seconds);
     }
-    if (g_str_equal(name, "AskMinutes")) {
-        return g_variant_new_uint32(monitor->settings.ask_minutes);
-    }
     if (g_str_equal(name, "AnswerSeconds")) {
         return g_variant_new_uint32(monitor->settings.answer_seconds);
     }
@@ -275,8 +274,7 @@ static void announce_change(const struct service *service)
 {
     static const char *const names[] = {
         "Enabled", "Camera", "EnabledNext", "CameraNext", "Switching",
-        "HardLockSeconds", "AskMinutes",
-        "AnswerSeconds", "Question", "PinBits", "PasswordLength",
+        "HardLockSeconds", "AnswerSeconds", "Question", "PinBits", "PasswordLength",
         "RecoveryCreated", "KeyPresent", "Armed", "LockFailed", "DryRun",
         "Keys", "Devices"
     };
@@ -311,10 +309,6 @@ static bool read_changes(GVariant *arguments,
         if (g_str_equal(name, "PinBits")
             && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)) {
             settings->pin_bits = g_variant_get_boolean(value);
-        } else if (g_str_equal(name, "AskMinutes")
-                   && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
-            valid = guardian_settings_set_ask_minutes(
-                        settings, g_variant_get_uint32(value)) && valid;
         } else if (g_str_equal(name, "AnswerSeconds")
                    && g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
             valid = guardian_settings_set_answer_seconds(
@@ -667,6 +661,13 @@ static bool is_switch(const char *method)
     return g_str_equal(method, "SetEnabled") || g_str_equal(method, "SetCamera");
 }
 
+/* Calls that need no password, but must come from the user at the screen. The
+ * worst that AskIdle can do is to lock the screen. */
+static bool is_for_active_user(const char *method)
+{
+    return is_switch(method) || g_str_equal(method, "AskIdle");
+}
+
 /* Carries out an authorized call. */
 static void perform(struct service *service, GDBusMethodInvocation *invocation)
 {
@@ -689,6 +690,9 @@ static void perform(struct service *service, GDBusMethodInvocation *invocation)
         new_recovery_code(service, invocation);
     } else if (g_str_equal(method, "Ask")) {
         finish(service, invocation, guardian_monitor_ask(&service->monitor));
+    } else if (g_str_equal(method, "AskIdle")) {
+        finish(service, invocation,
+               guardian_monitor_ask_idle(&service->monitor));
     } else {
         return_error(invocation, GUARDIAN_ERROR_INVALID);
     }
@@ -757,7 +761,8 @@ static void on_method_call(GDBusConnection *bus, const char *sender,
     PolkitSubject *subject = polkit_system_bus_name_new(sender);
     polkit_authority_check_authorization(
         authority, subject,
-        is_switch(method) ? GUARDIAN_ACTION_SWITCH : GUARDIAN_ACTION_CONFIGURE,
+        is_for_active_user(method) ? GUARDIAN_ACTION_SWITCH
+                                   : GUARDIAN_ACTION_CONFIGURE,
         NULL,
         POLKIT_CHECK_AUTHORIZATION_FLAGS_ALLOW_USER_INTERACTION, NULL,
         on_authorization, request);

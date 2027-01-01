@@ -62,6 +62,10 @@ bool guardian_monitor_switch(struct guardian_monitor *monitor,
  * whether or not anything was able to show the question. Returns false if
  * Guardian is turned off. */
 bool guardian_monitor_ask(struct guardian_monitor *monitor);
+/* The same when the user has been inactive. Returns false without asking if a key
+ * is connected, since removing it will tell that the user leaves, or if the
+ * screen already is locked. */
+bool guardian_monitor_ask_idle(struct guardian_monitor *monitor);
 /* Returns false if there was no question, or the response was too late. */
 bool guardian_monitor_answer(struct guardian_monitor *monitor);
 

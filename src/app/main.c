@@ -67,7 +67,6 @@ struct app {
 
     /* The settings of the service, as last seen. */
     guint32 saved_seconds;
-    guint32 saved_ask;
     guint32 saved_answer;
     guint32 saved_length; /* 0 if not set. */
     bool saved_pin_bits;
@@ -83,7 +82,6 @@ struct app {
     AdwToast *touch; /* Asks the user to touch the key, while it waits. */
     AdwActionRow *status;
     AdwSpinRow *seconds;
-    AdwSpinRow *ask;    /* Minutes. */
     AdwSpinRow *answer; /* Seconds. */
     GtkWidget *defaults;
     GtkWidget *try_asking;
@@ -181,14 +179,12 @@ static bool chosen_pin_bits(const struct app *app)
 static bool has_defaults(const struct app *app)
 {
     return chosen_seconds(app) == GUARDIAN_HARD_LOCK_DEFAULT
-        && chosen_number(app->ask) == GUARDIAN_ASK_DEFAULT
         && chosen_number(app->answer) == GUARDIAN_ANSWER_DEFAULT;
 }
 
 static bool is_changed(const struct app *app)
 {
     return chosen_seconds(app) != app->saved_seconds
-        || chosen_number(app->ask) != app->saved_ask
         || chosen_number(app->answer) != app->saved_answer
         || chosen_length(app) != app->saved_length
         || chosen_pin_bits(app) != app->saved_pin_bits;
@@ -282,7 +278,8 @@ static void show_status(struct app *app)
         subtitle = _("The screen is not locked when you leave.");
     } else if (app->keys == NULL || g_variant_n_children(app->keys) == 0) {
         title = _("No keys are registered.");
-        subtitle = _("The screen is not locked until you have added a key.");
+        subtitle = _("Without a key, Guardian can only ask if you are there when "
+                     "nothing has happened for a while.");
     } else if (service_boolean(app, "KeyPresent")) {
         title = _("A key is connected.");
     } else if (service_boolean(app, "Armed")) {
@@ -290,7 +287,8 @@ static void show_status(struct app *app)
     } else {
         title = _("Waiting for a key.");
         subtitle = _("Guardian needs to see a key being removed to infer that you "
-                     "are leaving.");
+                     "are leaving. Until then, it asks when nothing has happened "
+                     "for a while.");
     }
     if (is_compatible(app) && service_boolean(app, "DryRun")) {
         subtitle = _("This is a dry run. The screen is never locked.");
@@ -483,13 +481,11 @@ static void refresh(struct app *app)
 {
     GVariant *seconds = service_value(app, "HardLockSeconds", "u");
     GVariant *length = service_value(app, "PasswordLength", "u");
-    GVariant *ask = service_value(app, "AskMinutes", "u");
     GVariant *answer = service_value(app, "AnswerSeconds", "u");
 
-    if (seconds != NULL && length != NULL && ask != NULL && answer != NULL) {
+    if (seconds != NULL && length != NULL && answer != NULL) {
         const bool edited = app->loaded && is_changed(app);
         app->saved_seconds = g_variant_get_uint32(seconds);
-        app->saved_ask = g_variant_get_uint32(ask);
         app->saved_answer = g_variant_get_uint32(answer);
         app->saved_length = g_variant_get_uint32(length);
         app->saved_pin_bits = service_boolean(app, "PinBits");
@@ -497,7 +493,6 @@ static void refresh(struct app *app)
         if (!edited) {
             app->updating = true;
             adw_spin_row_set_value(app->seconds, app->saved_seconds);
-            adw_spin_row_set_value(app->ask, app->saved_ask);
             adw_spin_row_set_value(app->answer, app->saved_answer);
             adw_spin_row_set_value(app->password_length,
                                    app->saved_length == 0
@@ -509,7 +504,6 @@ static void refresh(struct app *app)
         }
     }
     g_clear_pointer(&seconds, g_variant_unref);
-    g_clear_pointer(&ask, g_variant_unref);
     g_clear_pointer(&answer, g_variant_unref);
     g_clear_pointer(&length, g_variant_unref);
     const bool new_keys =
@@ -602,10 +596,6 @@ static void on_save(struct app *app)
     if (chosen_seconds(app) != app->saved_seconds) {
         g_variant_builder_add(&changes, "{sv}", "HardLockSeconds",
                               g_variant_new_uint32(chosen_seconds(app)));
-    }
-    if (chosen_number(app->ask) != app->saved_ask) {
-        g_variant_builder_add(&changes, "{sv}", "AskMinutes",
-                              g_variant_new_uint32(chosen_number(app->ask)));
     }
     if (chosen_number(app->answer) != app->saved_answer) {
         g_variant_builder_add(&changes, "{sv}", "AnswerSeconds",
@@ -910,13 +900,10 @@ static GtkWidget *build_lock_group(struct app *app)
         app, group, _("Seconds before hard locking"),
         _("Time to come back when Guardian believes that you have left"),
         GUARDIAN_HARD_LOCK_MIN, GUARDIAN_HARD_LOCK_MAX);
-    app->ask = add_number(
-        app, group, _("Minutes before asking"),
-        _("Time without a sign of life before you are asked for a response. Not "
-          "in use yet."), GUARDIAN_ASK_MIN, GUARDIAN_ASK_MAX);
     app->answer = add_number(
         app, group, _("Seconds to answer"),
-        _("Time to respond before the screen is locked"), GUARDIAN_ANSWER_MIN,
+        _("Time to respond before the screen is dimmed and then locked"),
+        GUARDIAN_ANSWER_MIN,
         GUARDIAN_ANSWER_MAX);
     return group;
 }
@@ -1291,7 +1278,6 @@ static GtkWidget *build_information_group(struct app *app)
 static void on_defaults(struct app *app)
 {
     adw_spin_row_set_value(app->seconds, GUARDIAN_HARD_LOCK_DEFAULT);
-    adw_spin_row_set_value(app->ask, GUARDIAN_ASK_DEFAULT);
     adw_spin_row_set_value(app->answer, GUARDIAN_ANSWER_DEFAULT);
 }
 

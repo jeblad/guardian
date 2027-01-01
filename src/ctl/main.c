@@ -118,7 +118,7 @@ static int show_status(GDBusConnection *bus)
     gboolean enabled = TRUE, switching = FALSE, camera = FALSE;
     guint32 seconds = 0;
     gint64 recovery = 0;
-    guint32 password_length = 0, ask = 0, answer = 0;
+    guint32 password_length = 0, answer = 0;
     guint64 deadline = 0;
     gboolean pin_bits = FALSE, lock_failed = FALSE;
     GVariant *values = get_all(bus);
@@ -134,7 +134,6 @@ static int show_status(GDBusConnection *bus)
     g_variant_lookup(values, "DryRun", "b", &dry_run);
     g_variant_lookup(values, "LockFailed", "b", &lock_failed);
     g_variant_lookup(values, "HardLockSeconds", "u", &seconds);
-    g_variant_lookup(values, "AskMinutes", "u", &ask);
     g_variant_lookup(values, "AnswerSeconds", "u", &answer);
     g_variant_lookup(values, "Question", GUARDIAN_QUESTION_TYPE, NULL,
                      &deadline);
@@ -172,8 +171,8 @@ static int show_status(GDBusConnection *bus)
     g_print("%s\n", camera ? _("The camera may be used. It is not in use yet.")
                            : _("The camera is turned off."));
     g_print(_("Seconds before hard locking: %u\n"), seconds);
-    g_print(_("Soft locking: asks after %u minutes, and locks after %u more "
-              "seconds\n"), ask, answer);
+    g_print(_("Soft locking: asks before the screen is dimmed, with %u seconds "
+              "to answer\n"), answer);
     if (deadline > 0) {
         g_print("%s\n", _("The user has been asked for a response."));
     }
@@ -224,14 +223,9 @@ static GVariant *setting(const char *name, const char *text)
     GVariantBuilder changes;
 
     g_variant_builder_init(&changes, G_VARIANT_TYPE("a{sv}"));
-    if (g_str_equal(name, "ask-minutes")
+    if (g_str_equal(name, "answer-seconds")
         && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
                                       NULL)) {
-        g_variant_builder_add(&changes, "{sv}", "AskMinutes",
-                              g_variant_new_uint32((guint32)number));
-    } else if (g_str_equal(name, "answer-seconds")
-               && g_ascii_string_to_unsigned(text, 10, 0, G_MAXUINT32, &number,
-                                             NULL)) {
         g_variant_builder_add(&changes, "{sv}", "AnswerSeconds",
                               g_variant_new_uint32((guint32)number));
     } else if (g_str_equal(name, "password-length")
@@ -436,7 +430,6 @@ int main(int argc, char **argv)
         "  new-recovery-code\n"
         "  ask\n"
         "  set hard-lock-seconds SECONDS\n"
-        "  set ask-minutes MINUTES\n"
         "  set answer-seconds SECONDS\n"
         "  set recognize-pin length|bits\n"
         "  set password-length LENGTH");
