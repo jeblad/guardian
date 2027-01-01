@@ -57,10 +57,11 @@ target_link_libraries(test_help_file PRIVATE guardian_help guardian_hardening)
 add_test(NAME help-file COMMAND test_help_file)
 
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session REQUIRED)
-foreach(name IN ITEMS service switch)
+foreach(name IN ITEMS service switch stopped)
   add_test(NAME ${name}-run COMMAND "${DBUS_RUN_SESSION_EXECUTABLE}" --
     sh "${CMAKE_CURRENT_SOURCE_DIR}/test_${name}.sh"
-    $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl>)
+    $<TARGET_FILE:guardiand> $<TARGET_FILE:guardianctl>
+    "${PROJECT_SOURCE_DIR}/data/guardian-stopped")
   set_tests_properties(${name}-run PROPERTIES TIMEOUT 60)
 endforeach()
 

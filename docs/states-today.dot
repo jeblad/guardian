@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: 2026 John Erling Blad
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// How guardiand locks the screen today. Dashed red: in the specification, but
+// not built. Build with: dot -Tsvg docs/states-today.dot -o docs/states-today.svg
+digraph guardian {
+    graph [fontname="sans-serif", fontsize=14, bgcolor="white", compound=true,
+           nodesep=0.7, ranksep=0.75, newrank=true];
+    node [fontname="sans-serif", fontsize=12, shape=box, style="rounded,filled",
+          fillcolor="#eeeeee", color="#555555", margin="0.18,0.1"];
+    edge [fontname="sans-serif", fontsize=10.5, color="#333333"];
+
+    subgraph cluster_main {
+        label="The keys (main sequence)"; style=rounded; color="#aaaaaa";
+        off       [label="OFF\nGuardian does nothing"];
+        waiting   [label="WAITING\nno key connected\nnothing locks by itself", fillcolor="#ffe3b3"];
+        protected [label="PROTECTED\nat least one key connected", fillcolor="#cdebd0"];
+        grace     [label="KEY OUT\n7 s, no warning", fillcolor="#fff3b0"];
+        locking   [label="LOCKING\nasks the desktop, up to 20 times in 10 s"];
+        locked    [label="LOCKED\nby GNOME", fillcolor="#c9d8f0"];
+        stopped   [label="guardiand stops or crashes\n(from any state, if Guardian is on)", shape=plaintext, style=""];
+        suspended [label="SUSPENDED\ndisk key discarded", style="rounded,dashed", color="#c01c28", fontcolor="#c01c28"];
+
+        off -> waiting [label="turned on, no key"];
+        waiting -> protected [label="key inserted"];
+        protected -> grace [label="last key removed"];
+        grace -> protected [label="a key inserted"];
+        grace -> locking [label="time is up"];
+        locking -> locked [label="confirmed"];
+        locking -> waiting [label="never confirmed:\ngives up, screen open", color="#c64600", fontcolor="#c64600"];
+        locked -> protected [label="unlocked,\nkey in"];
+        locked -> waiting [label="unlocked with the\npassword, no key", color="#c64600", fontcolor="#c64600"];
+        stopped -> locked [label="once, by systemd"];
+        locked -> suspended [label="no login in time", style=dashed, color="#c01c28", fontcolor="#c01c28"];
+    }
+    subgraph cluster_question {
+        label="The question (runs beside the keys)"; style=rounded; color="#aaaaaa";
+        quiet [label="NOT ASKED"];
+        asked [label="ASKED\n45 s", fillcolor="#fff3b0"];
+        qlock [label="to LOCKING", shape=plaintext, style=""];
+        quiet -> asked [label="Ask Now"];
+        quiet -> asked [label="no activity for 5 min", style=dashed, color="#c01c28", fontcolor="#c01c28"];
+        asked -> quiet [label="clicked"];
+        asked -> qlock [label="time is up"];
+    }
+    subgraph cluster_switch {
+        label="The switches (run beside the keys)"; style=rounded; color="#aaaaaa";
+        idle  [label="NO CHANGE"];
+        pause [label="PAUSE\n2 s after the last change", fillcolor="#fff3b0"];
+        slock [label="LOCKING, then LOCKED", fillcolor="#c9d8f0"];
+        idle -> pause [label="Guardian or camera\nswitched"];
+        pause -> slock [label="time is up"];
+        slock -> idle [label="unlocked: all changes apply\nnot confirmed: all discarded"];
+    }
+}

@@ -8,6 +8,7 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/io.github.jeblad.Guardian.Agent.deskt
   DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/autostart")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/guardiand.service"
   DESTINATION lib/systemd/system)
+install(PROGRAMS guardian-stopped DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")
 install(FILES io.github.jeblad.Guardian.conf
   DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/system.d")
 install(FILES io.github.jeblad.Guardian.Settings.desktop

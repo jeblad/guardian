@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 John Erling Blad
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Run by systemd each time guardiand has stopped, for whatever reason. Locks all
+# sessions, which can then be unlocked with the password as usual.
+#
+# The marker tells that the screen must not be locked. It is set here, so that a
+# service that fails over and over again locks the screen once, and not every
+# time the user has unlocked it. guardiand removes the marker when it has run
+# for a while, and sets it while Guardian is turned off.
+marker=${RUNTIME_DIRECTORY:?}/no-lock-on-stop
+[ ! -e "$marker" ] || exit 0
+loginctl lock-sessions || exit 1
+: >"$marker"

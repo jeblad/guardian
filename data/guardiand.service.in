@@ -10,10 +10,16 @@ StartLimitIntervalSec=0
 Type=dbus
 BusName=io.github.jeblad.Guardian
 ExecStart=@CMAKE_INSTALL_FULL_LIBEXECDIR@/guardiand
+# Lock the screen when the service stops, also when it has crashed.
+ExecStopPost=@CMAKE_INSTALL_FULL_LIBEXECDIR@/guardian-stopped
 Restart=always
 RestartSec=1
 StateDirectory=guardian
 StateDirectoryMode=0700
+RuntimeDirectory=guardian
+RuntimeDirectoryMode=0700
+# Remember across restarts that the screen has been locked.
+RuntimeDirectoryPreserve=yes
 UMask=0077
 
 # Read and write keys on a memory stick that is mounted for one user only. The

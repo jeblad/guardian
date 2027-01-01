@@ -11,7 +11,9 @@
 #include "daemon/settings.h"
 #include "token/token.h"
 
+#include <errno.h>
 #include <gio/gio.h>
+#include <glib/gstdio.h>
 #include <libintl.h>
 #include <locale.h>
 #include <polkit/polkit.h>
@@ -25,6 +27,9 @@
 
 #define POLL_INTERVAL_MS 500U
 #define DEFAULT_STATE_DIR "/var/lib/guardian"
+
+/* How long the service must have run before a stop locks the screen again. */
+#define STABLE_US (60 * G_USEC_PER_SEC)
 
 /* The size of the key file on a memory stick: 16 MiB. */
 #define KEY_BLOCKS GUARDIAN_TOKEN_MIN_BLOCKS
@@ -96,6 +101,8 @@ struct service {
     GDBusNodeInfo *node;
     GDBusConnection *bus;
     GMainLoop *loop;
+    char *stop_marker; /* NULL unless started by systemd. */
+    gint64 started_us;
     bool session_bus;
     bool adding;
     bool failed;
@@ -782,12 +789,34 @@ static void on_name_lost(GDBusConnection *bus, const char *name, gpointer data)
     g_main_loop_quit(service->loop);
 }
 
+/* The script guardian-stopped locks the screen when this service has stopped,
+ * unless the marker exists. Any error here leads to a lock. */
+static void update_stop_marker(const struct service *service)
+{
+    const char *path = service->stop_marker;
+
+    if (path == NULL) {
+        return;
+    }
+    const bool exists = g_file_test(path, G_FILE_TEST_EXISTS);
+    if (!service->monitor.settings.switches.enabled) {
+        if (!exists && !g_file_set_contents(path, "", 0, NULL)) {
+            g_printerr("%s: %s\n", path, g_strerror(errno));
+        }
+    } else if (exists
+               && g_get_monotonic_time() - service->started_us >= STABLE_US
+               && g_unlink(path) != 0) {
+        g_printerr("%s: %s\n", path, g_strerror(errno));
+    }
+}
+
 static gboolean on_poll(gpointer data)
 {
     struct service *service = data;
     struct guardian_monitor *monitor = &service->monitor;
     const bool changed = guardian_monitor_poll(monitor);
 
+    update_stop_marker(service);
     if (monitor->unsaved) {
         monitor->unsaved = false;
         if (!guardian_settings_save(service->settings_path,
@@ -809,8 +838,14 @@ static int run(bool session_bus, bool dry_run, const char *state_dir,
     struct guardian_settings settings;
     char *memory_path = g_build_filename(state_dir, "memory-keys", NULL);
     char *security_path = g_build_filename(state_dir, "security-keys", NULL);
+    const char *runtime_dir = g_getenv("RUNTIME_DIRECTORY");
     int status = EXIT_FAILURE;
 
+    service.started_us = g_get_monotonic_time();
+    if (runtime_dir != NULL) {
+        service.stop_marker =
+            g_build_filename(runtime_dir, "no-lock-on-stop", NULL);
+    }
     service.settings_path = g_build_filename(state_dir, "settings.conf", NULL);
     service.recovery_path = g_build_filename(state_dir, "recovery.conf", NULL);
     service.monitor.volumes.simulated = simulated_drives;
@@ -851,6 +886,7 @@ static int run(bool session_bus, bool dry_run, const char *state_dir,
         g_printerr("%s\n", _("The settings are damaged or can be accessed by "
                              "others. Stopping."));
     }
+    g_free(service.stop_marker);
     g_free(service.settings_path);
     g_free(service.recovery_path);
     g_free(service.recovery_owner);
