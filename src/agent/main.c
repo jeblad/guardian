@@ -13,6 +13,7 @@
 #include "bus/names.h"
 #include "core/process.h"
 
+#include <gio/gdesktopappinfo.h>
 #include <gio/gio.h>
 #include <libintl.h>
 #include <locale.h>
@@ -20,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #define _(text) gettext(text)
 #define N_(text) (text)
@@ -27,6 +29,20 @@
 #define NOTIFICATIONS_NAME "org.freedesktop.Notifications"
 #define NOTIFICATIONS_PATH "/org/freedesktop/Notifications"
 #define TIMEOUT_MS 2000
+
+/* Where GNOME Shell looks for reasons not to lock the screen. */
+#define LOCKDOWN_SCHEMA "org.gnome.desktop.lockdown"
+#define LOCKDOWN_KEY "disable-lock-screen"
+#define ACCOUNTS_NAME "org.freedesktop.Accounts"
+#define PASSWORD_MODE_NONE 2
+
+/* The session manager knows which programs keep the screen awake. */
+#define SESSION_MANAGER_NAME "org.gnome.SessionManager"
+#define SESSION_MANAGER_PATH "/org/gnome/SessionManager"
+#define INHIBITOR_NAME SESSION_MANAGER_NAME ".Inhibitor"
+#define INHIBIT_IDLE 8U
+#define MAX_INHIBITORS 3 /* More do not fit in the message. */
+#define MAX_REASON 60    /* Characters. */
 
 /* Values from the specification of desktop notifications. */
 #define URGENCY_NORMAL 1
@@ -59,6 +75,7 @@ static const char INTERFACE[] =
 enum message {
     MESSAGE_KEY_STILL_CONNECTED,
     MESSAGE_TURNED_OFF,
+    MESSAGE_LOCK_FAILED,
     MESSAGE_QUESTION,
     MESSAGE_COUNT
 };
@@ -77,6 +94,7 @@ struct agent {
     const char *question_text;    /* As last shown. */
     guint32 shown[MESSAGE_COUNT]; /* Notification IDs, 0 if not shown. */
     guint connected;              /* Keys connected last time. */
+    bool lock_failed;             /* As last reported by the service. */
     bool was_on;                  /* Whether Guardian was on last time. */
 };
 
@@ -598,6 +616,186 @@ static void update_turned_off(struct agent *agent, bool on)
     agent->was_on = on;
 }
 
+/* Whether locking is turned off in the desktop, for example by an
+ * administrator. */
+static bool locking_is_disabled(void)
+{
+    GSettingsSchemaSource *source = g_settings_schema_source_get_default();
+    GSettingsSchema *schema = source != NULL
+        ? g_settings_schema_source_lookup(source, LOCKDOWN_SCHEMA, TRUE) : NULL;
+    bool disabled = false;
+
+    if (schema == NULL) {
+        return false;
+    }
+    if (g_settings_schema_has_key(schema, LOCKDOWN_KEY)) {
+        GSettings *settings = g_settings_new_full(schema, NULL, NULL);
+        disabled = g_settings_get_boolean(settings, LOCKDOWN_KEY);
+        g_object_unref(settings);
+    }
+    g_settings_schema_unref(schema);
+    return disabled;
+}
+
+/* GNOME Shell shows the lock screen for an account without a password, but
+ * anyone can open it. */
+static bool account_has_no_password(void)
+{
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, NULL);
+    GVariant *reply = NULL, *value = NULL;
+
+    if (bus == NULL) {
+        return false;
+    }
+    char *path = g_strdup_printf("/org/freedesktop/Accounts/User%u",
+                                 (unsigned)getuid());
+    reply = g_dbus_connection_call_sync(
+        bus, ACCOUNTS_NAME, path, "org.freedesktop.DBus.Properties", "Get",
+        g_variant_new("(ss)", ACCOUNTS_NAME ".User", "PasswordMode"),
+        G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, TIMEOUT_MS, NULL, NULL);
+    if (reply != NULL) {
+        g_variant_get(reply, "(v)", &value);
+        g_variant_unref(reply);
+    }
+    const bool none = value != NULL
+        && g_variant_is_of_type(value, G_VARIANT_TYPE_INT32)
+        && g_variant_get_int32(value) == PASSWORD_MODE_NONE;
+    g_clear_pointer(&value, g_variant_unref);
+    g_free(path);
+    g_object_unref(bus);
+    return none;
+}
+
+static GVariant *ask_session_manager(const struct agent *agent,
+                                     const char *path, const char *interface,
+                                     const char *method, const char *type)
+{
+    return g_dbus_connection_call_sync(
+        agent->session, SESSION_MANAGER_NAME, path, interface, method, NULL,
+        G_VARIANT_TYPE(type), G_DBUS_CALL_FLAGS_NO_AUTO_START, TIMEOUT_MS, NULL,
+        NULL);
+}
+
+/* Returns a text about the program, cut to a length that can be shown, or an
+ * empty one. Programs can write what they want here. */
+static char *inhibitor_text(const struct agent *agent, const char *path,
+                            const char *method)
+{
+    GVariant *reply =
+        ask_session_manager(agent, path, INHIBITOR_NAME, method, "(s)");
+    const char *text = "";
+
+    if (reply != NULL) {
+        g_variant_get(reply, "(&s)", &text);
+    }
+    char *cut = g_utf8_strlen(text, -1) > MAX_REASON
+        ? g_utf8_substring(text, 0, MAX_REASON) : g_strdup(text);
+    g_clear_pointer(&reply, g_variant_unref);
+    return cut;
+}
+
+/* Gives the name that the user knows, or the ID if there is none. */
+static char *program_name(const char *id)
+{
+    char *file = g_str_has_suffix(id, ".desktop")
+        ? g_strdup(id) : g_strconcat(id, ".desktop", NULL);
+    GDesktopAppInfo *info = g_desktop_app_info_new(file);
+    char *name = g_strdup(
+        info != NULL ? g_app_info_get_name(G_APP_INFO(info)) : id);
+
+    g_clear_object(&info);
+    g_free(file);
+    return name;
+}
+
+static bool keeps_awake(const struct agent *agent, const char *path)
+{
+    GVariant *reply =
+        ask_session_manager(agent, path, INHIBITOR_NAME, "GetFlags", "(u)");
+    guint32 flags = 0;
+
+    if (reply != NULL) {
+        g_variant_get(reply, "(u)", &flags);
+        g_variant_unref(reply);
+    }
+    return (flags & INHIBIT_IDLE) != 0;
+}
+
+/* Lists the programs that keep the screen awake, with the reasons they give.
+ * Returns NULL if there are none. */
+static char *list_inhibitors(const struct agent *agent)
+{
+    GVariant *reply =
+        ask_session_manager(agent, SESSION_MANAGER_PATH, SESSION_MANAGER_NAME,
+                            "GetInhibitors", "(ao)");
+    GString *list = g_string_new(NULL);
+    GVariantIter *paths = NULL;
+    const char *path = NULL;
+    int count = 0;
+
+    if (reply != NULL) {
+        g_variant_get(reply, "(ao)", &paths);
+        while (count < MAX_INHIBITORS
+               && g_variant_iter_next(paths, "&o", &path)) {
+            if (!keeps_awake(agent, path)) {
+                continue;
+            }
+            char *id = inhibitor_text(agent, path, "GetAppId");
+            char *reason = inhibitor_text(agent, path, "GetReason");
+            char *name = program_name(*id != '\0' ? id : _("Unknown program"));
+            g_string_append_printf(list, "%s%s", count > 0 ? ", " : "", name);
+            if (*reason != '\0') {
+                g_string_append_printf(list, " (%s)", reason);
+            }
+            count++;
+            g_free(name);
+            g_free(reason);
+            g_free(id);
+        }
+        g_variant_iter_free(paths);
+        g_variant_unref(reply);
+    }
+    return g_string_free(list, count == 0);
+}
+
+static char *why_not_locked(const struct agent *agent)
+{
+    if (locking_is_disabled()) {
+        return g_strdup(_("Locking is turned off in the desktop."));
+    }
+    if (account_has_no_password()) {
+        return g_strdup(_("Your account has no password."));
+    }
+    char *programs = list_inhibitors(agent);
+    if (programs == NULL) {
+        return g_strdup(_("The desktop did not respond. Try Super+L."));
+    }
+    /* In GNOME 51, these programs only stop the desktop from locking by itself,
+     * so do not claim that they are the cause. */
+    char *text = g_strdup_printf(_("Kept awake by: %s"), programs);
+    g_free(programs);
+    return text;
+}
+
+static void update_lock_failed(GDBusProxy *service, struct agent *agent)
+{
+    GVariant *value = g_dbus_proxy_get_cached_property(service, "LockFailed");
+    const bool failed = value != NULL
+        && g_variant_is_of_type(value, G_VARIANT_TYPE_BOOLEAN)
+        && g_variant_get_boolean(value);
+
+    g_clear_pointer(&value, g_variant_unref);
+    if (failed && !agent->lock_failed) {
+        char *reason = why_not_locked(agent);
+        show(agent, MESSAGE_LOCK_FAILED, _("The screen could not be locked"),
+             reason);
+        g_free(reason);
+    } else if (!failed) {
+        withdraw(agent, MESSAGE_LOCK_FAILED);
+    }
+    agent->lock_failed = failed;
+}
+
 static void on_change(GDBusProxy *service, struct agent *agent)
 {
     GString *names = g_string_new(NULL);
@@ -614,6 +812,7 @@ static void on_change(GDBusProxy *service, struct agent *agent)
         update_turned_off(agent, !off);
     }
     update_question(service, agent);
+    update_lock_failed(service, agent);
 
     if (off) {
         withdraw(agent, MESSAGE_KEY_STILL_CONNECTED);

@@ -202,22 +202,32 @@ struct guardian_key *guardian_monitor_find_key(struct guardian_monitor *monitor,
     return key;
 }
 
+static void begin_lock(struct guardian_monitor *monitor)
+{
+    monitor->lock_attempts_left = LOCK_ATTEMPTS;
+    monitor->lock_failed = false;
+}
+
 static void lock_screen(struct guardian_monitor *monitor)
 {
-    if (monitor->dry_run) {
+    if (monitor->dry_run && !monitor->never_locks) {
         g_print("%s\n", _("The screen would have been locked now."));
         monitor->lock_attempts_left = 0;
         guardian_switch_lock_done(&monitor->change, true);
         return;
     }
-    if (guardian_screen_is_locked(monitor->all_sessions)) {
+    if (!monitor->dry_run
+        && guardian_screen_is_locked(monitor->all_sessions)) {
         g_print("%s\n", _("The screen is locked."));
         monitor->lock_attempts_left = 0;
         guardian_switch_lock_done(&monitor->change, true);
         return;
     }
-    guardian_screen_lock(monitor->all_sessions);
+    if (!monitor->dry_run) {
+        guardian_screen_lock(monitor->all_sessions);
+    }
     if (--monitor->lock_attempts_left == 0) {
+        monitor->lock_failed = true;
         g_printerr("%s\n", _("Could not confirm that the screen was locked."));
         guardian_switch_lock_done(&monitor->change, false);
     }
@@ -334,21 +344,26 @@ bool guardian_monitor_poll(struct guardian_monitor *monitor)
 {
     const bool was_armed = monitor->watch.armed;
     const bool was_asking = monitor->question.open;
+    const bool had_failed = monitor->lock_failed;
     const enum guardian_switch_stage stage = monitor->change.stage;
     const bool memory_changed = update_memory_keys(monitor);
     const bool changed = update_security_keys(monitor) || memory_changed;
 
     apply_switches(monitor);
     if (guardian_switch_must_lock(&monitor->change, now_ms())) {
-        monitor->lock_attempts_left = LOCK_ATTEMPTS;
+        begin_lock(monitor);
     }
     if (user_is_gone(monitor)) {
-        monitor->lock_attempts_left = LOCK_ATTEMPTS;
+        begin_lock(monitor);
     }
     if (monitor->lock_attempts_left > 0) {
         lock_screen(monitor);
+    } else if (monitor->lock_failed && !monitor->dry_run
+               && guardian_screen_is_locked(monitor->all_sessions)) {
+        monitor->lock_failed = false; /* Somebody else locked it. */
     }
     return changed || monitor->watch.armed != was_armed
         || monitor->question.open != was_asking
+        || monitor->lock_failed != had_failed
         || monitor->change.stage != stage;
 }

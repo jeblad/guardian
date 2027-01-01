@@ -41,6 +41,6 @@ id_of() { $ctl status | awk -v name="$1" '$2 == name { print $1 }'; }
 start() {
     "$guardiand" --session-bus --dry-run --state-dir "$state" \
         --simulate-drives "$usb" \
-        --simulate-security-keys "$fido" >>"$dir/log" 2>&1 &
+        --simulate-security-keys "$fido" ${start_options:-} >>"$dir/log" 2>&1 &
     pid=$!
 }

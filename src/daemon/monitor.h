@@ -19,6 +19,7 @@
 struct guardian_monitor {
     bool all_sessions;
     bool dry_run;
+    bool never_locks; /* Simulated in a dry run: the desktop does not lock. */
     struct guardian_settings settings;
     struct guardian_keys memory_keys;
     struct guardian_volumes volumes;
@@ -29,6 +30,7 @@ struct guardian_monitor {
     struct guardian_switch change;
     bool unsaved; /* A switch has changed in the settings. */
     unsigned lock_attempts_left;
+    bool lock_failed; /* The last lock was never confirmed. */
 };
 
 void guardian_monitor_apply(struct guardian_monitor *monitor,

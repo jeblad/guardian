@@ -27,7 +27,7 @@ digraph guardian {
         grace -> protected [label="a key inserted"];
         grace -> locking [label="time is up"];
         locking -> locked [label="confirmed"];
-        locking -> waiting [label="never confirmed:\ngives up, screen open", color="#c64600", fontcolor="#c64600"];
+        locking -> waiting [label="never confirmed: gives up,\nand tells the user why", color="#c64600", fontcolor="#c64600"];
         locked -> protected [label="unlocked,\nkey in"];
         locked -> waiting [label="unlocked with the\npassword, no key", color="#c64600", fontcolor="#c64600"];
         stopped -> locked [label="once, by systemd"];

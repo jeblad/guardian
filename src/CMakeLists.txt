@@ -3,7 +3,8 @@
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SODIUM REQUIRED IMPORTED_TARGET libsodium)
-pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET GLOBAL gio-2.0)
+pkg_check_modules(GIO_UNIX REQUIRED IMPORTED_TARGET gio-unix-2.0)
 pkg_check_modules(ADWAITA REQUIRED IMPORTED_TARGET libadwaita-1>=1.7)
 pkg_check_modules(GCR REQUIRED IMPORTED_TARGET gcr-4)
 pkg_check_modules(PWQUALITY IMPORTED_TARGET pwquality)
@@ -57,7 +58,8 @@ target_link_libraries(guardian_text
 
 add_executable(guardian-agent agent/main.c)
 target_link_libraries(guardian-agent
-  PRIVATE guardian_core guardian_text guardian_hardening PkgConfig::GIO)
+  PRIVATE guardian_core guardian_text guardian_hardening PkgConfig::GIO
+  PkgConfig::GIO_UNIX)
 
 # The same icon as in the extension.
 find_program(GLIB_COMPILE_RESOURCES_EXECUTABLE glib-compile-resources REQUIRED)

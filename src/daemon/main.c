@@ -57,6 +57,8 @@ static const char interface_xml[] =
     "<property name='RecoveryCreated' type='x' access='read'/>"
     "<property name='KeyPresent' type='b' access='read'/>"
     "<property name='Armed' type='b' access='read'/>"
+    /* The desktop did not lock the screen the last time it was asked to. */
+    "<property name='LockFailed' type='b' access='read'/>"
     "<property name='DryRun' type='b' access='read'/>"
     "<property name='Keys' type='" GUARDIAN_KEYS_TYPE "' access='read'/>"
     "<property name='Devices' type='" GUARDIAN_DEVICES_TYPE "' access='read'/>"
@@ -258,6 +260,9 @@ static GVariant *get_property(GDBusConnection *bus, const char *sender,
     if (g_str_equal(name, "Armed")) {
         return g_variant_new_boolean(monitor->watch.armed);
     }
+    if (g_str_equal(name, "LockFailed")) {
+        return g_variant_new_boolean(monitor->lock_failed);
+    }
     if (g_str_equal(name, "DryRun")) {
         return g_variant_new_boolean(monitor->dry_run);
     }
@@ -272,7 +277,8 @@ static void announce_change(const struct service *service)
         "Enabled", "Camera", "EnabledNext", "CameraNext", "Switching",
         "HardLockSeconds", "AskMinutes",
         "AnswerSeconds", "Question", "PinBits", "PasswordLength",
-        "RecoveryCreated", "KeyPresent", "Armed", "DryRun", "Keys", "Devices"
+        "RecoveryCreated", "KeyPresent", "Armed", "LockFailed", "DryRun",
+        "Keys", "Devices"
     };
     GVariantBuilder changed;
 
@@ -830,7 +836,7 @@ static gboolean on_poll(gpointer data)
     return G_SOURCE_CONTINUE;
 }
 
-static int run(bool session_bus, bool dry_run, const char *state_dir,
+static int run(bool session_bus, bool dry_run, bool never_locks, const char *state_dir,
                const char *simulated_drives,
                const char *simulated_security_keys)
 {
@@ -852,6 +858,7 @@ static int run(bool session_bus, bool dry_run, const char *state_dir,
     service.monitor.devices.simulated = simulated_security_keys;
     service.monitor.all_sessions = !session_bus;
     service.monitor.dry_run = dry_run;
+    service.monitor.never_locks = never_locks;
 
     if (guardian_settings_load(service.settings_path, &settings)
         && guardian_recovery_load(service.recovery_path, &service.recovery)
@@ -903,6 +910,7 @@ int main(int argc, char **argv)
 {
     static gboolean session_bus = FALSE;
     static gboolean dry_run = FALSE;
+    static gboolean never_locks = FALSE;
     static gboolean version = FALSE;
     static char *state_dir = NULL;
     static char *simulated_drives = NULL;
@@ -921,6 +929,9 @@ int main(int argc, char **argv)
          N_("DIRECTORY")},
         {"dry-run", 0, 0, G_OPTION_ARG_NONE, &dry_run,
          N_("Say when the screen would be locked, but do not lock it"), NULL},
+        {"simulate-lock-failure", 0, 0, G_OPTION_ARG_NONE, &never_locks,
+         N_("In a dry run, act as if the desktop never locks the screen"),
+         NULL},
         {"version", 0, 0, G_OPTION_ARG_NONE, &version,
          N_("Show the version"), NULL},
         {NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL}
@@ -948,7 +959,8 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
     if (argc > 1 || ((simulated_drives != NULL || simulated_security_keys != NULL)
-                     && !session_bus)) {
+                     && !session_bus)
+        || (never_locks && !dry_run)) {
         g_printerr("%s", _("Unknown arguments. Try --help.\n"));
         return EXIT_FAILURE;
     }
@@ -956,7 +968,7 @@ int main(int argc, char **argv)
         g_print("guardiand %s\n", GUARDIAN_VERSION);
         return EXIT_SUCCESS;
     }
-    return run(session_bus, dry_run,
+    return run(session_bus, dry_run, never_locks,
                state_dir != NULL ? state_dir : DEFAULT_STATE_DIR,
                simulated_drives, simulated_security_keys);
 }

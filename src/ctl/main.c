@@ -120,7 +120,7 @@ static int show_status(GDBusConnection *bus)
     gint64 recovery = 0;
     guint32 password_length = 0, ask = 0, answer = 0;
     guint64 deadline = 0;
-    gboolean pin_bits = FALSE;
+    gboolean pin_bits = FALSE, lock_failed = FALSE;
     GVariant *values = get_all(bus);
 
     if (values == NULL) {
@@ -132,6 +132,7 @@ static int show_status(GDBusConnection *bus)
     g_variant_lookup(values, "KeyPresent", "b", &present);
     g_variant_lookup(values, "Armed", "b", &armed);
     g_variant_lookup(values, "DryRun", "b", &dry_run);
+    g_variant_lookup(values, "LockFailed", "b", &lock_failed);
     g_variant_lookup(values, "HardLockSeconds", "u", &seconds);
     g_variant_lookup(values, "AskMinutes", "u", &ask);
     g_variant_lookup(values, "AnswerSeconds", "u", &answer);
@@ -161,6 +162,9 @@ static int show_status(GDBusConnection *bus)
     } else {
         g_print("%s\n", _("Waiting for a key. Guardian needs to see a key being "
                           "removed to infer that you are leaving."));
+    }
+    if (lock_failed) {
+        g_print("%s\n", _("The screen could not be locked the last time."));
     }
     if (dry_run) {
         g_print("%s\n", _("This is a dry run. The screen is never locked."));

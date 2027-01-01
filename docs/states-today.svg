@@ -100,8 +100,8 @@
 <title>locking&#45;&gt;waiting</title>
 <path fill="none" stroke="#c64600" d="M228.41,-301.2C237.78,-308.76 247.14,-317.77 254,-327.7 317.58,-419.7 333.68,-554.87 337.7,-623.74"/>
 <polygon fill="#c64600" stroke="#c64600" points="334.19,-623.69 338.21,-633.49 341.19,-623.32 334.19,-623.69"/>
-<text xml:space="preserve" text-anchor="middle" x="374.72" y="-480.62" font-family="sans-serif" font-size="10.50" fill="#c64600">never confirmed:</text>
-<text xml:space="preserve" text-anchor="middle" x="374.72" y="-465.62" font-family="sans-serif" font-size="10.50" fill="#c64600">gives up, screen open</text>
+<text xml:space="preserve" text-anchor="middle" x="386.35" y="-480.62" font-family="sans-serif" font-size="10.50" fill="#c64600">never confirmed: gives up,</text>
+<text xml:space="preserve" text-anchor="middle" x="386.35" y="-465.62" font-family="sans-serif" font-size="10.50" fill="#c64600">and tells the user why</text>
 </g>
 <!-- locked -->
 <g id="node6" class="node">
@@ -120,10 +120,10 @@
 <!-- locked&#45;&gt;waiting -->
 <g id="edge9" class="edge">
 <title>locked&#45;&gt;waiting</title>
-<path fill="none" stroke="#c64600" d="M323.68,-183.17C353.2,-232.62 418.87,-350.96 442,-460.6 455.04,-522.43 413.08,-586.5 378.84,-626.66"/>
-<polygon fill="#c64600" stroke="#c64600" points="376.4,-624.14 372.45,-633.97 381.67,-628.74 376.4,-624.14"/>
-<text xml:space="preserve" text-anchor="middle" x="480.27" y="-414.17" font-family="sans-serif" font-size="10.50" fill="#c64600">unlocked with the</text>
-<text xml:space="preserve" text-anchor="middle" x="480.27" y="-399.17" font-family="sans-serif" font-size="10.50" fill="#c64600">password, no key</text>
+<path fill="none" stroke="#c64600" d="M323.14,-183.03C358.83,-243.28 450.68,-401.8 465,-460.6 480.6,-524.65 429.89,-587.84 388.2,-627.22"/>
+<polygon fill="#c64600" stroke="#c64600" points="385.84,-624.64 380.86,-633.99 390.58,-629.79 385.84,-624.64"/>
+<text xml:space="preserve" text-anchor="middle" x="500.59" y="-414.17" font-family="sans-serif" font-size="10.50" fill="#c64600">unlocked with the</text>
+<text xml:space="preserve" text-anchor="middle" x="500.59" y="-399.17" font-family="sans-serif" font-size="10.50" fill="#c64600">password, no key</text>
 </g>
 <!-- locked&#45;&gt;protected -->
 <g id="edge8" class="edge">

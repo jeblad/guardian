@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: guardian\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 03:53+0100\n"
+"POT-Creation-Date: 2027-01-01 12:13+0100\n"
 "PO-Revision-Date: 2026-12-29 23:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,79 +16,104 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/agent/main.c:110
+#: src/agent/main.c:128
 msgid "Keep unlocked"
 msgstr "Hold åpen"
 
-#: src/agent/main.c:113
+#: src/agent/main.c:131
 msgid "Turn On"
 msgstr "Slå på"
 
-#: src/agent/main.c:178
+#: src/agent/main.c:196
 msgid "Is this chair still taken?"
 msgstr "Er denne stolen fortsatt opptatt?"
 
-#: src/agent/main.c:179
+#: src/agent/main.c:197
 msgid "Did the coffee machine win?"
 msgstr "Vant kaffemaskinen?"
 
-#: src/agent/main.c:180
+#: src/agent/main.c:198
 msgid "I am starting to talk to myself here."
 msgstr "Nå begynner jeg å snakke med meg selv her."
 
-#: src/agent/main.c:181
+#: src/agent/main.c:199
 msgid "Are we thinking, or are we sleeping?"
 msgstr "Tenker vi, eller sover vi?"
 
-#: src/agent/main.c:182
+#: src/agent/main.c:200
 msgid "It has gone awfully quiet."
 msgstr "Det er blitt veldig stille her."
 
 #. TRANSLATORS: The dash that is usual in your language before the source of a
 #. * quotation, and before the replies in a dialog.
-#: src/agent/main.c:276
+#: src/agent/main.c:294
 msgid "—"
 msgstr "–"
 
-#: src/agent/main.c:311 src/agent/main.c:442
+#: src/agent/main.c:329 src/agent/main.c:460
 msgid "Click here to keep the screen unlocked."
 msgstr "Klikk her for å holde skjermen åpen."
 
-#: src/agent/main.c:347
+#: src/agent/main.c:365
 msgid "Click here to close."
 msgstr "Klikk her for å lukke."
 
-#: src/agent/main.c:595
+#: src/agent/main.c:613
 msgid "Guardian was turned off"
 msgstr "Guardian ble slått av"
 
-#: src/agent/main.c:596
+#: src/agent/main.c:614
 msgid "Was this not you? Turn it on again."
 msgstr "Var det ikke deg? Slå den på igjen."
 
-#: src/agent/main.c:622
+#: src/agent/main.c:745
+msgid "Unknown program"
+msgstr "Ukjent program"
+
+#: src/agent/main.c:764
+msgid "Locking is turned off in the desktop."
+msgstr "Låsing er slått av i skrivebordet."
+
+#: src/agent/main.c:767
+msgid "Your account has no password."
+msgstr "Kontoen din har ikke noe passord."
+
+#: src/agent/main.c:771
+msgid "The desktop did not respond. Try Super+L."
+msgstr "Skrivebordet svarte ikke. Prøv Super+L."
+
+#: src/agent/main.c:775
+#, c-format
+msgid "Kept awake by: %s"
+msgstr "Holdes våken av: %s"
+
+#: src/agent/main.c:790
+msgid "The screen could not be locked"
+msgstr "Skjermen kunne ikke låses"
+
+#: src/agent/main.c:821
 #, c-format
 msgid "Still connected: %s"
 msgstr "Fortsatt tilkoblet: %s"
 
-#: src/agent/main.c:624
+#: src/agent/main.c:823
 msgid "The screen will not be locked"
 msgstr "Skjermen blir ikke låst"
 
-#: src/agent/main.c:654 src/app/main.c:1325 src/ctl/main.c:409
+#: src/agent/main.c:853 src/app/main.c:1326 src/ctl/main.c:413
 msgid "Use a service started with --session-bus"
 msgstr "Bruk en tjeneste som er startet med --session-bus"
 
-#: src/agent/main.c:656
+#: src/agent/main.c:855
 msgid "Directory with texts for the questions"
 msgstr "Katalog med tekster til spørsmålene"
 
-#: src/agent/main.c:656 src/daemon/main.c:878 src/daemon/main.c:881
-#: src/daemon/main.c:885
+#: src/agent/main.c:855 src/daemon/main.c:922 src/daemon/main.c:925
+#: src/daemon/main.c:929
 msgid "DIRECTORY"
 msgstr "KATALOG"
 
-#: src/agent/main.c:669 src/daemon/main.c:902 src/tool/token.c:50
+#: src/agent/main.c:868 src/daemon/main.c:949 src/tool/token.c:50
 msgid "Could not restrict the process. Stopping.\n"
 msgstr "Kunne ikke begrense prosessen. Stopper.\n"
 
@@ -100,15 +125,15 @@ msgstr "Ordliste"
 msgid "This page on the web"
 msgstr "Denne siden på nettet"
 
-#: src/app/help.c:403
+#: src/app/help.c:404
 msgid "Back"
 msgstr "Tilbake"
 
-#: src/app/help.c:404
+#: src/app/help.c:405
 msgid "Forward"
 msgstr "Fram"
 
-#: src/app/help.c:450
+#: src/app/help.c:451
 msgid "Read more"
 msgstr "Les mer"
 
@@ -124,7 +149,7 @@ msgstr "Guardian-tjenesten må startes på nytt."
 msgid "It is an older version than this application."
 msgstr "Den er en eldre versjon enn dette programmet."
 
-#: src/app/main.c:273 src/ctl/main.c:154
+#: src/app/main.c:273 src/ctl/main.c:155
 msgid "Guardian is turned off."
 msgstr "Guardian er slått av."
 
@@ -132,7 +157,7 @@ msgstr "Guardian er slått av."
 msgid "The screen is not locked when you leave."
 msgstr "Skjermen låses ikke når du går."
 
-#: src/app/main.c:276 src/ctl/main.c:156
+#: src/app/main.c:276 src/ctl/main.c:157
 msgid "No keys are registered."
 msgstr "Ingen nøkler er registrert."
 
@@ -140,11 +165,11 @@ msgstr "Ingen nøkler er registrert."
 msgid "The screen is not locked until you have added a key."
 msgstr "Skjermen låses ikke før du har lagt til en nøkkel."
 
-#: src/app/main.c:279 src/ctl/main.c:158
+#: src/app/main.c:279 src/ctl/main.c:159
 msgid "A key is connected."
 msgstr "En nøkkel er tilkoblet."
 
-#: src/app/main.c:281 src/ctl/main.c:160
+#: src/app/main.c:281 src/ctl/main.c:161
 msgid "The key is gone. The screen is about to be locked."
 msgstr "Nøkkelen er borte. Skjermen låses snart."
 
@@ -157,7 +182,7 @@ msgid ""
 "Guardian needs to see a key being removed to infer that you are leaving."
 msgstr "Guardian må se at en nøkkel tas ut for å forstå at du går."
 
-#: src/app/main.c:288 src/ctl/main.c:166
+#: src/app/main.c:288 src/ctl/main.c:170
 msgid "This is a dry run. The screen is never locked."
 msgstr "Dette er en prøvekjøring. Skjermen låses aldri."
 
@@ -190,7 +215,7 @@ msgstr "Tilstedeværelse"
 msgid "The change could not be saved."
 msgstr "Endringen kunne ikke lagres."
 
-#: src/app/main.c:525 src/ctl/main.c:30 src/ctl/main.c:257
+#: src/app/main.c:525 src/ctl/main.c:30 src/ctl/main.c:261
 msgid "The value is not valid."
 msgstr "Verdien er ikke gyldig."
 
@@ -454,23 +479,23 @@ msgstr ""
 "Fyller inn standardtidene for skjermlåsen, så du kan lagre dem. Nøkler og "
 "gjenopprettingskoden beholdes"
 
-#: src/app/main.c:1256
+#: src/app/main.c:1257
 msgid "Restore the screen lock to defaults"
 msgstr "Sett skjermlåsen tilbake til standard"
 
-#: src/app/main.c:1275
+#: src/app/main.c:1276
 msgid "The settings have been changed and must be saved."
 msgstr "Innstillingene er endret og må lagres."
 
-#: src/app/main.c:1276
+#: src/app/main.c:1277
 msgid "_Save"
 msgstr "_Lagre"
 
-#: src/app/main.c:1327
+#: src/app/main.c:1328
 msgid "Show controls for testing"
 msgstr "Vis kontroller for testing"
 
-#: src/app/recovery.c:26 src/ctl/main.c:186
+#: src/app/recovery.c:26 src/ctl/main.c:190
 msgid "There is no recovery code."
 msgstr "Det finnes ingen gjenopprettingskode."
 
@@ -547,12 +572,12 @@ msgstr "Sett minste passordlengde først, eller registrer uten PIN."
 msgid "Only a key"
 msgstr "Bare nøkkel"
 
-#: src/ctl/main.c:150
+#: src/ctl/main.c:151
 msgid ""
 "The screen will be locked. The changes take effect when you have unlocked it."
 msgstr "Skjermen blir låst. Endringene trer i kraft når du har låst den opp."
 
-#: src/ctl/main.c:162
+#: src/ctl/main.c:163
 msgid ""
 "Waiting for a key. Guardian needs to see a key being removed to infer that "
 "you are leaving."
@@ -560,124 +585,132 @@ msgstr ""
 "Venter på en nøkkel. Guardian må se at en nøkkel tas ut for å forstå at du "
 "går."
 
-#: src/ctl/main.c:168
+#: src/ctl/main.c:167
+msgid "The screen could not be locked the last time."
+msgstr "Skjermen kunne ikke låses forrige gang."
+
+#: src/ctl/main.c:172
 msgid "The camera may be used. It is not in use yet."
 msgstr "Kameraet kan brukes. Det er ikke i bruk ennå."
 
-#: src/ctl/main.c:169
+#: src/ctl/main.c:173
 msgid "The camera is turned off."
 msgstr "Kameraet er slått av."
 
-#: src/ctl/main.c:170
+#: src/ctl/main.c:174
 #, c-format
 msgid "Seconds before hard locking: %u\n"
 msgstr "Sekunder før hard låsing: %u\n"
 
-#: src/ctl/main.c:171
+#: src/ctl/main.c:175
 #, c-format
 msgid "Soft locking: asks after %u minutes, and locks after %u more seconds\n"
 msgstr "Myk låsing: spør etter %u minutter, og låser etter %u sekunder til\n"
 
-#: src/ctl/main.c:174
+#: src/ctl/main.c:178
 msgid "The user has been asked for a response."
 msgstr "Brukeren er bedt om å svare."
 
-#: src/ctl/main.c:177
+#: src/ctl/main.c:181
 msgid "PINs are recognized by check bits."
 msgstr "PIN-er kjennes igjen på kontrollbiter."
 
-#: src/ctl/main.c:179
+#: src/ctl/main.c:183
 #, c-format
 msgid "PINs are recognized by being shorter than %u characters.\n"
 msgstr "PIN-er kjennes igjen på at de er kortere enn %u tegn.\n"
 
-#: src/ctl/main.c:182
+#: src/ctl/main.c:186
 msgid "PINs cannot be used until the minimum password length is set."
 msgstr "PIN kan ikke brukes før minste passordlengde er satt."
 
-#: src/ctl/main.c:185
+#: src/ctl/main.c:189
 msgid "There is a valid recovery code."
 msgstr "Det finnes en gyldig gjenopprettingskode."
 
-#: src/ctl/main.c:187
+#: src/ctl/main.c:191
 msgid "Memory keys:"
 msgstr "Minnenøkler:"
 
-#: src/ctl/main.c:189
+#: src/ctl/main.c:193
 msgid "Security keys:"
 msgstr "Sikkerhetsnøkler:"
 
-#: src/ctl/main.c:279
+#: src/ctl/main.c:283
 msgid "PIN of the security key: "
 msgstr "PIN til sikkerhetsnøkkelen: "
 
-#: src/ctl/main.c:302
+#: src/ctl/main.c:306
 msgid "No PIN was given."
 msgstr "Ingen PIN ble oppgitt."
 
-#: src/ctl/main.c:305
+#: src/ctl/main.c:309
 msgid "Touch the security key when it blinks."
 msgstr "Berør sikkerhetsnøkkelen når den blinker."
 
-#: src/ctl/main.c:328
+#: src/ctl/main.c:332
 msgid "Store the code in a safe place, and press Return to make it valid. "
 msgstr "Lagre koden på et trygt sted, og trykk Enter for å gjøre den gyldig. "
 
-#: src/ctl/main.c:333
+#: src/ctl/main.c:337
 msgid "The new code is not valid."
 msgstr "Den nye koden er ikke gyldig."
 
-#: src/ctl/main.c:411
+#: src/ctl/main.c:415
 msgid "Ask for the PIN when adding a security key"
 msgstr "Spør om PIN når en sikkerhetsnøkkel legges til"
 
-#: src/ctl/main.c:448 src/daemon/main.c:916
+#: src/ctl/main.c:452 src/daemon/main.c:964
 msgid "Unknown arguments. Try --help.\n"
 msgstr "Ukjente argumenter. Prøv --help.\n"
 
-#: src/daemon/main.c:779
+#: src/daemon/main.c:792
 msgid ""
 "Could not connect to D-Bus, or another Guardian service is already running."
 msgstr ""
 "Kunne ikke koble til D-Bus, eller en annen Guardian-tjeneste kjører allerede."
 
-#: src/daemon/main.c:795
+#: src/daemon/main.c:830
 msgid "Could not save the settings."
 msgstr "Kunne ikke lagre innstillingene."
 
-#: src/daemon/main.c:830
+#: src/daemon/main.c:872
 msgid "Development mode: settings can be changed without a password."
 msgstr "Utviklingsmodus: Innstillingene kan endres uten passord."
 
-#: src/daemon/main.c:833
+#: src/daemon/main.c:875
 msgid "The screen is locked for real."
 msgstr "Skjermen låses på ordentlig."
 
-#: src/daemon/main.c:851
+#: src/daemon/main.c:893
 msgid "The settings are damaged or can be accessed by others. Stopping."
 msgstr "Innstillingene er skadet, eller andre har tilgang til dem. Stopper."
 
-#: src/daemon/main.c:876
+#: src/daemon/main.c:920
 msgid "Run as the current user, for development"
 msgstr "Kjør som den innloggede brukeren, for utvikling"
 
-#: src/daemon/main.c:878
+#: src/daemon/main.c:922
 msgid "Directory for settings and key state"
 msgstr "Katalog for innstillinger og nøkkeltilstand"
 
-#: src/daemon/main.c:880
+#: src/daemon/main.c:924
 msgid "Treat each directory in DIRECTORY as a memory stick"
 msgstr "Behandle hver katalog i KATALOG som en minnepinne"
 
-#: src/daemon/main.c:884
+#: src/daemon/main.c:928
 msgid "Treat each file in DIRECTORY as a security key"
 msgstr "Behandle hver fil i KATALOG som en sikkerhetsnøkkel"
 
-#: src/daemon/main.c:887
+#: src/daemon/main.c:931
 msgid "Say when the screen would be locked, but do not lock it"
 msgstr "Si fra når skjermen ville ha blitt låst, men ikke lås den"
 
-#: src/daemon/main.c:889
+#: src/daemon/main.c:933
+msgid "In a dry run, act as if the desktop never locks the screen"
+msgstr "Lat som om skrivebordet aldri låser skjermen, i en prøvekjøring"
+
+#: src/daemon/main.c:936
 msgid "Show the version"
 msgstr "Vis versjonen"
 
@@ -696,15 +729,15 @@ msgstr "Tatt ut: %s\n"
 msgid "Could not eject %s. A program may be using it.\n"
 msgstr "Kunne ikke løse ut %s. Et program bruker den kanskje.\n"
 
-#: src/daemon/monitor.c:208
+#: src/daemon/monitor.c:214
 msgid "The screen would have been locked now."
 msgstr "Skjermen ville ha blitt låst nå."
 
-#: src/daemon/monitor.c:214
+#: src/daemon/monitor.c:221
 msgid "The screen is locked."
 msgstr "Skjermen er låst."
 
-#: src/daemon/monitor.c:221
+#: src/daemon/monitor.c:231
 msgid "Could not confirm that the screen was locked."
 msgstr "Kunne ikke bekrefte at skjermen ble låst."
 
