@@ -74,6 +74,15 @@ After changing translatable text, run `cmake --build --preset default --target u
 
 Tests are small, hand-written programs, one per clear execution path. No test framework.
 
+## Credits
+
+Credit is a courtesy to those who contribute, and often the only thing they get in return. It must therefore be visible, and complete.
+
+- **Code, texts, documentation and ideas:** `AUTHORS`, one name per line. The build puts the names in the about dialog, so they are written in one place only.
+- **Translations:** the entry `translator-credits` in each file in `po/`, one name per line.
+- **Names are added, never removed or replaced.** The test `credits` fails if the author of a commit is missing in `AUTHORS`, or if a name has disappeared from `translator-credits`. Use `.mailmap` when somebody changes their name. People who contribute without a commit of their own are added by hand.
+- **AI tools are never listed in `AUTHORS` or `translator-credits`.** That could be read as a claim that they hold copyright. They are named under "Acknowledgements" in `README.md` instead, by family name without a version.
+
 ## Commit messages
 
 Use semantic commit messages (Conventional Commits): `type(scope): description`, in English and the imperative mood, without a final period.

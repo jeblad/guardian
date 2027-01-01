@@ -9,6 +9,10 @@ add_executable(test_key_watch test_key_watch.c)
 target_link_libraries(test_key_watch PRIVATE guardian_core guardian_hardening)
 add_test(NAME key-watch COMMAND test_key_watch)
 
+add_test(NAME credits COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_credits.sh"
+  "${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(credits PROPERTIES SKIP_RETURN_CODE 77)
+
 add_test(NAME messages COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_messages.sh"
   "${PROJECT_SOURCE_DIR}/messages")
 

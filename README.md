@@ -104,12 +104,14 @@ gnome-extensions enable guardian@jeblad.github.io
 
 ## Translations
 
-Translations are in `po/`. To add a language, add its code to `po/LINGUAS` and create the file from `po/guardian.pot` with `msginit`.
+Translations are in `po/`. To add a language, add its code to `po/LINGUAS` and create the file from `po/guardian.pot` with `msginit`. Add your name to the entry `translator-credits`, below those who are already there. It is shown in the about dialog.
 
 ## License
 
 Copyright © 2026 John Erling Blad. Licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). See [LICENSE](LICENSE).
 
 ## Acknowledgements
+
+Thank you to everyone who has contributed. Their names are in [AUTHORS](AUTHORS), and those of the translators are in the translations. Both are shown under "Credits" in the about dialog.
 
 Created with assistance from AI tools (Gemini and Claude Opus) across all parts of this work. This project was developed independently, with no external financial or institutional support other than the AI tools mentioned.

@@ -105,11 +105,28 @@ target_compile_definitions(guardian_help PRIVATE _GNU_SOURCE
 target_link_libraries(guardian_help
   PUBLIC PkgConfig::GIO PRIVATE guardian_hardening)
 
+# The names in the about dialog.
+set(authors "${PROJECT_SOURCE_DIR}/AUTHORS")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${authors}")
+file(STRINGS "${authors}" names REGEX "^[^#]" ENCODING UTF-8)
+set(GUARDIAN_AUTHORS "")
+foreach(name IN LISTS names)
+  if(name MATCHES "[\"\\]")
+    message(FATAL_ERROR "AUTHORS: unexpected character in: ${name}")
+  endif()
+  string(APPEND GUARDIAN_AUTHORS "    \"${name}\",\n")
+endforeach()
+if(GUARDIAN_AUTHORS STREQUAL "")
+  message(FATAL_ERROR "AUTHORS: no names")
+endif()
+configure_file(app/authors.h.in authors.h @ONLY)
+
 add_executable(guardian-settings app/help.c app/main.c
   app/recovery.c "${help_checksums}" "${resources}")
 # Required by the headers of the library.
 target_compile_definitions(guardian-settings PRIVATE GCR_API_SUBJECT_TO_CHANGE)
-target_include_directories(guardian-settings PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(guardian-settings
+  PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(guardian-settings
   PRIVATE guardian_help guardian_hardening PkgConfig::ADWAITA PkgConfig::GCR)
 
